@@ -14,7 +14,7 @@ Needs Python 3.11 or later, and a Mac that stays on near your machines.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
+.venv/bin/pip install -e '.[dev,tv]'
 packaging/install.sh
 ```
 
@@ -40,6 +40,8 @@ resistance_scale = 1.0       # multiply the raw value to match your display
 The menu bar icon shows connection status, the current workout, and the last one. It turns to ⚠️ if something needs your attention. `.venv/bin/workout-tracker` lists recent workouts.
 
 **On a TV, tablet or phone:** open `http://<your-mac's-address>:8770` in a browser on the same network. It shows the current workout in numbers big enough to read from the bike, and the last workout when you're idle. The page can't change anything, but anyone on your network can see it, including heart rate, so don't expose that port to the internet. For kilometres, add `units = "km"` to `config.toml`.
+
+**On a Google TV, by itself:** add `tv = "Your TV's name"` to `config.toml`, run `workout-tracker pair-tv`, and type the code the TV shows. The page then opens when you start moving and closes 3 minutes after you finish. It opens only if the TV is off or on its home screen, so it won't cover a game or a film. Turn this off, or open the page yourself, from the menu bar. The page is shown through [DashCast](https://github.com/madmod/dashcast), a free third-party Cast app. Pairing could also allow remote-control key presses, but the tracker only reads the TV's status.
 
 **Other fitness apps:** while connected, a machine is usually hidden from apps like Zwift. Choose **Pause tracking** first. Tracking resumes by itself after 3 hours.
 

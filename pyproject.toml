@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "workout-tracker"
-version = "0.2.0"
+version = "0.3.0"
 description = "Automatic, read-only workout logging for Bluetooth bikes and treadmills"
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,7 @@ requires-python = ">=3.11"
 dependencies = ["bleak>=3.1,<4", "rumps>=0.4; sys_platform == 'darwin'"]
 
 [project.optional-dependencies]
+tv = ["pychromecast>=14,<15", "androidtvremote2>=0.3,<0.4"]
 dev = ["pytest", "py2app; sys_platform == 'darwin'"]
 
 [project.scripts]

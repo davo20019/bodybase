@@ -33,7 +33,10 @@ class App(rumps.App):
         self.rows = [rumps.MenuItem(f"machine-{i}") for i, _ in enumerate(service.monitors)]
         self.last = rumps.MenuItem("last")
         self.toggle = rumps.MenuItem("Pause tracking", callback=self.on_toggle)
-        self.menu = [self.bluetooth, *self.rows, None, self.last, None, self.toggle,
+        self.tv_now = rumps.MenuItem("Show on TV now", callback=lambda _: service.show_on_tv())
+        self.tv_auto = rumps.MenuItem("Show on TV when I start moving", callback=self.on_tv_auto)
+        tv = [None, self.tv_now, self.tv_auto] if service.config.tv else []
+        self.menu = [self.bluetooth, *self.rows, None, self.last, *tv, None, self.toggle,
                      rumps.MenuItem("Open data folder", callback=self.open_data),
                      rumps.MenuItem("Quit", callback=self.on_quit)]
         self.refresh(None)
@@ -54,6 +57,7 @@ class App(rumps.App):
         paused = self.service.is_paused()
         failing = any(m.failing for m in self.service.monitors)
         self.title = "⚠️" if denied or failing else "⏸" if paused else current or "🏋️"
+        self.tv_auto.state = self.service.tv_auto()
         self.toggle.title = "Resume tracking" if paused else "Pause tracking (3 hours)"
         recent = self.last_workout()
         self.last.title = f"Last: {report.line(recent[0])}" if recent else "No workouts yet"
@@ -69,6 +73,9 @@ class App(rumps.App):
 
     def on_toggle(self, _):
         self.service.resume() if self.service.is_paused() else self.service.pause()
+
+    def on_tv_auto(self, _):
+        self.service.set_tv_auto(not self.service.tv_auto())
 
     def open_data(self, _):
         subprocess.run(["/usr/bin/open", str(config.data_dir())], check=False)

@@ -16,10 +16,15 @@ async def scan(seconds):
 
 def main():
     ap = argparse.ArgumentParser(prog="workout-tracker")
-    ap.add_argument("command", choices=["list", "scan", "run"], nargs="?", default="list")
+    ap.add_argument("command", choices=["list", "scan", "run", "pair-tv"], nargs="?", default="list")
     command = ap.parse_args().command
     if command == "scan":
         asyncio.run(scan(15))
+    elif command == "pair-tv":
+        from .tv import pair
+        name = config.load().tv or ap.error('add tv = "your TV\'s name" to config.toml first')
+        asyncio.run(pair(name, lambda: input("Code shown on the TV: ").strip()))
+        print("Paired. Quit and reopen the app.")
     elif command == "run":
         from .service import Service
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")

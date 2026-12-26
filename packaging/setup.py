@@ -7,12 +7,17 @@ setup(
     name="Workout Tracker",
     app=["main.py"],
     options={"py2app": {
-        "packages": ["workout_tracker", "bleak", "rumps", "CoreBluetooth", "objc"],
+        "packages": ["workout_tracker", "bleak", "rumps", "CoreBluetooth", "objc",
+                     "pychromecast", "zeroconf", "androidtvremote2", "cryptography"],
+        # A namespace package, which "packages" can't handle.
+        "includes": ["_cffi_backend", "google.protobuf.message", "google.protobuf.internal.builder", "google._upb._message"],
         "plist": {
             "CFBundleName": "Workout Tracker",
             "CFBundleIdentifier": "io.github.davo20019.workout-tracker",
             "CFBundleShortVersionString": __version__,
             "LSUIElement": True,
+            "NSLocalNetworkUsageDescription": "Finds your TV so it can show your workout there.",
+            "NSBonjourServices": ["_googlecast._tcp"],
             "NSBluetoothAlwaysUsageDescription":
                 "Reads speed, power and other workout data from your bike and treadmill. It never controls them.",
         },

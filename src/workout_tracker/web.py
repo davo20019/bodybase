@@ -8,6 +8,7 @@ import ipaddress
 import json
 import logging
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 
@@ -29,6 +30,8 @@ def make_server(db_path, config, port):
     page = resources.files(__package__).joinpath("static/tv.html").read_bytes()
     version = hashlib.sha256(page).hexdigest()[:12]
 
+    seen = {}
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if not _local_name(self.headers.get("Host", "")):
@@ -36,6 +39,7 @@ def make_server(db_path, config, port):
             if self.path.split("?")[0] == "/":
                 return self._send(200, "text/html; charset=utf-8", page)
             if self.path == "/state":
+                seen[self.client_address[0]] = time.time()
                 db = live.connect(db_path)
                 try:
                     body = {**live.state(db, weight_kg=config.weight_kg), "units": config.units, "page": version}
@@ -56,7 +60,9 @@ def make_server(db_path, config, port):
         def log_message(self, *_):
             pass
 
-    return ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    server.seen = seen  # who has the page open: address -> last request
+    return server
 
 
 def start(db_path, config):

@@ -15,6 +15,10 @@ TEMPLATE = """\
 # units = "km"       # the TV page shows miles unless you set this
 # web_port = 8770    # where the TV page is served
 
+# Google TV to open the page on when you start moving. Pair it once first:
+# workout-tracker pair-tv
+# tv = "Living room TV"
+
 # One block per machine. `name` is its Bluetooth name (run: workout-tracker scan).
 # [[machines]]
 # kind = "bike"            # bike or treadmill
@@ -36,6 +40,7 @@ class Config:
     weight_kg: float | None = None
     units: str = "mi"
     web_port: int = 8770
+    tv: str | None = None
 
 
 def data_dir():
@@ -65,4 +70,5 @@ def load(path=None):
     units = raw.get("units", "mi")
     if units not in ("mi", "km"):
         raise ValueError(f"config: units must be mi or km, not {units!r}")
-    return Config(machines, lb * 0.45359237 if lb else None, units, int(raw.get("web_port", 8770)))
+    return Config(machines, lb * 0.45359237 if lb else None, units, int(raw.get("web_port", 8770)),
+                  raw.get("tv"))
