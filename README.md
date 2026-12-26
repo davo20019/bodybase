@@ -1,8 +1,19 @@
-# Home Vitals
+# Bodybase
 
-Your workouts and sleep, recorded at home and kept on your own computer.
+An open source, self-hosted home for your body's data, from the devices you already own.
 
-It logs bike and treadmill workouts by itself: get on, move, get off, and it's saved. It can also compare your nights, using pulse, movement, snoring and blood oxygen.
+It logs bike and treadmill workouts by itself: get on, move, get off, and it's saved. It can also compare your nights, using pulse, movement, snoring and blood oxygen. Any AI assistant that supports MCP can read it all, and can't change any of it.
+
+| Device | What you get | Status |
+|---|---|---|
+| RENPHO R-Q002 exercise bike | Speed, distance, power, cadence, resistance | Works, used on real workouts |
+| Treadmill with a FitShow FS-BT-C1 module | Speed, distance, incline, steps | Works, used on real workouts |
+| Other Bluetooth bikes and treadmills (FTMS) | Whatever the machine reports | Should work, not tested |
+| Google TV or Chromecast | Live workout screen | Works on one TV |
+| Bluetooth heart rate sensors | Heart rate during workouts | Built, not tried on a real workout |
+| Samsung Galaxy Watch8 (Wear OS) | Overnight pulse, movement, light | Works on one watch, app not published yet |
+| Android phone | Snoring times, sleep stages from Health Connect | Works on one phone, app not published yet |
+| Wellue O2Ring-S pulse oximeter | Blood oxygen every second | File reader built, not tried on a real recording |
 
 - **Automatic.** No app to open and no start button for workouts.
 - **Private.** Your data stays in files on your computer. No account, no cloud.
@@ -10,7 +21,7 @@ It logs bike and treadmill workouts by itself: get on, move, get off, and it's s
 
 Early days: tested on one Mac with two machines, a RENPHO R-Q002 bike and a treadmill with a FitShow FS-BT-C1 module. It should work with other bikes and treadmills that use the Bluetooth fitness standard (FTMS), but expect quirks.
 
-This project used to be called Workout Tracker. The app, the command and the data folder still use that name.
+This project used to be called Workout Tracker. The Mac app, the command and the data folder still use that name.
 
 ## Nights (experimental)
 
