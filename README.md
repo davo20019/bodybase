@@ -1,12 +1,22 @@
-# Workout Tracker
+# Home Vitals
 
-Logs your bike and treadmill workouts by itself. Get on, move, get off: it's saved.
+Your workouts and sleep, recorded at home and kept on your own computer.
 
-- **Automatic.** No app to open and no start button.
-- **Private.** Workouts stay in a SQLite file on your computer. No account, no cloud.
+It logs bike and treadmill workouts by itself: get on, move, get off, and it's saved. It can also compare your nights, using pulse, movement, snoring and blood oxygen.
+
+- **Automatic.** No app to open and no start button for workouts.
+- **Private.** Your data stays in files on your computer. No account, no cloud.
 - **Read-only.** It never sends commands to your machine: no speed, incline, resistance, start or stop. A test enforces this.
 
 Early days: tested on one Mac with two machines, a RENPHO R-Q002 bike and a treadmill with a FitShow FS-BT-C1 module. It should work with other bikes and treadmills that use the Bluetooth fitness standard (FTMS), but expect quirks.
+
+This project used to be called Workout Tracker. The app, the command and the data folder still use that name.
+
+## Nights (experimental)
+
+`workout-tracker nights` puts your nights side by side: sleep, brief wake-ups, sudden pulse jumps, possible snoring and oxygen drops, plus your own notes from `morning-notes.csv` in the data folder. It reads recordings from a watch app and a phone app that aren't published yet, and files from a Wellue O2Ring-S. The ring reader hasn't been tried with a real recording yet.
+
+This is not a medical device. It can't detect or rule out sleep apnea or any other condition. Talk to a clinician about your results.
 
 ## Install (macOS)
 
