@@ -1,15 +1,12 @@
-import json
-from pathlib import Path
-
+from conftest import bike_frame
 from workout_tracker import renpho
 
-RECORDING = Path(__file__).parent / "fixtures/bike.jsonl"
-FRAME = bytes.fromhex(next(json.loads(line)["hex"] for line in RECORDING.open() if "00000004-" in line))
+FRAME = bike_frame(12345, 64000, 0)
 
 
 def test_decodes_lifetime_counters():
     v = renpho.decode(FRAME)
-    assert (v["machine_distance_m"], v["machine_kcal"], v["power_w"]) == (500_000, 9000, 0)
+    assert (v["machine_distance_m"], v["machine_kcal"], v["power_w"]) == (12345, 64, 0)
 
 
 def test_corrupt_or_foreign_frames_are_ignored():

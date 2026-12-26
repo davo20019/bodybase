@@ -10,13 +10,15 @@ from contextlib import closing
 from datetime import datetime
 
 import anyio
+from pulse_insights import reports as pulse_reports
+from pulse_insights.workouts import default_db, workouts
 from mcp import MCPError, types
 from mcp.server import MCPServer
 
 from . import arrivals, config, health, glucose, live, night, pressure, routes, strength, watch, weight
 
 GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbell sessions and, if set up, sleep.
-Call training_summary first. Use the numbers given and say when data is missing; never fill gaps with guesses.
+For training call training_summary first. For overnight patterns use pulse_nights and pulse_trends. Use workout_recovery for post-exercise pulse changes. Use the numbers given and say when data is missing; never fill gaps with guesses.
 Bike calories are estimated from power. Treadmill calories come from the machine unless marked as an estimate.
 Watch recordings are raw wrist sensors. Check recorded_seconds, missing_parts and off_wrist before reading anything
 into a quiet stretch: missing data is not rest. compare_nights puts nights side by side; one night proves little, and a
@@ -142,6 +144,24 @@ def watch_raw(recording_id: str, sensor_number: int, start_second: float, second
 def compare_nights(limit: int = 14) -> list[dict]:
     """Recorded nights, newest first: sleep, brief wake-ups, pulse jumps, possible snoring, oxygen drops and morning notes such as CPAP use."""
     return night.nights(max(1, min(limit, 60)))
+
+
+@server.tool()
+def pulse_nights(limit: int = 14) -> dict:
+    """Last 1-90 Pulse Night summaries by local wake date with source, coverage and experimental metrics."""
+    return pulse_reports.insights(watch.FOLDER.parent, limit)
+
+
+@server.tool()
+def pulse_trends() -> dict:
+    """7, 30 and 90 calendar day medians and observation counts. Keep HRV sources separate."""
+    return pulse_reports.history(watch.FOLDER.parent)
+
+
+@server.tool()
+def workout_recovery(limit: int = 30) -> dict:
+    """Pulse change from last movement to 60 and 120 seconds. Null means insufficient pulse samples."""
+    return workouts(default_db(watch.FOLDER.parent), limit)
 
 
 @server.tool()

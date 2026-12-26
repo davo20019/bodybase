@@ -1,0 +1,17 @@
+#composition .bodyTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:10px;margin-top:16px}
+#composition .bodyTiles div{display:grid;gap:5px;padding:15px 16px;border-radius:13px;background:#0b1828}
+#composition .bodyTiles strong{font-size:24px;font-weight:580;letter-spacing:-.03em}
+#composition .bodyTiles em{font-size:13px;font-weight:500;font-style:normal;color:var(--soft)}
+#measured strong{color:var(--mint)}
+#derived strong{color:#c5c6ff}
+#bodyForm{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+#bodyForm .row{grid-column:1/-1}
+#composition #bodyNotice:empty,#composition .bodyTiles:empty{display:none}
+#bodyPlot svg{width:100%;height:auto;display:block;margin:16px 0 6px;overflow:visible}
+#bodyPlot text{fill:var(--soft);font-size:12px}
+#composition #bodySetup,#bodyForm button[type=submit]{background:var(--mint);color:#0c2527}
+#bodyHistory tr.selected td{background:#183639}
+#bodyHistory button{white-space:nowrap}
+#composition #weighDate{font-size:15px}
+#bodySpan button{padding:7px 10px}
+@media(min-width:991px) and (max-width:1150px){#nav a[href="#composition"]{font-size:13px;padding-inline:9px;gap:8px}}

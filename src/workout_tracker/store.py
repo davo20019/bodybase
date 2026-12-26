@@ -20,6 +20,9 @@ class Store:
                 id INTEGER PRIMARY KEY, machine TEXT NOT NULL, kind TEXT NOT NULL,
                 started_at REAL NOT NULL, ended_at REAL,
                 {", ".join(f"{c} REAL" for c in SUMMARY)});
+            CREATE TABLE IF NOT EXISTS recovery (
+                workout_id INTEGER PRIMARY KEY REFERENCES workouts(id) ON DELETE CASCADE,
+                end_bpm REAL NOT NULL, bpm_60s REAL, bpm_120s REAL);
             CREATE TABLE IF NOT EXISTS samples (
                 workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
                 t REAL NOT NULL, {", ".join(f"{c} REAL" for c in SAMPLE)},

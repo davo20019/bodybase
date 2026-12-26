@@ -1,126 +1,258 @@
 # Bodybase
 
-An open source, self-hosted home for your body's data, from the devices you already own.
+Bodybase is an open-source, self-hosted toolkit for tracking workouts, sleep and home measurements. A Mac records bike rides and treadmill walks automatically. Optional watch and phone apps add overnight recordings, sound events and home measurements. The Mac calculates trends locally. You can review them yourself or connect an AI assistant through a read-only MCP server.
 
-It logs bike and treadmill workouts by itself: get on, move, get off, and it's saved. It can also compare your nights, using pulse, movement, snoring and blood oxygen. Any AI assistant that supports MCP can read it all, and can't change any of it.
+[Quick start](#quick-start-on-macos) · [Devices](#devices-and-data-sources) · [Night recording](#record-a-night) · [Metrics](#read-the-results) · [MCP](#connect-an-ai-assistant) · [Privacy](#privacy-and-storage)
 
-| Device | What you get | Status |
-|---|---|---|
-| RENPHO R-Q002 exercise bike | Speed, distance, power, cadence, resistance | Works, used on real workouts |
-| Treadmill with a FitShow FS-BT-C1 module | Speed, distance, incline, steps | Works, used on real workouts |
-| Other Bluetooth bikes and treadmills (FTMS) | Whatever the machine reports | Should work, not tested |
-| Google TV or Chromecast | Live workout screen | Works on one TV |
-| Bluetooth heart rate sensors | Heart rate during workouts | Built, not tried on a real workout |
-| Samsung Galaxy Watch8 (Wear OS) | Overnight pulse, movement, light | Works on one watch, app not published yet |
-| Android phone | Snoring times, sleep stages from Health Connect | Works on one phone, app not published yet |
-| A&D UA-651BLE blood pressure cuff | Blood pressure averages, morning and evening | Reader built, not tried on a real reading |
-| RENPHO ES-CS20M scale | Weight over time | Reader built, not tried on a real reading |
-| Bluetooth blood sugar meter | Fasting, meal and bedtime averages | Reader built, not tried on a real reading |
-| Wellue O2Ring-S pulse oximeter | Blood oxygen every second | File reader built, not tried on a real recording |
+## Choose a starting point
 
-- **Automatic.** No app to open and no start button for workouts.
-- **Private.** Your data stays in files on your computer. No account, no cloud.
-- **Read-only.** It never sends commands to your machine: no speed, incline, resistance, start or stop. A test enforces this.
+| I want to… | Start here |
+| --- | --- |
+| Track a bike or treadmill | Install **Workout Tracker** on the Mac. A phone and watch are optional. |
+| Record sleep and review a timeline | Build **Workout Pulse** for Wear OS and use **Pulse Night** on the Mac. Add the Android companion for sound events and Samsung imports. |
+| Sync a cuff, meter or scale | Pair **Pulse Night** on Android with the Mac, then open **Health data**. |
+| Analyze existing data with an AI client | Start the local [Bodybase MCP server](#connect-an-ai-assistant). No API key or AI service is required for the dashboard. |
 
-Early days: tested on one Mac with two machines, a RENPHO R-Q002 bike and a treadmill with a FitShow FS-BT-C1 module. It should work with other bikes and treadmills that use the Bluetooth fitness standard (FTMS), but expect quirks.
+The project is called Bodybase. The menu bar app, command and workout data directory retain the **Workout Tracker** name for compatibility.
 
-This project used to be called Workout Tracker. The Mac app, the command and the data folder still use that name.
+## Quick start on macOS
 
-## Nights (experimental)
-
-`workout-tracker nights` puts your nights side by side: sleep, brief wake-ups, sudden pulse jumps, possible snoring and oxygen drops, plus your own notes from `morning-notes.csv` in the data folder. It reads recordings from a watch app and a phone app that aren't published yet, and files from a Wellue O2Ring-S. The ring reader hasn't been tried with a real recording yet.
-
-This is not a medical device. It can't detect or rule out sleep apnea or any other condition. Talk to a clinician about your results.
-
-## Install (macOS)
-
-Needs Python 3.11 or later, and a Mac that stays on near your machines.
+Use Python 3.11 or newer. Run these commands from the repository root. The tracker needs Bluetooth access and a Mac that stays awake near the equipment.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e '.[dev,tv,ai]'
-packaging/install.sh
+source .venv/bin/activate
+python -m pip install -e '.[dev,tv,pulse,ai]'
+workout-tracker scan
 ```
 
-This puts the app in `~/Applications` and starts it at login. macOS asks for Bluetooth access the first time. While it runs, the app keeps the Mac from idle sleep. Closing a laptop's lid can still put it to sleep.
+Wake the machine before scanning. The scan lists Bluetooth names for compatible fitness machines and heart rate sensors. If you only need the workout CLI, use `python -m pip install -e .` instead. The menu bar build uses the `dev` and `tv` extras.
 
-Then add your machines to `~/Library/Application Support/Workout Tracker/config.toml`:
+### Configure a machine
+
+Create or edit `~/Library/Application Support/Workout Tracker/config.toml`. Replace the example name with the one shown by the scan. Add a separate `[[machines]]` block for each bike or treadmill. Keep global settings **above** the first block.
 
 ```toml
-weight_lb = 170              # optional, for treadmill calorie estimates
+units = "mi"                       # "mi" or "km"
+# heart_rate = "MY-HR-SENSOR"      # optional Bluetooth heart rate source
+# tv = "MY-TV"                     # optional Google TV
+# backup_folder = "~/Bodybase Backups"
 
 [[machines]]
-kind = "bike"                # bike or treadmill
-name = "MY-BIKE"             # its Bluetooth name
-resistance_scale = 1.0       # multiply the raw value to match your display
+kind = "bike"                      # "bike" or "treadmill"
+name = "MY-BIKE"
+resistance_scale = 1.0             # adjust to match the bike display
 ```
 
-`workout-tracker scan` lists nearby FTMS machines. On macOS, run it from a terminal that has Bluetooth access. Quit and reopen the app after editing.
+### Start tracking
 
-`packaging/uninstall.sh` removes the app and keeps your data.
+Run `packaging/install.sh` to build the menu bar app, install it in `~/Applications` and start it at login. For a terminal session, run `workout-tracker run` instead. Run one tracker at a time. Restart it after editing the configuration.
 
-## Use
+Start moving and look for the active session in the menu bar. The tracker saves a ride after 60 seconds without pedaling or a walk after two minutes with the belt stopped. It ignores sessions with less than 20 seconds of movement. Run `workout-tracker list` to check recent sessions.
 
-The menu bar icon shows connection status, the current workout, and the last one. It turns to ⚠️ if something needs your attention. `.venv/bin/workout-tracker` lists recent workouts.
+- **Other fitness apps** may need exclusive Bluetooth access. Choose **Pause tracking** to disconnect. Tracking resumes after three hours or when you select **Resume tracking**.
+- **Removing the app** with `packaging/uninstall.sh` leaves your workouts and settings in place.
+- **Other platforms** can try `workout-tracker run`. The menu bar app and Pulse Night launcher require macOS. The Linux workout service has limited testing.
 
-**On a TV, tablet or phone:** open `http://<your-mac's-address>:8770` in a browser on the same network. It shows the current workout in numbers big enough to read from the bike, and the last workout when you're idle. Anyone on your network can see it, including heart rate, and could tap the strength buttons, so don't expose that port to the internet. For kilometres, add `units = "km"` to `config.toml`.
+## Devices and data sources
 
-**History:** choose History in the menu bar, or open `http://<your-mac's-address>:8770/history` on your phone. It shows the past 12 weeks, and every workout in the week you tap.
+Support depends on the model, firmware, permissions and data shared by each source. The Android apps are developer builds. See the [build and pairing prerequisites](pulse/BUILD.md) for the separately licensed Samsung SDKs, local assets and signing requirements.
 
-**Real routes:** open `http://<your-mac's-address>:8770/routes` on your phone and pick one: Acadia's Park Loop Road, the Blue Ridge Parkway, or the Grand Canyon's Rim Trail. Your real distance moves you along it, and you pick up where you left off next time. Browsers with WebGL 2 show it in 3D. Many TVs can't, and show your numbers with the route's hills instead. This part needs the internet: the browser showing the page loads map pictures from USGS and AWS, which can see your network's address and the area of the route being viewed. To add a route, edit and run `tools/build_routes.py`.
+| Source | What Bodybase records | Limits and setup |
+| --- | --- | --- |
+| RENPHO R-Q002 bike | Speed, cadence, resistance, power, distance and energy | Tested with this model. The tracker reads notifications and never controls the bike. |
+| Treadmill with FitShow FS-BT-C1 | Speed, incline, distance, energy and available pulse | Step count is inferred from an undocumented field. The tracker never controls the belt. |
+| Other Bluetooth FTMS equipment | Supported fields reported by the machine | Compatibility varies. Scan before configuring. |
+| Bluetooth heart rate watch or strap | Workout pulse and available follow-up samples | Set `heart_rate` to the advertised name. Keep sharing for 125 seconds after exercise. |
+| Galaxy Watch8 with Workout Pulse | Overnight pulse, motion, light, wrist contact, supported beat intervals and skin temperature | Spot oxygen and finger-contact ECG are separate, manual recordings. |
+| Android phone with Pulse Night | Sound scores, optional replay audio and supported Samsung Health or Health Connect data | The microphone starts manually. Available sleep, HRV, oxygen, breathing and temperature detail varies. |
+| [A&D UA-651BLE cuff](pulse/README.md#pixel-blood-pressure-cuff--ad-ua-651ble) | Blood pressure, pulse and irregularity flag when provided | Pair before measuring. The companion can subscribe and set the cuff clock. |
+| [Accu-Chek Guide](pulse/README.md#accu-chek-guide-on-the-pixel) | Glucose in mg/dL and optional meal timing | Pair in Android first. The app requests new records and skips control tests. [Manual entry](pulse/README.md#pixel-manual-blood-sugar) is also available. |
+| [RENPHO ES-CS20M scale](pulse/README.md#renpho-es-cs20m-on-the-pixel) | Stable weight in kg and available impedance data | Confirm the first reading and changes over 3 kg. A private profile enables [body composition estimates](pulse/README.md#body-composition-on-the-mac) on the Mac. |
+| Wellue O2Ring-S | Oxygen and pulse from exported files | Experimental [file reader](src/workout_tracker/ring.py). No live ring connection. |
 
-**Heart rate from a watch or strap:** anything that broadcasts standard Bluetooth heart rate works. Run `workout-tracker scan` while it's broadcasting, and put its name in `config.toml` as `heart_rate`. It's used only during workouts.
+## Use the workout dashboard
 
-**Sleep (Android):** the open source [Health Connect to Webhook](https://github.com/mcnaveen/health-connect-webhook) app (free as an APK from its GitHub releases, paid on the Play Store) can send your sleep, resting heart rate and HRV to the tracker over Wi-Fi. Run `workout-tracker sleep-setup` for the settings to enter. Everything else it sends is ignored.
+**Use a trusted network.** The workout dashboard listens on port `8770` by default. Other people on the network can see workout information, including pulse, and use strength controls. Keep this port off the public internet.
 
-**Ask any AI about your training:** `workout-tracker mcp` is a server for the [Model Context Protocol](https://modelcontextprotocol.io), a standard that many assistants support. It lets them read your workouts and sleep. It can't change anything or reach your machines. What an assistant reads goes to whichever AI provider it uses.
+Open `http://<mac-hostname>:8770` using the Mac’s local IP address or hostname. The main page shows live numbers and the last completed workout.
 
-- **Claude Code:** `claude mcp add --scope user workouts -- /path/to/workout-tracker/.venv/bin/workout-tracker mcp`
-- **Codex:** `codex mcp add workouts -- /path/to/workout-tracker/.venv/bin/workout-tracker mcp`
-- **AIDaemon**, in `config.toml`:
+| Page | Use |
+| --- | --- |
+| `/history` | Review the past 12 weeks and open individual workouts. |
+| `/routes` | Pick Acadia, the Blue Ridge Parkway or the Grand Canyon. Your distance advances the route and progress carries over. |
+| `/strength` | Log dumbbell sets and effort. The TV shows the current exercise and rest timer. Use the global `avoid` setting to exclude exercises that load selected joints. |
 
-  ```toml
-  [mcp.workouts]
-  command = "/path/to/workout-tracker/.venv/bin/workout-tracker"
-  args = ["mcp"]
-  read_only_tools = ["training_summary", "list_workouts", "workout_minutes", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "compare_nights", "blood_pressure", "blood_sugar", "body_weight"]
-  ```
-- **New data:** an assistant can subscribe to the resource `bodybase://arrivals` to hear that something new was saved, such as a weigh-in. The announcement has no health values; the assistant asks for them with the tools above.
-- **Other apps that run local MCP servers:** use the same command, with `mcp` as its only argument.
-- **Assistants that can't run programs on your computer,** such as chat websites: run `workout-tracker export > workouts.json` and attach the file.
+For Google TV, set `tv` in the configuration, run `workout-tracker pair-tv`, enter the code shown on the TV and restart the tracker. Automatic display uses DashCast and checks TV activity before launching. You can also open the page manually.
 
-**Strength routine:** open `http://<your-mac's-address>:8770/strength` on your phone. It walks you through six exercises for a pair of 15 lb and a pair of 20 lb dumbbells, with the current set, rest timer and an animated figure on the TV. Tap how each set felt, and the next session adds a rep only if every set was done and none felt too hard. If you have an injury, list the joints to spare in `config.toml`, for example `avoid = ["elbow"]`, and exercises that load them are swapped or left out. The routine is in `strength.py`. It's a general beginner routine, not medical advice.
+Route maps load imagery from USGS and AWS. Those services can see the browser’s network address and the requested map area. The live numbers work independently of map imagery.
 
-**Backups:** after each workout, a compressed copy is saved and checked, one per day. The newest 14 days are kept, plus one per month. By default the copies stay on the same disk, so set `backup_folder` in `config.toml` to another drive or a synced folder. To restore, quit the app, unzip a copy with `gunzip`, and put it back as `workouts.db` in the data folder (delete `workouts.db-wal` and `workouts.db-shm` first).
+## Record a night
 
-**On a Google TV, by itself:** add `tv = "Your TV's name"` to `config.toml`, run `workout-tracker pair-tv`, and type the code the TV shows. The page then opens when you start moving and closes 3 minutes after you finish. It opens only if the TV is off, on its home screen or on the screensaver, so it won't cover a game or a film. Turn this off, or open the page yourself, from the menu bar. The page is shown through [DashCast](https://github.com/madmod/dashcast), a free third-party Cast app. Pairing could also allow remote-control key presses, but the tracker only reads the TV's status.
+### Set up once
 
-**Other fitness apps:** while connected, a machine is usually hidden from apps like Zwift. Choose **Pause tracking** first. Tracking resumes by itself after 3 hours.
+1. Follow the [companion build guide](pulse/BUILD.md). The watch and phone projects use JDK 17 and Android SDK 36. The Mac launcher is optional.
+2. For a watch, run **Install Workout Pulse.command** in `pulse/` and choose Wi-Fi pairing. This provisions the receiver and saves its local address. Wireless debugging is only needed for setup and updates.
+3. Before building the phone app, prepare its private assets using the [Android provisioning steps](pulse/BUILD.md#android). The example below works with or without a paired watch.
+4. Start the receivers you need from `pulse/`, each in a separate terminal with the repository environment activated. Keep them running and the Mac awake.
 
-**What counts as a workout:** it ends after 60 seconds without pedaling, or 2 minutes with the belt stopped. Less than 20 seconds of movement is ignored.
+<details>
+<summary>Prepare the phone’s local pairing file</summary>
 
-## About the numbers
+Run this once from `pulse/` before building the Android companion. If the watch has already provisioned the Mac, the script uses that address. Otherwise it asks for the Mac’s private Wi-Fi IPv4 address. It creates the receiver credentials if needed and writes only the address and public certificate into the local phone build inputs.
 
-- **Bike calories** come from measured power, assuming 24% efficiency.
-- **Treadmill calories** use the ACSM walking and running equations with speed, incline and your weight. The machine's own figure is saved separately.
-- **Bike distance** is worked out from the speed the bike reports.
-- **RENPHO bikes** also report their own distance, calories and finer power on a private channel, which is decoded in `renpho.py`. The bike's calories are saved separately, and run higher because it seems to assume 20% efficiency.
-- **Steps** come from an undocumented FitShow field and are unconfirmed.
+```python
+import os
+from ipaddress import IPv4Address
+from pathlib import Path
+from wifi_receiver import HOME, credentials
 
-These are estimates, not medical data.
+os.umask(0o077)
+address = HOME / "address"
+host = IPv4Address(address.read_text().strip() if address.exists()
+                   else input("Mac Wi-Fi IPv4 address > ").strip())
+if not host.is_private or host.is_loopback or host.is_unspecified:
+    raise ValueError("Use the Mac's local network address")
+_, public_cert, _ = credentials(HOME)
+if not address.exists():
+    address.write_text(str(host))
+assets = Path(os.environ.get("BODYBASE_PHONE_ASSETS", Path.home() / ".bodybase/phone-assets"))
+assets.mkdir(mode=0o700, parents=True, exist_ok=True)
+with (assets / "mac.txt").open("x") as output:
+    output.write(f"{host}\n{public_cert}\n")
+```
 
-## Without a Mac
+The script preserves an existing `mac.txt`. Add the separate YAMNet model from the [build guide](pulse/BUILD.md#android) before compiling. Never bundle a private key or pairing token.
 
-The Bluetooth and storage code has no macOS dependency, and `workout-tracker run` starts it without the menu bar. It hasn't been tested on Linux or a Raspberry Pi yet.
+</details>
 
-## Contributing
+**Watch receiver**
 
 ```bash
-.venv/bin/python -m pytest
+python wifi_receiver.py
 ```
 
-Keep it read-only. Remove heart rate, serial numbers and lifetime totals from any recordings you share.
+**Phone receiver**
 
-MIT license.
+```bash
+python phone_receiver.py
+```
 
-Route data in `src/workout_tracker/routes` comes from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors and is available under the ODbL, not the MIT License. [MapLibre GL JS](https://maplibre.org) is included under its own BSD license.
+The watch receiver uses port `18772`. The phone receiver uses `18773`. For initial phone installation, run `python phone_install.py PHONE_IP` from `pulse/` on a trusted home network with the local APK prepared. Replace `PHONE_IP` with the phone’s local IPv4 address. Open the temporary address on the phone and use **Pair with Mac** with the one-time code. Do not start duplicate receivers.
+
+### At bedtime
+
+- **Automatic watch recording** — In **Workout Pulse → Night setup**, enable nightly recording and check for **Scheduled**. From 10 PM local time, two quiet, dark, on-wrist checks can start Night. The fallback begins at 11 PM if the watch is eligible. The watch queues data locally and normally uploads every 30 minutes and at the end.
+- **Morning stop** — From 6 AM, sustained movement can end Night. The optional **Settings → Smart Night → Morning phone use** cue combines six uninterrupted minutes of unlocked screen time with recent wrist movement. Smart Night ends by 9 AM. Quiet reading can still be mistaken for sleep.
+- **Sound and replay** — Start listening separately with everyone’s consent. **Scores only** discards audio after processing. Select **Snoring clips** or **Full night** for optional encrypted replay on the Mac. Check for gaps after a connection loss. Smart Night never starts the microphone.
+- **Health imports** — Choose the desired sources under **Health data** and review **Settings → Automatic sync**. A manual oxygen spot check and Samsung’s overnight oxygen intervals are separate sources.
+
+See the [Pulse Night guide](pulse/README.md) for sensor permissions, pairing, manual sessions, audio retention, breathing checks and troubleshooting.
+
+### In the morning
+
+Open **Pulse Night** on the Mac or run `python pulse/review.py` from the repository root. Start with **Data quality** to check missing batches, wrist contact, audio gaps and battery use. Open **Timeline** to compare available signals and replay saved clips. Use **Trends** to compare nights, weeks and months.
+
+Run `python pulse/morning.py` to refresh local reports after late imports. The nightly comparison selects the longest Night recording for each wake date. Short tests remain available under **Recordings**. The separate `workout-tracker nights` command summarizes nights alongside optional journal notes and ring exports.
+
+For a separate live workout over watch Wi-Fi, use **Run with Workout Tracker.command** in place of the regular tracker and standalone watch receiver. Switch between these modes only between sessions. For normal Bluetooth workouts, use the `heart_rate` setting.
+
+## Read the results
+
+Bodybase keeps measured values, imported summaries and experimental estimates separate. A blank indicates missing or insufficient usable data. Check the observation counts before comparing time periods.
+
+| Metric | How to interpret it |
+| --- | --- |
+| Overnight HRV | Compare RMSSD from the same source. Watch minutes, watch batches, shared HRV and experimental optical pulse variability have separate series. |
+| Heart rate recovery | Pulse near the last movement minus pulse around 60 and 120 seconds later. Missing follow-up samples leave the corresponding result blank. |
+| Sleep fragmentation | Counts labeled awake periods between consecutive sleep stretches. Missing stages and final waking do not count. |
+| Movement and restlessness | Shows how many well-sampled minutes contained at least five moving seconds and groups adjacent active minutes. |
+| Breathing variability | Standard deviation across at least five rates per source. Motion-based estimates are experimental. |
+| Pulse waveform | Experimental optical cycle time and signal swing in device counts. Compare like-for-like recordings. [ECG research](pulse/ecg-research/README.md) has a separate viewer. |
+| Oxygen decreases | Compares adjacent interval averages for falls of at least three percentage points. Interval averages cannot reveal the number or timing of brief dips. |
+| Personal recovery | Experimental percentile using pulse, movement and same-source variability. Requires seven comparable prior nights in 30 days. |
+| Longer-term trends | Medians and contributing nights over overlapping 7-, 30- and 90-day windows. |
+
+[Calculation details and quality thresholds](pulse/BUILD.md#privacy-and-interpretation) explain which recordings qualify. Bike energy uses measured power and assumed 24% efficiency. Treadmill estimates use speed, grade and optional `weight_lb`. Device-reported totals are stored separately.
+
+Bodybase is a research and personal tracking project. It cannot diagnose or rule out sleep apnea, heart rhythm disorders or other medical conditions. The recovery estimate is not a training prescription.
+
+## Connect an AI assistant
+
+Bodybase runs one local [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output. The 14 tools read local data. An AI client can forward results to its model provider, including raw sensor readings if requested. Connect only clients you trust and restrict the tools they can call where supported.
+
+Configure the client to launch the absolute path to `.venv/bin/workout-tracker` with the single argument `mcp`. For example, from the repository root, choose the command for your client.
+
+```bash
+codex mcp add workouts -- "$PWD/.venv/bin/workout-tracker" mcp
+```
+
+```bash
+claude mcp add --scope user workouts -- "$PWD/.venv/bin/workout-tracker" mcp
+```
+
+| Question | Tools |
+| --- | --- |
+| What changed in my training? | `training_summary`, `list_workouts`, `workout_minutes`, `workout_recovery` |
+| How do my nights compare? | `compare_nights`, `pulse_nights`, `pulse_trends`, `sleep_and_recovery` |
+| Which parts of a recording have usable data? | `watch_recordings`, `watch_minutes`, `watch_raw` |
+| How are my home measurements trending? | `blood_pressure`, `blood_sugar`, `body_weight` |
+
+`pulse_nights` and `pulse_trends` read the Mac’s generated summary index. Refresh the report if their results are stale. `sleep_and_recovery` reads separately imported sleep and recovery records. The optional [Health Connect to Webhook](https://github.com/mcnaveen/health-connect-webhook) integration uses `workout-tracker sleep-setup`. Keep the printed token private.
+
+Clients that support subscriptions can listen to `bodybase://arrivals`. Notifications contain no health values. The client can request details separately.
+
+<details>
+<summary>AIDaemon configuration</summary>
+
+Replace the path in your private client configuration. Remove any tools you do not want the client to use.
+
+```toml
+[mcp.workouts]
+command = "/absolute/path/to/bodybase/.venv/bin/workout-tracker"
+args = ["mcp"]
+read_only_tools = ["training_summary", "list_workouts", "workout_minutes", "workout_recovery", "compare_nights", "pulse_nights", "pulse_trends", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "blood_pressure", "blood_sugar", "body_weight"]
+```
+
+</details>
+
+## Privacy and storage
+
+| Location on macOS | Contents |
+| --- | --- |
+| `~/Library/Application Support/Workout Tracker/` | `workouts.db`, configuration, workout backups and optional integrations |
+| `~/Library/Application Support/Workout Pulse/` | Watch sessions, phone imports, optional audio, home measurements, reports and pairing credentials |
+
+The watch retains unacknowledged batches. The phone can queue readings locally until the Mac confirms delivery. **Saved on Mac** confirms receipt. It does not imply that every local copy has been erased.
+
+- **Backups** cover the workout database. Bodybase keeps the newest 14 days of copies and the last copy of each month. Configure `backup_folder` on a separate private drive and back up the Workout Pulse folder separately. A synced folder shares its contents with the configured storage provider.
+- **Restore** with the tracker stopped. Preserve the existing database and its WAL and SHM files together outside the active folder. Decompress the selected backup as `workouts.db` and restart the tracker.
+- **Exports** contain personal information. `workout-tracker export` prints workout and imported sleep data as JSON. **Export Sensor Data.command** creates sensor exports under Workout Pulse. Keep these files outside the checkout.
+
+## Repository and contributing
+
+| Path | Responsibility |
+| --- | --- |
+| [src/workout_tracker](src/workout_tracker) | Workout recording, local web dashboard, home readings and MCP |
+| [src/pulse_insights](src/pulse_insights) | Shared overnight and post-workout calculations |
+| [pulse/wear](pulse/wear) · [pulse/night-phone](pulse/night-phone) | Wear OS and Android applications |
+| [pulse](pulse) · [pulse/desktop](pulse/desktop) | Mac receivers, report generator, dashboard and native launcher |
+
+Run the following from the repository root with the virtual environment active.
+
+```bash
+python -m pytest
+(cd pulse && python -B -m unittest discover)
+node pulse/ecg-research/test.js
+python tools/check_pulse_sources.py
+```
+
+Use generated test inputs. Keep personal readings, real device captures, screenshots, reports, private design notes, local assistant instructions, pairing assets, signing keys and separately licensed SDKs out of Git. Inspect the staged diff before committing. Run `python tools/check_pulse_sources.py HEAD` to check reachable history as well. A clean staging check cannot certify older commits.
+
+The two device replay tests now generate synthetic packets. Older Git history still includes device-derived recordings with modified fields.
+
+Machine monitoring must remain read-only. Accessory protocols have their own narrowly scoped operations, such as requesting records or setting the cuff clock. Include protocol tests and preserve third-party notices when contributing a device integration.
+
+## License
+
+The project uses the [MIT license](LICENSE). Route data comes from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors under the ODbL. [MapLibre GL JS](https://maplibre.org) uses its own BSD license. Third-party code and model licenses remain applicable. Samsung SDK binaries and personal provisioning assets are excluded.

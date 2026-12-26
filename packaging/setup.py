@@ -7,7 +7,7 @@ setup(
     name="Workout Tracker",
     app=["main.py"],
     options={"py2app": {
-        "packages": ["workout_tracker", "bleak", "rumps", "CoreBluetooth", "objc",
+        "packages": ["workout_tracker", "pulse_insights", "bleak", "rumps", "CoreBluetooth", "objc",
                      "pychromecast", "zeroconf", "androidtvremote2", "cryptography"],
         # A namespace package, which "packages" can't handle.
         "includes": ["_cffi_backend", "google.protobuf.message", "google.protobuf.internal.builder", "google._upb._message"],

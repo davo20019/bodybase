@@ -1,0 +1,403 @@
+package dev.loor.night;
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import static dev.loor.night.NightUi.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import android.content.pm.PackageManager;
+
+public final class MainActivity extends Activity {
+    NightUi u;
+    private LinearLayout pages,controls,footer,nav,imports,macSettings;
+    private final LinearLayout[] tabs=new LinearLayout[3];
+    private final ScrollView[] screens=new ScrollView[3];
+    private int current=0,mode,days=7;
+    private boolean wasActive,paired,pairing,styled,red;
+    private TextView status,desc,remote,action,connection,consent,healthHint,previewDetail,session,help;
+    private NightUi.Row sugar,meter,cuff,scale,replay,expiry,watchRow,series,skin,breathing,auto,extrasRow,share;
+    private TextView retry;
+    private Switch together;
+    private EditText pin;
+    private final Handler h=new Handler(Looper.getMainLooper());
+    private final String[] choices={"Scores only","Snoring clips","Full night"};
+    private final String[] hints={"Save event times and scores without audio.","Keep possible snores with about 5 seconds on either side.","Save all available sound, about 920 MB in 8 hours."};
+    private final String[] titles={"Tonight","Health data","Settings"};
+    private final int[] icons={R.drawable.ic_moon,R.drawable.ic_health,R.drawable.ic_sliders};
+    private final int api=Build.VERSION.SDK_INT;
+    private void visible(View v,boolean on){v.setVisibility(on?View.VISIBLE:View.GONE);}
+    private void page(int n){
+        current=n;
+        for(int i=0;i<3;i++){
+            boolean on=i==n;
+            visible(screens[i],on);tabs[i].setSelected(on);
+            int color=on?MINT:SOFT;
+            ImageView badge=(ImageView)tabs[i].getChildAt(0);
+            badge.setColorFilter(color);badge.setBackground(u.round(on?0xff1a393e:0,24));
+            ((TextView)tabs[i].getChildAt(1)).setTextColor(color);
+        }
+        visible(footer,n==0);refresh();
+    }
+    private LinearLayout screen(int n){
+        ScrollView scroll=new ScrollView(this);screens[n]=scroll;
+        scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(true);
+        LinearLayout body=u.stack(false);scroll.addView(body);
+        pages.addView(scroll,u.size(-1,-1));return body;
+    }
+    private LinearLayout inset(LinearLayout parent){
+        var v=u.stack(false);v.setPadding(u.dp(20),0,u.dp(20),u.dp(15));parent.addView(v,u.full(0));return v;
+    }
+    private TextView centered(LinearLayout l,String name,int sp,int color,boolean bold,int top){
+        TextView t=u.text(name,sp,color,bold);t.setGravity(Gravity.CENTER);l.addView(t,u.full(top));return t;
+    }
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);u=new NightUi(this);
+        paired=getSharedPreferences("mac",0).contains("token");
+        if(b!=null){mode=b.getInt("mode",0);days=b.getInt("days",7);}
+        if(paired){Push.sync(this);CuffService.restore(this);}
+        MeterService.restore(this);
+        ScaleService.restore(this);
+        LinearLayout root=u.stack(false);u.insets(root);
+        LinearLayout header=u.stack(true);u.pad(header,20,10);
+        header.addView(u.image(R.drawable.logo,MINT,28));
+        TextView title=u.text("Pulse Night",20,INK,true);title.setLetterSpacing(-.02f);
+        TextView version=u.text("v"+BuildConfig.VERSION_NAME,12,MINT,true);
+        version.setContentDescription("Version "+BuildConfig.VERSION_NAME);
+        version.setBackground(u.round(0xff19363d,9));u.pad(version,7,3);
+        var config=getResources().getConfiguration();
+        boolean stacked=config.screenWidthDp<340*config.fontScale;
+        LinearLayout brand=u.stack(!stacked);
+        var word=u.size(0,-2);word.weight=1;word.leftMargin=u.dp(9);header.addView(brand,word);
+        brand.addView(title);
+        var badgeLayout=u.size(-2,-2);
+        if(stacked)badgeLayout.topMargin=u.dp(3);else badgeLayout.leftMargin=u.dp(8);
+        brand.addView(version,badgeLayout);
+        connection=u.text("",13,SOFT,true);connection.setCompoundDrawablePadding(u.dp(6));
+        connection.setCompoundDrawables(u.icon(R.drawable.ic_laptop,MINT,18),null,null,null);
+        header.addView(connection);root.addView(header,u.full(0));
+        pages=u.stack(false);root.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
+        footer=u.stack(false);footer.setPadding(u.dp(20),u.dp(6),u.dp(20),u.dp(14));root.addView(footer,u.full(0));
+        tonight(screen(0));health(inset(screen(1)));settings(inset(screen(2)));
+        View line=new View(this);line.setBackgroundColor(LINE);root.addView(line,u.size(-1,1));
+        nav=u.stack(true);nav.setBackgroundColor(0xff0e1a29);u.pad(nav,5,4);
+        for(int i=0;i<3;i++){
+            final int index=i;var tab=u.stack(false);tabs[i]=tab;tab.setGravity(Gravity.CENTER);u.pad(tab,0,4);
+            ImageView glyph=u.image(icons[i],MINT,22);u.pad(glyph,17,5);tab.addView(glyph,u.size(u.dp(58),u.dp(33)));
+            centered(tab,titles[i],12,SOFT,true,3);
+            u.ripple(tab,0,14);tab.setFocusable(true);tab.setOnClickListener(v->{if(current==index)screens[index].smoothScrollTo(0,0);else page(index);});
+            nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        root.addView(nav,u.full(0));setContentView(root);page(b==null?(getIntent().getBooleanExtra("health",false)?1:0):b.getInt("tab",0));
+        if(api>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(current!=0)page(0);else finish();});
+    }
+    // Only pre-33 Android dispatches this fallback. Newer devices use the callback above.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    @Override public void onBackPressed(){if(current!=0)page(0);else super.onBackPressed();}
+    @Override public void onSaveInstanceState(Bundle out){
+        out.putInt("tab",current);out.putInt("mode",mode);out.putInt("days",days);super.onSaveInstanceState(out);
+    }
+    private void tonight(LinearLayout home){
+        var config=getResources().getConfiguration();
+        int height=config.screenHeightDp;
+        int artHeight=Math.min(248,Math.min((int)(config.screenWidthDp*.58f),(int)(height*.28f)));
+        if(height<760||config.fontScale>1.18f)artHeight=Math.min(artHeight,Math.max(80,(int)(height*.18f)));
+        if(height<510||(height<740&&config.fontScale>1.25f))artHeight=0;
+        NightSky sky=new NightSky(this);
+        if(artHeight>0)home.addView(sky,u.size(-1,u.dp(artHeight)));
+        LinearLayout main=inset(home);
+        status=centered(main,"",height<700?24:29,INK,true,10);status.setLetterSpacing(-.024f);
+        desc=centered(main,"",15,SOFT,false,7);desc.setLineSpacing(u.dp(2),1);
+        pin=new EditText(this);pin.setHint("8-digit pairing code");pin.setHintTextColor(SOFT);pin.setSingleLine(true);
+        pin.setInputType(18);pin.setGravity(Gravity.CENTER);pin.setTextColor(INK);pin.setTextSize(19);
+        pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
+        pin.setBackground(u.round(CARD,16));u.pad(pin,12,18);main.addView(pin,u.full(24));
+        controls=u.group(main,artHeight==0?12:23);
+        watchRow=u.row(controls,R.drawable.ic_watch,BLUE,"Watch recording","Sync start and stop",null);
+        together=new Switch(this);together.setContentDescription("Start and stop the watch with the phone");
+        together.setChecked(getSharedPreferences("controls",0).getBoolean("together",false));
+        together.setThumbTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{MINT,0xffb4c4d7}));
+        together.setTrackTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{0xff35786f,0xff495970}));
+        watchRow.addView(together);u.ripple(watchRow,0,12);watchRow.setOnClickListener(v->together.toggle());
+        together.setOnCheckedChangeListener((v,on)->{
+            getSharedPreferences("controls",0).edit().putBoolean("together",on).apply();refresh();
+        });
+        replay=u.row(controls,R.drawable.ic_waves,LILAC,"Mac audio","",v->u.choose("Audio for tonight",choices,hints,mode,i->{mode=i;refresh();}));
+        expiry=u.row(controls,R.drawable.ic_clock,SUN,"Delete after","",v->u.choose("Keep audio for",new String[]{"1 day","7 days","30 days"},null,
+            days==1?0:days==7?1:2,i->{days=new int[]{1,7,30}[i];refresh();}));
+        remote=centered(main,"",14,BLUE,false,12);
+        session=centered(main,"",14,SOFT,false,12);
+        help=centered(main,"",13,SOFT,false,16);
+        action=u.button("",0,true);action.setOnClickListener(v->tap());
+        footer.addView(action,u.full(0));
+        consent=centered(footer,"",13,SOFT,false,11);
+    }
+    private void health(LinearLayout body){
+        u.heading(body,"Health data",true);
+
+        u.heading(body,"Measurements",false);
+        LinearLayout measurements=u.group(body,11);
+        u.row(measurements,R.drawable.ic_breath,MINT,"Breathing check","Camera, optional mic and watch",v->{
+            if(!paired){page(0);return;}
+            if(Listen.running){Toast.makeText(this,"Stop listening first",Toast.LENGTH_LONG).show();return;}
+            startActivity(new Intent(this,BreathActivity.class));
+        });
+        sugar=u.row(measurements,R.drawable.ic_glucose,SUN,"Blood sugar","Manual entry  ·  mg/dL",
+            v->startActivity(new Intent(this,GlucoseActivity.class)));
+        meter=u.row(measurements,R.drawable.ic_link,BLUE,"Accu-Chek Guide","Automatic blood sugar import",
+            v->startActivity(new Intent(this,MeterActivity.class)));
+        cuff=u.row(measurements,R.drawable.ic_health,MINT,"Blood pressure","A&D UA-651BLE",v->{
+            if(!paired){page(0);return;}
+            startActivity(new Intent(this,CuffActivity.class));
+        });
+        scale=u.row(measurements,R.drawable.ic_scale,LILAC,"Weight","RENPHO ES-CS20M",
+            v->startActivity(new Intent(this,ScaleActivity.class)));
+        healthHint=u.note(body,"",12);
+        if(api<34){healthHint.setText("Samsung imports require Android 14 or later.");return;}
+        imports=u.stack(false);body.addView(imports,u.full(0));
+        u.heading(imports,"Samsung Health",false);
+        LinearLayout sdk=u.group(imports,11);
+        series=u.row(sdk,R.drawable.ic_oxygen,BLUE,"Blood oxygen","",v->SamsungSeries.OXYGEN.choose(this));
+        skin=u.row(sdk,R.drawable.ic_temperature,SUN,"Skin temperature","",v->SamsungSeries.SKIN.choose(this));
+        u.heading(body,"Health Connect",false);
+        LinearLayout hc=u.group(body,11);
+        var preview=u.row(hc,R.drawable.ic_list,LILAC,"Preview blood oxygen","Choose a night",v->startActivity(new Intent(this,OxygenActivity.class)));
+        previewDetail=preview.detail;
+        breathing=u.row(hc,R.drawable.ic_breath,MINT,"Breathing rate","",v->breathAccess());
+        extrasRow=u.row(hc,R.drawable.ic_sliders,SOFT,"Other readings","Sleep stages, HRV and more",v->extras());
+        retry=u.button("Check now",R.drawable.ic_refresh,false);
+        retry.setOnClickListener(v->{
+            if(OxygenJob.ready(this)){
+                OxygenJob.prefs(this).edit().putString("state","Check requested · Waiting for Wi-Fi").apply();
+                OxygenJob.request(this);refresh();
+            }else if(OxygenJob.enabled(this))permissionStep();else toggleSync();
+        });
+        body.addView(retry,u.full(19));
+        u.note(body,"Samsung Health can share detailed intervals here even when Health Connect only has a summary.",15);
+    }
+    private void settings(LinearLayout body){
+        u.heading(body,"Settings",true);
+        macSettings=u.group(body,19);
+        u.row(macSettings,R.drawable.ic_laptop,MINT,"Mac connection","",null);
+        if(api>=34){
+            auto=u.row(macSettings,R.drawable.ic_refresh,BLUE,"Automatic sync","",v->toggleSync());
+            share=u.row(macSettings,R.drawable.ic_link,LILAC,"Samsung sharing","Manage Health Connect permissions",v->sharing());
+        }
+        u.heading(body,"Smart Night",false);
+        var morning=u.group(body,11);
+        var hint=u.row(morning,R.drawable.ic_watch,MINT,"Morning phone use","Help the watch recognize quiet mornings",null);
+        Switch assist=new Switch(this);
+        assist.setContentDescription("Use morning phone activity to help stop Night");
+        assist.setChecked(MorningApp.enabled(this));
+        hint.addView(assist);u.ripple(hint,0,12);
+        hint.setOnClickListener(v->assist.toggle());
+        assist.setOnCheckedChangeListener((v,on)->MorningApp.enable(this,on));
+        u.note(body,"From 6 to 9 AM, six minutes with the Pixel unlocked and its screen on can send a wake-up hint via your Mac. The watch also checks for movement. No screen contents or app names are collected. Listening stays manual.",14);
+        u.heading(body,"Recording & privacy",false);
+        var info=u.group(body,11);
+        u.row(info,R.drawable.ic_shield,MINT,"Audio is optional","By default, your Mac receives event times and sound scores. Audio choices reset after every session.",null);
+        u.row(info,R.drawable.ic_waves,LILAC,"Audio storage","Audio stays in memory on the phone and is encrypted in transit and on your Mac. Wi-Fi interruptions can leave gaps.",null);
+        u.row(info,R.drawable.ic_clock,BLUE,"Automatic stop","Listening ends after 12 hours or when the phone battery reaches 15%.",null);
+        u.note(body,"Keep the phone plugged in by your bed. Room sounds and other people can affect results. These estimates cannot detect apnea.",18);
+        u.note(body,"Pulse Night   ·   Version "+BuildConfig.VERSION_NAME+"   ·   Build "+BuildConfig.VERSION_CODE,20);
+    }
+    private String concise(String s){
+        return s.replaceAll("(\\d{4})-(\\d{2})-(\\d{2}) · ", "$2/$3 · ").replace("Mac saved ","Saved ").replace(" · ","  ·  ");
+    }
+    private void updateHealth(boolean active){
+        int waiting=GlucoseSync.pending(this).length;
+        sugar.state(waiting==0?"Add":waiting+" queued",waiting==0?MINT:SUN);
+        int missing=MeterStore.get(this).missing();
+        meter.state(missing>0?"Add timing":!MeterService.state.isEmpty()?"On":MeterService.prefs(this).contains("address")?"Paused":"Set up",missing>0?SUN:BLUE);
+        boolean enabledCuff=PressureSync.prefs(this).getBoolean("enabled",false);
+        cuff.state(!paired?"Pair Mac":!CuffService.state.isEmpty()?(enabledCuff?"On":"Pairing"):PressureSync.prefs(this).contains("address")?"Paused":"Set up",MINT);
+        cuff.lock(active);
+        boolean review=ScaleStore.get(this).review()!=null;
+        scale.state(review?"Review":!ScaleService.state.isEmpty()?"On":ScaleService.prefs(this).contains("address")?"Paused":"Set up",review?SUN:LILAC);
+        if(api<34)return;
+        SharedPreferences sync=OxygenJob.prefs(this);
+        boolean enabled=OxygenJob.enabled(this), ready=OxygenJob.ready(this);
+        visible(imports,paired);breathing.show(paired);extrasRow.show(paired);auto.show(paired);visible(retry,paired);
+        boolean oxygen=sync.getBoolean("samsungSeries",false),thermal=sync.getBoolean("samsungSkin",false);
+        boolean breath=Extras.active(this,2);
+        String state=OxygenJob.status(this);
+        String[] checks=state.split("\n",2);
+        boolean dated=checks[0].matches("^\\d{2}:\\d{2}.*");
+        u.set(healthHint,!paired?"Pair your Mac on Tonight to sync readings.":active?"Stop listening to change import settings.":ready&&dated?"Health Connect  ·  Checked at "+checks[0].substring(0,5):"Health Connect  ·  "+state);
+        series.state(oxygen?(ready?"Auto":"Paused"):sync.contains("seriesState")?"Manual":"Set up",oxygen&&!ready?SUN:MINT);
+        skin.state(thermal?(ready?"Auto":"Paused"):sync.contains("skinState")?"Manual":"Set up",thermal&&!ready?SUN:MINT);
+        series.subtitle(concise(sync.getString("seriesState","Overnight intervals and ranges")));
+        skin.subtitle(concise(sync.getString("skinState","Overnight intervals in °C")));
+        boolean requested=sync.getBoolean("respiration",false);
+        breathing.state(breath?"Auto":requested?"Paused":"Set up",!breath&&requested?SUN:MINT);
+        breathing.subtitle(breath?sync.getString("rrState","Waiting for Health Connect"):requested?"Check read access and automatic sync":"Read breaths per minute");
+        u.set(previewDetail,dated&&paired?checks[0].substring(5).replaceFirst("^[ ·]+","")+(checks.length==2?"\n"+checks[1]:""):"Choose a night to see shared readings");
+        auto.state(enabled?(ready?"On":"Paused"):"Off",enabled&&!ready?SUN:MINT);
+        auto.subtitle(enabled?"Recent nights over Wi-Fi":"Turn on to import recent nights");
+        for(NightUi.Row row:new NightUi.Row[]{series,skin,breathing,auto,share,extrasRow})row.lock(active);
+        boolean pending=state.startsWith("Check requested")&&ready;
+        u.set(retry,!enabled?"Enable automatic sync":!ready?"Review permissions":pending?"Waiting for Wi-Fi…":"Check now");
+        retry.setEnabled(!active&&!pending);retry.setAlpha(retry.isEnabled()?1:.55f);
+    }
+    private void refresh(){
+        boolean active=Listen.running;
+        if(active){mode=Listen.audioMode;days=Listen.retention;}else if(wasActive)mode=0;
+        wasActive=active;
+        visible(pin,!paired);visible(controls,paired);
+        u.set(connection,paired?"Mac paired":"Pairing");
+        visible(connection,getResources().getConfiguration().screenWidthDp>=310*getResources().getConfiguration().fontScale);
+        ((NightUi.Row)macSettings.getChildAt(0)).subtitle(paired?"Paired  ·  Use your home Wi-Fi":"Enter the pairing code on Tonight");
+        if(current!=0){updateHealth(active);return;}
+        replay.state(choices[mode],MINT);expiry.show(mode!=0);expiry.state(days+(days==1?" day":" days"),MINT);
+        together.setEnabled(!active);watchRow.lock(active);replay.lock(active);expiry.lock(active);
+        boolean watch=together.isChecked();
+        watchRow.subtitle(watch?"Linked to listening":"Smart Night runs separately");
+        boolean finishing=active&&Listen.finishing;
+        boolean recent=Listen.good+Listen.missing>0;
+        String headline="Ready for tonight";
+        String detail=mode==0?"Sound scores only. No audio saved.":mode==1?"Snoring clips will be saved on your Mac.":"All available audio will be saved on your Mac.";
+        if(!paired){headline="Pair your Mac";detail="Connect to home Wi-Fi and enter your pairing code.";}
+        else if(active){
+            long sec=Math.max(0,(SystemClock.elapsedRealtime()-Listen.since)/1000);
+            headline=finishing?"Finishing sync":String.format(java.util.Locale.US,"%02d:%02d:%02d",sec/3600,sec/60%60,sec%60);
+            detail=Listen.message;
+        }else if(!Listen.message.equals("Ready to start")){
+            if(recent){headline="Session ended";if(!Listen.message.equals("Listening stopped"))detail=Listen.message;}
+            else if(!Listen.message.equals("Listening stopped"))headline=Listen.message;
+        }
+        u.set(status,headline);u.set(desc,detail);
+        String call=!paired?(pairing?"Pairing…":"Pair with Mac"):finishing?"Finishing…":active?(watch?"Stop night":"Stop listening"):(watch?"Start night":"Start listening");
+        if(!styled||red!=active||!android.text.TextUtils.equals(call,action.getContentDescription())){
+            styled=true;red=active;
+            u.ripple(action,active?0xffffae9f:MINT,18);
+            android.text.SpannableString label=new android.text.SpannableString("   "+call);
+            label.setSpan(new android.text.style.ImageSpan(u.icon(!paired?R.drawable.ic_link:active?R.drawable.ic_stop:R.drawable.ic_mic,BG,21),android.text.style.ImageSpan.ALIGN_CENTER),0,1,0);
+            action.setText(label);action.setContentDescription(call);
+        }
+        action.setEnabled(!pairing&&!finishing);
+        u.set(consent,paired?(active?"Listening ends at 12 hours or 15% battery.":"Start only with everyone’s consent."):"Your pairing stays on this phone.");
+        String remoteState=WatchControl.status;
+        u.set(remote,remoteState);visible(remote,paired&&!remoteState.isEmpty());
+        String progress="";
+        if(paired&&(active||recent)){
+            String[] pending=Push.out(this).list((d,n)->n.endsWith(".json"));
+            int count=pending==null?0:pending.length;
+            ReplayUpload upload=Listen.upload;
+            progress=Listen.good+" sound windows  ·  "+Listen.missing+" unavailable\n"+
+                (count>0?count+" queued  ·  ":"")+"Scores  ·  "+Push.status+(upload==null?"":"\n"+upload.status());
+        }
+        u.set(session,progress);visible(session,!progress.isEmpty());
+        u.set(help,!paired?"":!active&&mode==0?"Plug in your phone and place it by the bed.":!active?hints[mode]:"");
+        visible(help,help.length()>0);
+    }
+    void launch(int saveMode){
+        if(Listen.running)return;
+        startForegroundService(new Intent(this,Listen.class).putExtra("watch",together.isChecked())
+            .putExtra("audio",saveMode).putExtra("days",days));
+        mode=0;
+    }
+    @android.annotation.TargetApi(34)
+    void sharing(){
+        Intent permissions=new Intent(android.health.connect.HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
+            .putExtra(Intent.EXTRA_PACKAGE_NAME,OxygenReader.SOURCE);
+        try{startActivity(permissions);}
+        catch(RuntimeException ex){
+            try{startActivity(new Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"));}
+            catch(RuntimeException ignore){Toast.makeText(this,"Open Health Connect in Samsung Health settings",Toast.LENGTH_LONG).show();}
+        }
+    }
+    void tap(){
+        if(!paired){
+            String code=pin.getText().toString().trim();if(!code.matches("[0-9]{8}")){pin.setError("Enter eight digits");return;}pairing=true;refresh();
+            new Thread(()->{
+                try{Push.pair(this,code);runOnUiThread(()->{pairing=false;paired=true;PressureSync.retry(this);pin.setText("");action.setEnabled(true);refresh();});}
+                catch(Exception ex){runOnUiThread(()->{pairing=false;refresh();pin.setError("Check code and home Wi-Fi");});}
+            }).start();return;
+        }
+        if(Listen.running){startService(new Intent(this,Listen.class).setAction("stop"));return;}
+        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS}:new String[]{Manifest.permission.RECORD_AUDIO},5);
+        }else {
+            int pct=getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            if(pct>=0 && pct<=15){Toast.makeText(this,"Charge phone above 15%",Toast.LENGTH_LONG).show();return;}
+            if(Push.out(this).getUsableSpace()<20000000){Toast.makeText(this,"Check phone storage",Toast.LENGTH_LONG).show();return;}
+            if(mode==0){launch(0);return;}
+            int chosen=mode;
+            new AlertDialog.Builder(this).setTitle(chosen==1?"Save snoring clips?":"Record the full night?")
+                .setMessage((chosen==1?"Clips include surrounding sounds and possible false matches.":"All available audio will be sent, about 920 MB in 8 hours.")
+                    +" This may capture private conversations. Only start if everyone present agrees. Audio is encrypted on your paired Mac for "
+                    +days+(days==1?" day.":" days.")+" Keep the Mac awake on home Wi-Fi. This applies to this session only.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Everyone agrees · Start",(d,v)->launch(chosen)).show();
+        }
+    }
+    @android.annotation.TargetApi(34)
+    private void breathAccess(){
+        if(!OxygenJob.ready(this)){Toast.makeText(this,"Turn on automatic sync in Settings first",Toast.LENGTH_LONG).show();return;}
+        boolean active=Extras.active(this,2);
+        new AlertDialog.Builder(this).setTitle("Breathing rate")
+          .setMessage("Read only Samsung respiratory rate from Health Connect and sync available times and breaths per minute to your Mac with oxygen. The watch may show only a nightly average.")
+          .setNegativeButton("Cancel",null)
+          .setPositiveButton(active?"Stop sync":"Import + auto sync",(dialog,v)->{
+            OxygenJob.prefs(this).edit().putBoolean("respiration",!active).remove("rrState").apply();
+            if(!active&&!OxygenJob.allowed(this,Extras.permission(2)))requestPermissions(new String[]{Extras.permission(2)},23);
+            else if(!active)OxygenJob.request(this);
+          }).show();
+    }
+    @android.annotation.TargetApi(34)
+    private void extras(){
+        if(!OxygenJob.ready(this)){Toast.makeText(this,"Turn on automatic sync in Settings first",Toast.LENGTH_LONG).show();return;}
+        boolean[] chosen=new boolean[Extras.size()];
+        for(int i=0;i<chosen.length;i++)chosen[i]=Extras.active(this,i);
+        new AlertDialog.Builder(this).setTitle("Also sync to your Mac?").setMultiChoiceItems(
+            java.util.Arrays.copyOf(Extras.names,chosen.length),chosen,(d,i,on)->chosen[i]=on)
+            .setPositiveButton("Apply",(d,v)->{
+                java.util.List<String> ask=new java.util.ArrayList<>();
+                SharedPreferences.Editor prefs=OxygenJob.prefs(this).edit();
+                for(int i=0;i<chosen.length;i++){
+                    prefs.putBoolean(Extras.types[i],chosen[i]);
+                    if(chosen[i]&&!OxygenJob.allowed(this,Extras.permission(i)))ask.add(Extras.permission(i));
+                }
+                prefs.apply();
+                if(!ask.isEmpty())requestPermissions(ask.toArray(new String[0]),23);else OxygenJob.request(this);
+            }).setNegativeButton("Cancel",null).show();
+    }
+    private void toggleSync(){
+        if(OxygenJob.enabled(this)){
+            new AlertDialog.Builder(this).setTitle("Turn off automatic sync?")
+                .setMessage("This stops scheduled imports for all readings and clears your import choices. Saved data stays on your Mac.")
+                .setPositiveButton("Turn off",(d,v)->{OxygenJob.disable(this);refresh();}).setNegativeButton("Cancel",null).show();return;
+        }
+        new AlertDialog.Builder(this).setTitle("Sync oxygen automatically?")
+            .setMessage("Read only Samsung Health oxygen from Health Connect. Send timestamps and percentages to your paired Mac over Wi-Fi, starting with the last completed night. Recheck up to three recent nights for late data, even with the app closed. This never starts the microphone. You can turn sync off here.")
+            .setPositiveButton("Enable",(d,w)->permissionStep()).setNegativeButton("Cancel",null).show();
+    }
+    private void permissionStep(){
+        if(!OxygenJob.allowed(this,OxygenReader.READ)){
+            requestPermissions(new String[]{OxygenReader.READ},21);return;
+        }
+        if(!OxygenJob.allowed(this,OxygenReader.BACKGROUND)){
+            requestPermissions(new String[]{OxygenReader.BACKGROUND},22);return;
+        }
+        if(!OxygenJob.enable(this))explain();
+        refresh();
+    }
+    private void explain(){
+        new AlertDialog.Builder(this).setTitle("Automatic sync is off")
+            .setMessage("Allow oxygen saturation and background reading for Pulse Night in Health Connect. If background access is unavailable, you can still use Preview.")
+            .setPositiveButton("Close",null).show();
+    }
+    public void onRequestPermissionsResult(int n,String[] p,int[] g){
+        super.onRequestPermissionsResult(n,p,g);
+        if(n==23){OxygenJob.request(this);return;}
+        if(n==21||n==22){
+            if(g.length>0&&g[0]==0)h.post(this::permissionStep);else explain();
+            return;
+        }
+        if(n==5 && g.length>0 && g[0]==0)tap();
+        else Listen.message="Allow microphone to start";
+    }
+    Runnable tick=new Runnable(){public void run(){if(paired)refresh();h.postDelayed(this,800);}};
+    public void onResume(){super.onResume();h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
+    public void onPause(){h.removeCallbacks(tick);super.onPause();}
+}

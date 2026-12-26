@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'dev.loor.night'
+    compileSdk 36
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId 'dev.loor.night'
+        minSdk 31
+        targetSdk 36
+        versionCode 18
+        versionName '1.16'
+    }
+    buildTypes { release { signingConfig signingConfigs.debug } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation files(System.getenv("BODYBASE_DATA_AAR") ?: "libs/samsung-health-data-api-1.1.0.aar")
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+    implementation 'org.jetbrains.kotlin:kotlin-parcelize-runtime:2.2.10'
+    implementation 'com.google.code.gson:gson:2.11.0'
+    implementation 'androidx.wear:wear-remote-interactions:1.2.0'
+    implementation 'com.google.ai.edge.litert:litert:1.4.0' }
+
+// Personal provisioning is external. Never package a whole private directory.
+def phoneAssets = tasks.register('preparePhoneAssets', Sync) {
+    from(System.getenv('BODYBASE_PHONE_ASSETS') ?: new File(System.getProperty('user.home'), '.bodybase/phone-assets')) {
+        include 'mac.txt', 'yamnet.tflite'
+    }
+    into layout.buildDirectory.dir('generated/privatePhoneAssets')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/privatePhoneAssets').get().asFile)
+tasks.named('preBuild') { dependsOn(phoneAssets) }

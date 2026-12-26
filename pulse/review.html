@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse Night · Workout Pulse</title>
+<style>@@STYLE@@</style>
+</head><body>
+<div id="rail">
+<a class="brand" href="./" aria-label="Pulse Night, latest overview">
+<svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M17 2A16 16 0 1 0 33 21A15 15 0 0 1 17 2Z"/><path d="M16 12H20L22 7L25 17L27 12H34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
+<span>Pulse Night</span></a>
+<nav id="nav" aria-label="Main"></nav>
+<a class="local" href="#devices"><span data-icon="lock"></span>Private on this Mac</a></div>
+<main>
+<header><div class="eyebrow" id="sectionLabel"></div>
+<div class="row tools"><div class="picker" id="selector"><button id="previous" aria-label="Previous night" data-icon="back"></button>
+<label><span data-icon="calendar"></span><select id="night" aria-label="Wake date"></select></label>
+<button id="next" aria-label="Next night" data-icon="next"></button></div>
+<button id="reload" data-icon="reload" title="Refresh dashboard" aria-label="Refresh dashboard"></button></div>
+</header>
+<div class="hero" id="hero"><canvas id="lake" aria-hidden="true"></canvas>
+<div><h1 id="title" tabindex="-1"></h1><p id="subtitle"></p></div></div>
+<article id="empty" hidden><h2>Waiting for your first night</h2>
+<p>Start Night on your watch and listening on your Pixel. Once a recording of at least ten minutes arrives, its timeline will appear here.</p>
+<a href="#archive">Browse shorter recordings →</a></article>
+<section id="cards" class="cards"></section>
+<section id="report">@@NIGHT@@</section>
+<section id="quick" class="grid" hidden></section>
+<section id="trends" hidden>
+<article><div id="signalReview"></div>
+<details><summary>How these estimates work</summary>
+<p>Sleep interruptions require an awake stage between two sleep stages. Gaps and the final wake are excluded. A moving minute has at least five seconds of wrist movement. Unmarked time can include quiet waking.</p>
+<p>Breathing variability is the standard deviation (SD) of at least five rates. Pulse wave swing uses sensor counts from the same device. Oxygen compares adjacent interval averages for decreases of at least three percentage points. The rate needs five pairs and one hour of comparable time.</p>
+<p>Recovery averages your percentile ranks for lower pulse, less motion and higher variability against at least seven prior nights in 30 days. It uses one timing source at a time. This is an experimental comparison, not training advice.</p></details></article>
+<article><div class="row"><h2>Nightly comparisons</h2>
+<div id="periods" class="keys"><button data-period="day" aria-pressed="true">Nights</button><button data-period="week">Weeks</button><button data-period="month">Months</button></div></div>
+<div class="row trendOptions">
+<select id="measure" aria-label="Comparison metric"><option value="span">Recording length</option><option value="sleep">Samsung sleep time</option><option value="hr">Median pulse</option><option value="oxygen">Samsung sleep oxygen</option><option value="rate">Possible snoring · s/h</option><option value="coverage">Pulse coverage</option></select>
+<p id="trendHint"></p></div><div id="trendChart"></div><div class="scroller" id="trendTable"></div></article>
+<article id="rolling"><h2>Personal trends</h2><p id="rollingEnd"></p><div class="scroller" id="rollingTable"></div></article>
+<article><h2>Heart rate recovery</h2><p id="hrrSummary"></p><div class="scroller" id="hrrTable"></div></article></section>
+<section id="devices" hidden><div id="receivers" class="grid" role="status"></div>
+<article><h2>Latest files on this Mac</h2><div id="arrivals"></div>
+<p>Watch batches normally arrive every 30 minutes during Night and when you stop. Pixel health imports can arrive later. These timestamps show deliveries, not current device connections.</p><div id="soundSlot"></div></article></section>
+<section id="composition" hidden>
+<div class="row"><select id="weighDate" aria-label="Select weigh-in"></select>
+<button id="bodySetup">Set up estimates</button></div>
+<article id="bodyEditor" hidden>
+<h2>Personal details</h2><p>Optional. These details stay on this Mac. Saving them recalculates estimates for past and future weigh-ins. You can remove them without deleting any measurements.</p>
+<form id="bodyForm" autocomplete="off">
+<label>Height (cm)<input id="heightCm" type="number" required min="100" max="250" step="0.1" placeholder="Centimeters"></label>
+<label>Current age (years)<input id="bodyAge" type="number" required min="18" max="120" placeholder="Years"></label>
+<label>Sex for formula<select id="bodySex" required><option value="">Choose</option><option value="female">Female</option><option value="male">Male</option></select></label>
+<label>Calculation<select id="bodyMode"><option value="standard">Standard</option><option value="athlete">Athlete</option></select></label>
+<div class="row"><button type="submit">Save on this Mac</button><button type="button" id="forgetBody">Remove details</button></div>
+</form><small>Use the standard formula unless you want the athlete equation. The athlete equation uses BMI, age and sex without weighting resistance. Both require a resistance reading here.</small>
+</article>
+<p id="bodyNotice" role="status"></p>
+<div id="bodyResults" hidden>
+<article><div class="row"><h2>Scale measurements</h2><small id="bodyDevice"></small></div>
+<div class="bodyTiles" id="measured"></div><p id="bodyQuality"></p></article>
+<article><div class="row"><h2>Estimates</h2><small id="bodyModel"></small></div>
+<div class="bodyTiles" id="derived"></div><p id="bodyExplain"></p></article>
+<article><div class="row"><select id="bodyMetric" aria-label="Trend metric"></select>
+<div id="bodySpan" class="keys" aria-label="Trend range"></div></div>
+<div id="bodyPlot"></div><small id="bodyChange"></small></article>
+<article><h2>Weigh-ins</h2><div class="scroll"><table><thead><tr><th>Local time</th><th>Weight · kg</th><th>R1 · Ω</th><th>R2 · Ω</th><th>Fat · %</th><th>Lean · kg</th></tr></thead><tbody id="bodyHistory"></tbody></table></div></article>
+<footer>Impedance depends on hydration and foot contact. Compare measurements taken under similar conditions. Estimates use an open-source approximation and can differ from RENPHO. Bone mass is an estimate, not a bone density test.</footer>
+</div></section>
+<section id="ecg" hidden><p>Reopen Pulse Night to load the ECG viewer.</p></section>
+<section id="archive" hidden><div class="row"><h2>Recording library</h2><button id="refresh">Refresh library</button></div><article><div id="audioArchive" hidden></div><h2>Watch recordings</h2>
+<div id="recordings"><p class="block">Checking for recordings…</p></div>
+</article>
+<article>
+<h2>All oxygen readings</h2>
+<div id="imports"></div></article>
+</section>
+<section id="journal" class="grid" hidden><article><h2>Morning journal</h2>
+<p class="block">Compare nights from your existing records. Keep using prescribed therapy as directed.</p>
+<div id="noteCompare"></div><div id="nights" class="scroll"></div>
+</article>
+<aside>
+<h2>Log a night</h2>
+<small>Choose the date you woke up. Leave unknown values blank.</small>
+<form id="entry">
+<div class="flex">
+<label>Wake date<input name="wake_date" type="date" required></label>
+<label>CPAP use<select name="cpap"><option>Unknown</option><option>Used</option><option>Not used</option></select></label>
+</div>
+<div class="flex">
+<label>Hours of CPAP<input type="number" name="hours_used" step="any" min="0" max="24"></label>
+<label>Machine AHI · events/h<input type="number" name="machine_ahi" step="any" min="0"></label>
+</div>
+<div class="flex">
+<label>Leak · L/min<input type="number" name="leak_l_min" step="any" min="0"></label>
+<label>Leak statistic<input name="leak_definition" placeholder="e.g. 95th percentile"></label>
+</div>
+<div class="flex">
+<label>Wakings recalled<input name="remembered_wakings" type="number" min="0"></label>
+<label>How rested?<select name="rested_1_to_5"><option value="">Unknown</option><option value="1">1 · Exhausted</option><option value="2">2 · Tired</option><option value="3">3 · Fair</option><option value="4">4 · Rested</option><option value="5">5 · Refreshed</option></select></label>
+</div>
+<label>Watch recording · optional<select name="watch_session"><option value="">No recording linked</option></select></label>
+<small>Choose a completed Night recording by its start time. Leave tests and naps unlinked.</small>
+<label>Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Mask comfort, awakenings, symptoms…"></textarea></label>
+<button class="primary" id="save">Save night</button><div id="noteFeedback" role="status"></div>
+</form>
+<small>AHI and leak figures come from your machine. Keep leak statistics and units consistent. Mask hours may differ from sleep time.</small>
+</aside></section>
+<div id="liveSound" hidden style="padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid #364454"></div>
+<footer>Local time · Gaps stay blank. These recordings cannot diagnose sleep apnea or heart rhythm disorders.</footer>
+</main><script>
+const bodyMetrics=@@METRICS@@
+const nights=@@HISTORY@@
+const night=@@DATA@@
+function startNight(d){
+@@REPORT@@
+}
+</script><script>
+(function(){
+
+const $=id=>document.getElementById(id), form=$('entry'), fields=form.elements
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+let sessions=[],journal=[],revision=null,chosenSession=night?.id
+function dateInput(d){return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+fields.wake_date.value=night?.date||dateInput(new Date())
+const disp=v=>v===null||v===''||v===undefined?'—':esc(v)
+const time=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+function plot(rows,key,color,unit){
+ const vals=rows.map(d=>d[key]).filter(Number.isFinite)
+ if(!vals.length)return '<p class="empty">No usable samples in this recording.</p>'
+ const lo=Math.min(...vals),hi=Math.max(...vals),pad=Math.max(.001,(hi-lo)/8),a=lo-pad,b=hi+pad
+ const fmt=x=>Number(x.toFixed(key==='pulse_bpm'?1:3))
+ const x=i=>rows.length===1?323:58+535*i/(rows.length-1), y=v=>16+95*(b-v)/(b-a)
+ let path='',marks='',connected=false
+ rows.forEach((d,i)=>{let v=d[key];if(!Number.isFinite(v)){connected=false;return}
+ path+=(connected?'L':'M')+x(i).toFixed(2)+','+y(v).toFixed(2)+' ';connected=true
+ marks+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(rows.length<20?4:1.7)+'" fill="'+color+'"><title>'+esc(time(d.utc))+' · '+fmt(v)+' '+unit+'</title></circle>'})
+ if(key==='spo2_pct')path=''
+ let grid=''
+ for(let v of hi===lo?[lo]:[lo,hi]){
+ grid+='<path d="M53 '+y(v)+'H600" stroke="#374553"/><text fill="#adbdcc" x="46" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v)+'</text>'}
+ return '<svg viewBox="0 0 616 145" width="100%" aria-label="'+unit+'" style="font-size:13px">'+grid+'<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.4"/>'+marks+'<text x="52" y="138" fill="#afc1d3">'+esc(time(rows[0].utc))+'</text><text x="600" y="138" fill="#afc1d3" text-anchor="end">'+esc(time(rows.at(-1).utc))+'</text></svg>'
+}
+const localPoint=new Intl.DateTimeFormat([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',fractionalSecondDigits:3,timeZoneName:'short'})
+function pointsTable(host,points,r,series=false){
+ let page=0
+ function draw(){
+  const a=page*100,b=Math.min(a+100,points.length)
+  host.innerHTML='<div class="scroll"><table><thead><tr><th>Local time</th>'+(series?'<th>Until</th><th>SpO₂</th><th>Low</th><th>High</th>':'<th>SpO₂</th>')+(r?'<th>Pulse · bpm</th><th>Snore · s</th>':'')+'</tr></thead><tbody>'+
+    points.slice(a,b).map(([ms,pct,value,low,high])=>{
+      if(series)return '<tr><td>'+esc(localPoint.format(new Date(ms)))+'</td><td>'+esc(localPoint.format(new Date(pct)))+'</td>'+[value,low,high].map(n=>'<td>'+(n==null?'—':disp(n)+'%')+'</td>').join('')+'</tr>'
+      const k=r?Math.floor((ms-Date.parse(r.start_utc))/60000):-1
+      const m=r?.minutes[k]
+      return '<tr><td title="'+new Date(ms).toISOString()+'">'+esc(localPoint.format(new Date(ms)))+'</td><td>'+disp(pct)+'%</td>'+
+        (r?'<td>'+disp(m?.pulse_bpm)+'</td><td>'+disp(m?.snore_s)+'</td>':'')+'</tr>'
+    }).join('')+'</tbody></table></div>'+
+    '<div class="row"><button type="button" '+(page===0?'disabled':'')+'>Previous</button><small>'+(a+1)+'–'+b+' of '+points.length+'</small><button type="button" '+(b===points.length?'disabled':'')+'>Next</button></div>'
+  const buttons=host.querySelectorAll('button')
+  buttons[0].onclick=()=>{page--;draw();host.scrollIntoView()}
+  buttons[1].onclick=()=>{page++;draw();host.scrollIntoView()}
+ }
+ draw()
+}
+function oxygenArchive(docs){
+ const host=$('imports')
+ if(!docs.length){
+  host.innerHTML='<p class="block">No oxygen readings have arrived. For a spot check, choose Record → Blood oxygen on the watch. For overnight data, open Pulse Night on your Pixel and tap Check now.</p>'
+  return
+ }
+ host.innerHTML='<p class="block">Watch, Samsung Health and Health Connect · exact timestamps</p><select id="oxdate" aria-label="Imported oxygen window"></select><div id="oxread"></div>'
+ const picker=$('oxdate')
+ docs.forEach((doc,i)=>picker.add(new Option(doc.kind==='oxygen-series-v1'?'Samsung intervals · '+new Date(doc.start).toLocaleString()+' · '+doc.records.length+' intervals':doc.kind==='watch-spot-v1'?'Watch · Spot check · '+new Date(doc.start).toLocaleString():'Health Connect · '+new Date(doc.start).toLocaleString()+' – '+new Date(doc.end).toLocaleString()+' · '+doc.records.length+' readings',i)))
+ picker.onchange=()=>pointsTable($('oxread'),docs[+picker.value].records,null,docs[+picker.value].kind==='oxygen-series-v1')
+ picker.onchange()
+}
+function oxygenChart(r){
+ if(r.mode!=='night')return ''
+ const avg=r.watchSummary?.oxygenAveragePct
+ let summary=Number.isFinite(avg)?'<p class="block">Samsung sleep average · '+avg+'% SpO₂ · from the watch sleep screen</p>':''
+ if(r.oxygen_markers?.length)summary+='<p>Sleep starts · '+r.oxygen_markers.map(([t,v])=>esc(time(t))+' · '+v+'%').join(' &nbsp; / &nbsp; ')+'</p><small>Possible summaries from Health Connect. Excluded from the minute chart and sound comparisons.</small>'
+ if(r.oxygen_series?.length)summary+='<p><a style="color:#97e8d4" href="watch-'+encodeURIComponent(r.session)+'#timeline">View '+r.oxygen_series.length+' Samsung intervals on the timeline →</a></p>'
+ if(!r.oxygen_series?.length&&!r.oxygen?.length)return '<h3>Blood oxygen</h3>'+summary+(r.oxygen_markers?.length?'<p>No continuous oxygen series received.</p>':'<p>No time-stamped oxygen readings overlap this recording.</p>')
+ return summary+'<div class="chart"><h3>Blood oxygen · median SpO₂ per minute</h3>'+plot(r.minutes,'spo2_pct','#7cc7ff','%')+
+ '<small>Each dot represents a minute with Samsung Health data. Missing minutes are blank.</small></div>'+
+ (!r.oxygen?.length?'':'<details id="oxygenDetail"><summary>'+r.oxygen.length+' oxygen readings · Show exact times</summary>'+
+ '<p class="block">Pulse and possible snoring use the same watch minute as each reading. A dash means no usable data.</p><div id="oxtable"></div></details>')
+}
+
+function sounds(r){
+ if(r.mode!=='night')return ''
+ const rows=r.minutes, sum=k=>rows.reduce((a,d)=>a+(d[k]||0),0)
+ const good=sum('sound_windows'), blocked=sum('sound_unavailable')
+ if(!good)return '<h3>Night sounds</h3><p class="block">'+(blocked?'Microphone unavailable. No usable sound windows.':'No matching phone data yet. Watch batches arrive every 30 minutes and when you stop.')+'</p>'
+ return '<div class="chart"><h3>Possible snoring · seconds per minute</h3>'+plot(rows,'snore_s','#ffd28a','s')+'</div>'+
+   '<div class="chart"><h3>Possible coughs · seconds per minute</h3>'+plot(rows,'cough_s','#91cffc','s')+'</div>'+
+   '<p>'+Math.round(0.975*good/60*10)/10+' minutes of usable sound · '+blocked+' unavailable windows</p>'+
+   '<small>Pixel scores of 0.5 or higher count toward these estimates. Blanks mean missing input. Room sounds or another sleeper can trigger the model. These values cannot identify breathing pauses.</small>'
+}
+let currentLab=0
+async function showLab(r,token){
+ const host=$('charts')
+ host.innerHTML='<p class="block">Opening raw recording…</p>'
+ const name=r.streams[0].type.split('.').pop()
+ if(name==='ecg' && typeof ECGView!=='undefined'){
+  host.innerHTML='<h3>Watch ECG</h3><button class="primary">Open waveform and timing →</button>'
+  host.querySelector('button').onclick=()=>{ECGView.select(r.session);location.hash='ecg'}
+  return
+ }
+ const cols={heart:['Heart rate · bpm','Beat interval count'],optical:['Green','Red','Infrared','Green status','Red status','IR status'],skin:['Skin °C','Ambient °C'],ecg:['ECG · mV','Sequence','Lead off']}[name]||[]
+ let data
+ try{
+  const response=await fetch('lab/'+r.session)
+  if(!response.ok)throw new Error()
+  data=await response.json()
+ }catch{if(host.isConnected&&token===currentLab)host.textContent='Could not open recording. Try Refresh.';return}
+ if(!host.isConnected||token!==currentLab)return
+ if(!data.length){host.innerHTML='<p>No samples available.</p>';return}
+ const windowMs=name==='ecg'?3000:name==='optical'?10000:60000
+ const start=Date.parse(r.start_utc),end=data.at(-1)[0]
+ host.innerHTML='<h3>Direct watch recording</h3><p>'+esc(r.streams[0].name)+' · '+data.length.toLocaleString()+' samples</p><p class="block">Raw values include sensor status codes. These waveforms are for development only.</p><select aria-label="Channel" id="labChannel">'+cols.map((v,i)=>'<option value="'+i+'">'+esc(v)+'</option>').join('')+'</select><div id="trace"></div><input aria-label="Start of visible section" id="position" type="range" min="0" value="0" max="'+Math.max(0,end-windowMs)+'" step="100"><small id="extent"></small><div class="scroll" id="readings" style="max-height:300px"></div>'
+ function render(){
+  const a=+$('position').value,j=+$('labChannel').value
+  const part=data.filter(row=>row[0]>=a&&row[0]<=a+windowMs)
+  const points=part.map(row=>row[2+j]).filter(Number.isFinite)
+  const low=Math.min(...points), high=Math.max(...points),range=high-low||1
+  let path='',last=null
+  for(const row of part){
+   const v=row[2+j];if(!Number.isFinite(v))continue
+   const x=66+520*(row[0]-a)/Math.min(windowMs,end||1),y=16+125*(high-v)/range
+   path+=(last==null || row[0]-last>(name==='ecg'?10:name==='optical'?120:2000)?'M':'L')+x.toFixed(2)+' '+y.toFixed(2)+'l0.5 0'
+   last=row[0]
+  }
+  $('trace').innerHTML=path?'<svg width="100%" viewBox="0 0 600 158"><path fill="none" stroke="#7eebcc" stroke-width="1.3" d="'+path+'"/><text x="2" y="18" fill="#afc1d3">'+Number(high.toPrecision(5))+'</text><text x="2" y="146" fill="#afc1d3">'+Number(low.toPrecision(5))+'</text></svg>':'No data in this interval'
+  $('position').hidden=end<=windowMs
+  $('extent').textContent=localPoint.format(new Date(start+a))+' – '+localPoint.format(new Date(start+Math.min(end,a+windowMs)))
+  $('readings').innerHTML='<table><tr><th>Offset (ms)</th><th>Status field</th><th>Raw values in order</th></tr>'+part.map(row=>'<tr><td>'+esc(row[0])+'</td><td>'+esc(row[1])+'</td><td>'+esc(row.slice(2).join(' · '))+'</td></tr>').join('')+'</table>'
+ }
+ $('labChannel').onchange=render;$('position').oninput=render;render()
+}
+function showSession(i){
+ const r=sessions[i], m=r.minutes, count=r.streams.filter(s=>s.samples>0).length
+ const start=new Date(r.start_utc)
+ currentLab++
+ if(r.mode==="research"){showLab(r,currentLab);return}
+ $('charts').innerHTML='<div class="stat"><div><small>Recorded span</small><strong>'+Math.round(r.duration_s/6)/10+' <small>min</small></strong></div><div><small>Median pulse</small><strong class="accent">'+disp(r.typical_pulse_bpm)+' <small>bpm</small></strong></div><div><small>Longest pulse gap</small><strong>'+disp(r.max_pulse_gap_s)+' <small>s</small></strong></div></div>'+
+ '<p>'+esc(r.has_stop?'Stopped normally':'No stop marker')+' · '+r.missing_parts+' missing batches</p>'+
+ '<div class="chart"><h3>Pulse · median bpm by minute</h3>'+plot(m,'pulse_bpm','#76e7c6','bpm')+'</div>'+
+ '<div class="chart"><h3>Wrist motion · acceleration SD, m/s²</h3>'+plot(m,'movement_sd','#bdb5ff','m/s²')+'</div>'+
+ '<small>Blank intervals have no usable readings. Movement measures variation in acceleration, not wakefulness. A still wrist can be awake.</small>'+
+ (r.mode==='night'?'<p><a style="color:#97e8d4" href="watch-'+encodeURIComponent(r.session)+'#timeline">'+(r.breathingCheck?'Compare breath counts →':r.benchmark?'Review PPG test · battery and breathing →':'Explore full timeline · pulse, breathing, temperature and beat intervals →')+'</a></p>':'')+
+ oxygenChart(r)+sounds(r)+
+ '<details><summary>'+count+' streams with data · View sensors</summary><div class="scroll"><table><tr><th>Sensor</th><th>Samples</th><th>Units</th></tr>'+r.streams.map(s=>'<tr><td>'+esc(s.name)+'</td><td>'+s.samples.toLocaleString()+'</td><td>'+esc(s.unit)+'</td></tr>').join('')+'</table></div></details>'
+ if($('oxtable'))pointsTable($('oxtable'),r.oxygen,r)
+}
+function audioArchive(spans){
+ const host=$('audioArchive'),groups=new Map()
+ for(const [id,a,b,days] of spans){
+   if(!groups.has(id))groups.set(id,{start:a,end:b,days})
+   groups.get(id).end=b
+ }
+ host.hidden=!groups.size
+ host.innerHTML='<h2>Audio replay</h2><p>Choose a session to hear possible snoring. Replay needs this local review window.</p>'
+ for(const [id,{start,end,days}] of [...groups].reverse()){
+   const row=document.createElement('p')
+   const label=document.createElement('a')
+   label.href='phone-'+id+'#timeline';label.style.color='#97e8d4'
+   label.textContent=new Date(start).toLocaleString()+' · Audio only'
+   const matches=sessions.filter(r=>r.mode==='night' && !r.benchmark && Date.parse(r.start_utc)<end && Date.parse(r.start_utc)+r.duration_s*1000>start)
+   for(const r of matches){
+     const link=document.createElement('a')
+     link.style.color='#97e8d4';link.href='watch-'+r.session+'#timeline'
+     link.textContent='Play with watch · '+new Date(r.start_utc).toLocaleString()
+     row.append(link,document.createElement('br'))
+   }
+   row.append(label,' · '+days+' day'+(days===1?'':'s')+' retention');host.append(row)
+ }
+}
+function updateSessions(){
+ const pick=fields.watch_session, old=pick.value
+ pick.length=1
+ for(const r of sessions){
+  if(r.mode==='night' && !r.benchmark && r.has_stop && !r.missing_parts)
+   pick.add(new Option(new Date(r.start_utc).toLocaleString()+' · '+Math.round(r.duration_s/60)+' min',r.session))
+ }
+ pick.value=old
+
+ if(!sessions.length){$('recordings').innerHTML='<div class="empty"><h3>Waiting for a recording</h3><p class="block">On your watch, choose Record and select Day or Night while the Mac receiver is running. Use Refresh after it syncs.</p><small>Night saves locally and syncs every 30 minutes or when you stop. Live pulse sessions leave no recording here.</small></div>';return}
+ $('recordings').innerHTML='<select id="selected" aria-label="Choose a recording">'+sessions.map((s,i)=>'<option value="'+i+'">'+esc(new Date(s.start_utc).toLocaleString())+' · '+esc(s.breathingCheck?'Breathing check':s.benchmark?'PPG battery test':s.streams?.[0]?.type==='samsung.sdk.ecg'?'ECG':s.mode)+'</option>').join('')+'</select><div id="charts"></div>'
+  const pickSession=Math.max(0,sessions.findIndex(s=>s.session===chosenSession))
+ $('selected').value=pickSession
+ $('selected').onchange=e=>{
+   chosenSession=sessions[+e.target.value].session
+   showSession(+e.target.value)
+ }
+ showSession(pickSession)
+}
+function mid(list,key){
+ const a=list.map(n=>n[key]).filter(x=>x!=='' && x!=null).map(Number).filter(Number.isFinite).sort((a,b)=>a-b)
+ if(a.length<2)return '—'
+ return ((a[(a.length-1)>>1]+a[a.length>>1])/2).toFixed(1)+' (n='+a.length+')'
+}
+function updateNotes(){
+ const rows=journal.map(n=>{
+   const r=sessions.find(x=>x.session===n.watch_session && x.mode==='night' && x.has_stop && !x.missing_parts)
+   if(!r)return n
+   const observed=r.minutes.filter(m=>m.pulse_events>0).length
+   return {...n,pulse:r.typical_pulse_bpm,coverage:Math.round(100*observed/r.minutes.length)}
+ })
+ const groups=['Not used','Used'].map(g=>rows.filter(n=>n.cpap===g))
+ $('noteCompare').innerHTML=groups.every(g=>g.length>=2)?
+   '<h3>Nightly medians by CPAP use</h3><div class="scroll"><table><tr><th>CPAP</th><th>Wakings</th><th>Rested / 5</th><th>Pulse, bpm</th><th>Coverage</th></tr>'+
+   groups.map((g,i)=>'<tr><td>'+(i?'Used':'Not used')+'</td><td>'+mid(g,'remembered_wakings')+'</td><td>'+mid(g,'rested_1_to_5')+'</td><td>'+mid(g,'pulse')+'</td><td>'+mid(g,'coverage')+'</td></tr>').join('')+
+   '</table></div><small>Coverage is the percent of recorded minutes with a pulse reading. Each value requires two nights. Differences alone cannot establish treatment effect.</small>':
+   '<small>Summaries appear with two existing records per group. Unknown use is excluded. Keep using your prescribed therapy.</small>'
+ $('nights').innerHTML=journal.length?'<table><tr><th>Wake date</th><th>CPAP</th><th>Hours</th><th>AHI</th><th>Wakings</th><th>Rested</th><th>Pulse, bpm</th></tr>'+rows.map(n=>'<tr><td><button data-date="'+esc(n.wake_date)+'">'+esc(n.wake_date)+'</button></td><td>'+disp(n.cpap)+'</td><td>'+disp(n.hours_used)+'</td><td>'+disp(n.machine_ahi)+'</td><td>'+disp(n.remembered_wakings)+'</td><td>'+disp(n.rested_1_to_5)+'</td><td>'+disp(n.pulse)+'</td></tr>').join('')+'</table>':'<p class="empty">No entries yet. Start with a morning you remember or a report you already have.</p>'
+ $('nights').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{fields.wake_date.value=btn.dataset.date;loadNight();fields.cpap.focus()})
+}
+function loadNight(){
+ dirty=false
+ let day=fields.wake_date.value,n=journal.find(x=>x.wake_date===day)
+ form.reset();fields.wake_date.value=day
+ if(n)Object.entries(n).forEach(([k,v])=>{if(fields[k])fields[k].value=v})
+ const idx=sessions.findIndex(r=>r.session===n?.watch_session)
+ if(idx>=0){chosenSession=sessions[idx].session;$('selected').value=idx;showSession(idx)}
+ $('save').textContent=n?'Update night':'Save night';$('noteFeedback').textContent=''
+}
+fields.wake_date.onchange=loadNight
+form.onsubmit=async e=>{
+ e.preventDefault()
+ let body=Object.fromEntries(new FormData(form))
+ let response
+ try{response=await fetch('night',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+ catch{$('noteFeedback').textContent='Could not reach the Mac. Your changes are still here.';return}
+ if(!response.ok){$('noteFeedback').textContent='Check the report fields. Enter machine data only for Used. Link each recording to one date.';return}
+ journal=await response.json();updateNotes();loadNight();$('noteFeedback').textContent='Saved locally for '+body.wake_date
+}
+async function refresh(first=false){
+ $('refresh').disabled=true
+ try{let r=await (await fetch('data')).json();revision=r.revision;sessions=r.sessions;audioArchive(r.audio||[]);journal=r.nights;oxygenArchive(r.oxygen||[]);updateSessions();updateNotes();if(first&&!dirty)loadNight();loaded=true}
+ catch(e){$('recordings').textContent='Unable to read the archive. Reopen Review Nights and check the local receiver.'}
+ finally{$('refresh').disabled=false}
+}
+$('refresh').onclick=()=>refresh(!loaded)
+async function soundStatus(){
+ const dest=$('liveSound')
+ try{
+  const response=await fetch('sound')
+  if(!response.ok)throw Error()
+  const status=await response.json(),s=status.sound
+
+  dest.hidden=!s
+  if(!s)return
+  const age=Math.max(0,Math.round((Date.now()-s.end)/1000))
+  const ago=age<90?age+' s ago':age<3600?Math.floor(age/60)+' min ago':new Date(s.end).toLocaleString()
+  const state=age>=90?'Last sound upload':s.usable?'Receiving sound scores':'Microphone unavailable'
+  dest.innerHTML='<h3 style="margin-top:0;color:#91dccc">'+state+' · '+esc(ago)+'</h3><p>Latest minute received · '+s.usable+' of '+s.received+' usable sound windows</p>'+
+    '<small>'+(s.usable?'Possible snoring · '+disp(s.snore_s)+' s in those windows. ':'No usable sound measurements. ')+
+    'Room sounds can affect these estimates. Watch charts update when a matching batch arrives.</small>'
+ }catch(e){dest.hidden=false;dest.textContent='Sound status unavailable. Check the local review server.'}
+}
+let loaded=false,dirty=false
+form.addEventListener('input',()=>{dirty=true})
+window.addEventListener('beforeunload',event=>{
+ if(!dirty)return
+ event.preventDefault();event.returnValue=''
+})
+document.addEventListener('archive-visible',()=>{
+ if(!$('refresh').disabled&&!dirty)refresh(!loaded)
+})
+document.addEventListener('devices-visible',soundStatus)
+setInterval(async()=>{
+ if(document.hidden||location.hash!=='#archive'||dirty||$('refresh').disabled||
+    document.querySelector('#charts details[open],#labChannel'))return
+ try{
+  const status=await (await fetch('sound')).json()
+  if(status.revision!==revision)refresh(!loaded)
+ }catch{$('refresh').title='The archive could not refresh. Try again.'}
+},15000)
+setInterval(()=>{if(!document.hidden && location.hash==='#devices')soundStatus()},15000)
+})()
+</script><script>@@APP@@</script></body></html>

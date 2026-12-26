@@ -1,0 +1,108 @@
+"""Fail closed on private paths or suspect content in the index or a commit history.
+
+Run from the root. Never display the contents of a finding. Manual review still
+matters, especially for plausible values copied into code or documentation.
+"""
+from pathlib import PurePosixPath
+import re
+import subprocess
+import sys
+
+
+def git(*args, data=None):
+    return subprocess.check_output(['git', *args], input=data)
+
+
+# Explicitly reviewed third-party assets and public example routes only.
+PINNED = {
+    'pulse/gradle/wrapper/gradle-wrapper.jar': '61285a659d17295f1de7c53e24fdf13ad755c379',
+    'src/workout_tracker/routes/acadia.json': '0d8133ecf0e924e4f712270b371b0d841a4ae37e',
+    'src/workout_tracker/routes/blue-ridge.json': 'ab3bc268b6b3c45756cd0a26d07441d552401187',
+    'src/workout_tracker/routes/grand-canyon.json': '2d2cc082926bc3945ad83301eb8ab176f3ec66ff',
+    'src/workout_tracker/static/maplibre-gl.js': 'eb76da6a7e782d558e7f88b20c4e8c9ed2f75233',
+    'src/workout_tracker/static/maplibre-gl.css': 'aa4f4650fdf926d084d170399123c2de9244bf53',
+}
+PUBLIC = {
+    '.gitignore', 'LICENSE', 'pyproject.toml', 'README.md', 'pulse/README.md',
+    'pulse/BUILD.md', 'pulse/ecg-research/README.md', 'pulse/requirements.txt',
+    'pulse/third_party/renpho/LICENSE', 'pulse/ecg-research/LICENSE',
+    'pulse/gradlew', 'pulse/gradle/wrapper/gradle-wrapper.properties',
+    'pulse/night-phone/gradle.properties', 'src/workout_tracker/static/maplibre-gl.LICENSE.txt',
+    'pulse/night-phone/app/src/main/assets/notices/flutter_roche_accu_chek_ble-MIT.txt',
+    'pulse/night-phone/app/src/main/assets/notices/renpho-escs20m-MIT.txt',
+    'pulse/morning.html', 'pulse/review.html',
+    *(f'src/workout_tracker/static/{name}.html' for name in ('history','routes','strength','tv')),
+}
+SENSITIVE = re.compile(
+    rb'-----BEGIN [A-Z ]*PRIVATE KEY-----|/Users/[a-zA-Z0-9_.-]+/|\b(?:[a-fA-F0-9]{64}|[A-Za-z0-9+/]{160,}={0,2})\b'
+    rb'|\b(?:gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[a-zA-Z0-9_]{30,}|sk-[a-zA-Z0-9_-]{32,})'
+    rb'|[\w.+-]+@(?:gmail|icloud|outlook|hotmail)\.com'
+    rb'|\x00', re.I)
+
+
+def allowed(path):
+    p = PurePosixPath(path)
+    if path in PUBLIC:
+        return True
+    if p.parts[0] not in {'src', 'tests', 'tools', 'pulse', 'packaging'} or 'assets' in p.parts:
+        return False
+    if any(x.lower() in {'private','design','drafts','plans','docs','notes','.local','exports',
+                         'reports','sessions','backups','recordings','captures'} for x in p.parts):
+        return False
+    return p.suffix in {'.py','.java','.xml','.swift','.gradle','.sh','.command','.js','.css'}
+
+
+def entries(history):
+    if not history:
+        yield git('ls-files','--stage','-z')
+    else:
+        for commit in git('rev-list',history,'--').splitlines():
+            yield git('ls-tree','-r','-z',commit)
+
+
+def inspect(history=None):
+    findings=set()
+    if not history:
+        findings.update(filter(bool,git('ls-files','-ci','--exclude-standard','-z').decode().split('\0')))
+    blobs={}
+    for tree in entries(history):
+        for row in filter(bool,tree.split(b'\0')):
+            meta, name = row.split(b'\t',1)
+            path=name.decode()
+            mode, second, third = meta.decode().split()
+            oid=third if history else second
+            if mode not in ('100644','100755'):
+                findings.add(path)
+            elif path in PINNED:
+                if oid!=PINNED[path]:
+                    findings.add(path)
+            elif not allowed(path):
+                findings.add(path)
+            else:
+                blobs.setdefault(oid,set()).add(path)
+    if blobs:
+        content=git('cat-file','--batch',data=''.join(oid+'\n' for oid in blobs).encode())
+        off=0
+        for oid,paths in blobs.items():
+            end=content.index(b'\n',off)
+            ident,kind,length=content[off:end].decode().split()
+            if kind!='blob' or ident!=oid:
+                raise ValueError('Invalid staged object')
+            off=end+1+int(length)+1
+            data=content[end+1:off-1]
+            if paths=={'pulse/BUILD.md'}:
+                # Public classifier checksum documented for reproducibility.
+                data=data.replace(b'10c95ea3eb9a7bb4cb8bddf6feb02325'
+                                  b'0381008177ac162ce169694d05c317de', b'')
+            if SENSITIVE.search(data):
+                findings.update(paths)
+    return sorted(findings)
+
+
+if __name__=='__main__':
+    if len(sys.argv)>2 or (len(sys.argv)==2 and sys.argv[1].startswith('-')):
+        raise SystemExit('Usage: check_pulse_sources.py [revision]')
+    hits=inspect(sys.argv[1] if len(sys.argv)==2 else None)
+    if hits:
+        raise SystemExit('Review these files before publication:\n'+'\n'.join(map(repr,hits)))
+    print('Source and asset checks passed. Review the diff manually for personal information.')

@@ -1,0 +1,140 @@
+"""Paired TLS receiver for scores, optional replay audio and health snapshots."""
+import replay
+from pressure import store_pressure
+from reading_store import store_reading
+from scale_data import store_scale, validate_weight
+from night_bridge import ticket,save_health
+from oxygen_data import store_oxygen,store_series
+import asyncio
+from pathlib import Path
+import os, json, secrets, ssl, tempfile, time, uuid
+from wifi_receiver import HOME
+
+PORT=18773
+
+GLUCOSE_CONTEXTS = ('fasting', 'before_meal', 'after_meal', 'bedtime', None)
+
+
+def save(root, data):
+    if isinstance(data,dict) and data.get('kind')=='breathing-v1':
+        from breath_compare import store_check
+        return store_check(root,data)
+    if isinstance(data,dict) and data.get('kind')=='scale-v1':
+        return store_scale(root,data)
+    if isinstance(data,dict) and data.get('kind')=='weight-v1':
+        validate_weight(data)
+        return store_reading(root / 'weight', data)
+    if isinstance(data,dict) and data.get('kind')=='glucose-v1':
+        if (set(data) != {'kind','at','mg_dl','when','source'} or data['source'] not in ('manual', 'Accu-Chek Guide')
+                or type(data['at']) is not int or not 0 < data['at'] <= 253402300799999
+                or type(data['mg_dl']) is not int or not 10 <= data['mg_dl'] <= 600
+                or data['when'] not in GLUCOSE_CONTEXTS):
+            raise ValueError
+        return store_reading(root / 'glucose', data, allow_mark=data['source']=='Accu-Chek Guide')
+    if isinstance(data,dict) and data.get('kind')=='pressure-v1':
+        return store_pressure(root,data)
+    if isinstance(data,dict) and data.get('kind')=='audio-v1':
+        return replay.store(root,data)
+    if isinstance(data,dict) and data.get('kind') in ('oxygen-series-v1','skin-series-v1'):
+        return store_series(root,data)
+    if isinstance(data,dict) and data.get('kind')=='oxygen-v1':
+        return store_oxygen(root,data)
+    if isinstance(data,dict) and 'kind' in data:
+        return save_health(root,data)
+    if not isinstance(data,dict) or set(data)!=set(('id','part','frames')):
+        raise ValueError
+    name,seq,frames=data['id'],data['part'],data['frames']
+    if not isinstance(name,str) or str(uuid.UUID(name))!=name or type(seq)!=int or not 0<=seq<100000:
+        raise ValueError
+    if not isinstance(frames,list) or not 1<=len(frames)<=15:
+        raise ValueError
+    for x in frames:
+        if (not isinstance(x,list) or len(x) not in (1,4) or not all(type(v)==int for v in x)
+            or not 1500000000000<x[0]<4000000000000 or not all(0<=v<=10000 for v in x[1:])):
+            raise ValueError
+    folder=root/'sound'/name
+    folder.mkdir(mode=0o700,parents=True,exist_ok=True)
+    dst=folder/f'{seq:07d}.json'
+    body=json.dumps(data,separators=(',',':'),sort_keys=True).encode()
+    with tempfile.NamedTemporaryFile(dir=folder,delete=False) as f:
+        f.write(body)
+        f.flush()
+        os.fsync(f.fileno())
+    try:
+        try:os.link(f.name,dst)
+        except FileExistsError:
+            if dst.read_bytes()!=body:raise ValueError
+        fd=os.open(folder,os.O_RDONLY)
+        try:os.fsync(fd)
+        finally:os.close(fd)
+    finally:os.unlink(f.name)
+
+def issue(root):
+    p=root/'join'
+    with os.fdopen(os.open(p,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as f:
+        f.write(f'{secrets.randbelow(10**8):08d}')
+    return p.read_text()
+
+async def expire(root):
+    while True:
+        try:await asyncio.to_thread(replay.clean,root)
+        except OSError:print('Audio cleanup failed. Retrying in five minutes.')
+        await asyncio.sleep(300)
+
+async def run(root=HOME,port=PORT):
+    ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version=ssl.TLSVersion.TLSv1_2
+    ctx.load_cert_chain(root/'receiver.pem')
+    key=root/'phone.token'
+    if not key.exists():
+        with os.fdopen(os.open(key,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as out:
+            out.write(secrets.token_hex(32))
+    token=key.read_bytes()
+    pin=root/'join'
+    fails=0
+    async def receive(reader,writer):
+        nonlocal fails
+        try:
+            async def read_login():
+                data=bytearray()
+                while len(data)<=80:
+                    ch=await reader.readexactly(1)
+                    if ch==b'\n':return bytes(data)
+                    data.extend(ch)
+                raise ValueError
+            login=await asyncio.wait_for(read_login(),6)
+            if login.startswith(b'PAIR '):
+                if pin.exists() and time.time()-pin.stat().st_mtime<1200 and fails<6:
+                    if secrets.compare_digest(login[5:],pin.read_bytes()):
+                        writer.write(token+b'\n')
+                        await writer.drain()
+                        pin.unlink(missing_ok=True)
+                        print('Paired phone')
+                    else:fails+=1
+                return
+            if not secrets.compare_digest(login,token): return
+            writer.write(b'\x01')
+            await writer.drain()
+            while (line:=await asyncio.wait_for(reader.readline(),25)):
+                doc=json.loads(line)
+                if isinstance(doc,dict) and set(doc)=={'watch'}:
+                    writer.write(ticket(root,doc['watch']))
+                    await writer.drain()
+                    return
+                await asyncio.to_thread(save,root,doc)
+                writer.write(b'\x02')
+                await writer.drain()
+        except (ValueError,OSError,asyncio.TimeoutError,asyncio.IncompleteReadError,asyncio.LimitOverrunError,RecursionError,TypeError): pass
+        finally:writer.close()
+    server=await asyncio.start_server(receive,(root/'address').read_text().strip(),port,ssl=ctx,ssl_handshake_timeout=5,limit=6000001)
+    print('Listening for Pulse Night')
+    cleanup=asyncio.create_task(expire(root))
+    try:
+        async with server:await server.serve_forever()
+    finally:
+        cleanup.cancel()
+        await asyncio.gather(cleanup,return_exceptions=True)
+
+if __name__=='__main__':
+    os.umask(0o077)
+    asyncio.run(run())

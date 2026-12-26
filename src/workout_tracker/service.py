@@ -9,6 +9,7 @@ from .ble import Monitor
 from .config import Machine, data_dir
 from .sessions import Session
 from .store import Store
+from .followup import Followup
 
 log = logging.getLogger(__name__)
 BACKUP_EVERY = 600  # seconds between checks for something new to copy
@@ -24,6 +25,7 @@ class Service:
         self.backup_failed = False
         self.paused_until = 0
         self.sessions = {}
+        self.followup = Followup()
         self.auto_show = self.loop = None
         self.monitors = [Monitor(m, self._reading, self.is_paused) for m in config.machines]
         self.watch, self.pulse = None, (0, None)
@@ -34,22 +36,30 @@ class Service:
         return time.time() < self.paused_until
 
     def pause(self):
+        self.followup.reset()
+        self.pulse = (0, None)
         self.paused_until = time.time() + PAUSE_HOURS * 3600
 
     def resume(self):
         self.paused_until = 0
 
     def _resting(self):
-        return self.is_paused() or not any(s.active for s in self.sessions.values())
+        return self.is_paused() or not (any(s.active for s in self.sessions.values()) or self.followup.pending(time.time()))
 
     def _heart_rate(self, _, t, reading):
+        if self.is_paused():
+            return
         self.pulse = t, reading["heart_rate"]
+        self.followup.sample(t, self.pulse[1])
 
     def _reading(self, machine, t, reading):
         at, bpm = self.pulse
         if bpm and t - at <= WATCH_FRESH:  # steadier than the machine's hand sensors
             reading = reading | {"heart_rate": bpm}
-        self.sessions[machine.name].reading(t, reading)
+        session = self.sessions[machine.name]
+        session.reading(t, reading)
+        if session.active and session.last_moving == t:
+            self.followup.moving(session)
 
     async def run(self):
         store = Store(self.db_path)
@@ -110,6 +120,14 @@ class Service:
                     s.tick(time.time())
             now = time.time()
             lifting = strength.active_id(self.db_path, now)
+            if lifting:
+                self.followup.reset()
+            else:
+                try:
+                    self.followup.flush(now)
+                except Exception:
+                    log.exception("Could not save recovery summary")
+                    self.followup.reset()
             if self.auto_show:
                 extra = [SimpleNamespace(id=f"s{lifting}", active=True, started=0, last_moving=now)] if lifting else []
                 self.auto_show.tick(now, [*self.sessions.values(), *extra])

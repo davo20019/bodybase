@@ -25,7 +25,7 @@ def test_live_ride(ride):
     w = live.state(live.connect(path), now=end + 1)["live"]
     assert w["kind"] == "bike" and w["saves_in"] is None
     assert w["now"]["resistance"] == 15
-    assert w["moving_s"] == pytest.approx(184, abs=2)
+    assert w["moving_s"] == 180
     assert 0.5 < w["ridge"][-1][0] < 0.7  # about 3 minutes into a 5 minute screen
 
 
@@ -111,7 +111,7 @@ def test_history_lists_saved_workouts_only(ride, url):
     assert json.load(fetch(url + "/workouts"))["workouts"] == []
     s.tick(end + 61)
     [w] = json.load(fetch(url + "/workouts"))["workouts"]
-    assert w["kind"] == "bike" and w["moving_s"] == pytest.approx(184, abs=2)
+    assert w["kind"] == "bike" and w["moving_s"] == 180
     assert len(json.load(fetch(f"{url}/workouts/{w['id']}"))["ridge"]) > 10
     assert b"<title>Workout history</title>" in fetch(url + "/history").read()
     with pytest.raises(urllib.error.HTTPError):

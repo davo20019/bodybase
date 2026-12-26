@@ -1,0 +1,693 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src blob:; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Overnight · Workout Pulse</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a131d;color:#f0f6fb;font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1150px;padding:32px 28px 60px;margin:auto}header,.row,.keys{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header{font-size:12px;color:#87efcf;font-weight:650;letter-spacing:.16em}h1{font-size:clamp(31px,4vw,46px);letter-spacing:-.04em;margin:23px 0 4px;line-height:1.15}h2{font-size:22px;letter-spacing:-.02em;margin:0 0 6px}p{margin:4px 0 12px;color:#bdccdb}
+small,.hint{color:#a5b9ce;font-size:14px}article{border:1px solid #293b4b;border-radius:19px;background:#101e2b;padding:23px;margin-top:19px;overflow:hidden}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin:25px 0 8px}.metrics>div{padding-left:15px;border-left:2px solid var(--ink)}
+strong{display:block;color:var(--ink);font-size:clamp(22px,3.1vw,32px);line-height:1.2;margin:5px 0;letter-spacing:-.03em}em{font-style:normal;color:#ffd49a}
+button,select{font:inherit;background:#152b37;color:#95f2da;border:1px solid #3a535f;border-radius:10px;cursor:pointer;padding:7px 13px}
+button:hover,button:focus-visible{background:#244552}button[aria-pressed=true]{background:#89ebcd;color:#09302c}.keys{justify-content:flex-start;gap:7px}
+#graph{width:100%;display:block;cursor:crosshair;touch-action:pan-y;outline-color:#94ecce}#inspect{display:flex;align-items:center;gap:9px 22px;flex-wrap:wrap;background:#203445;padding:13px 16px;border-radius:11px;font-size:15px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:19px}.scroller{overflow:auto;max-height:372px}
+table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}td,th{padding:10px 9px;text-align:right;border-bottom:1px solid #28404e}th{color:#adc2d4;position:sticky;top:0;background:#101e2b}td:first-child,th:first-child{text-align:left}
+td button{padding:4px 10px}summary{cursor:pointer;color:#a2e5d7}details{margin:14px 0 0}hr{border:0;border-top:1px solid #304050;margin:18px 0}
+@media(max-width:740px){main{padding:22px 13px}.cols{display:block}.metrics{grid-template-columns:repeat(2,1fr);gap:20px 8px}article{padding:15px}.metrics>div{padding-left:10px}#inspect{font-size:14px}p{font-size:15px}}
+</style></head><body><main>
+<header><span>WORKOUT &nbsp; / &nbsp; PULSE</span><span>PRIVATE &nbsp; · &nbsp; ON THIS MAC</span></header>
+<!--night-start--><h1 id="heading"></h1><p id="dates"></p>
+<section class="metrics" id="metrics"></section>
+<article id="timelinePanel"><div class="row"><h2>Night timeline</h2><div class="keys"><button id="all" aria-pressed="true">Full night</button><button id="zoom" aria-pressed="false">20 minutes</button></div></div>
+<section id="opticalReport" hidden style="margin:14px 0 20px">
+<div id="signalComparison" hidden></div>
+<div class="scroller" id="energyRows"></div><p id="opticalResult"></p>
+<p class="hint" id="opticalHint"></p>
+<details id="traceBox"><summary>Inspect the raw green pulse signal</summary>
+<div class="row"><small id="opticalTime"></small><small>ADC counts · 10 s</small></div>
+<svg id="greenTrace" aria-label="Ten seconds of raw green optical samples" role="img" viewBox="0 0 800 110" style="width:100%;height:auto"></svg>
+<input id="tracePosition" type="range" min="0" step="1" style="width:100%" aria-label="Seconds into the green signal">
+</details></section>
+<p class="hint">Select a minute or use the arrow keys. Blue shading marks awake time. Amber marks lost wrist contact.</p>
+<svg id="graph" tabindex="0" role="slider" aria-label="Explore one minute of the night" aria-valuemin="0"></svg>
+<div id="inspect"></div><p class="hint" id="sources"></p><details id="beatDetail" hidden><summary>Beat reports overlapping the selected minute</summary>
+<p class="hint">Samsung may send several intervals at once. Time identifies the report. Order is the sequence within that report. Only usable values contribute to the minute summary.</p>
+<div id="beatRows" class="scroller"></div></details>
+<section id="timingPanel" hidden>
+<hr><h2>Heartbeat timing</h2>
+<p id="timingStatus"></p><p id="timingOptical"></p>
+<small id="timingReasons"></small>
+</section>
+<div id="signalTables"></div>
+<section id="intervals" hidden style="margin-top:20px">
+<h2>Samsung oxygen intervals</h2>
+<small><span id="resolution"></span> Mint shows the interval level. Blue shows the reported range when available. Select a time or zoom with the controls above.</small>
+<div style="position:relative;overflow:hidden"><canvas id="ranges" style="display:block;width:100%;height:152px;cursor:crosshair" aria-label="Blood oxygen by time"></canvas><div id="line" style="position:absolute;top:0;height:122px;border-left:1px dashed white;pointer-events:none"></div></div>
+<div id="reading" style="color:#a1d6ff"></div>
+<details id="compare"><summary>Compare intervals with pulse and possible snoring</summary>
+<small>Pulse is the median across available samples. Sound columns show seconds of possible snoring and seconds with usable microphone input. Both exclude time marked awake. Oxygen covers the original Samsung interval.</small>
+<div id="comparison" class="scroller"></div></details></section>
+<p id="audioNote" class="hint" style="margin:14px 0 0">For private audio playback, open Morning Report.command on the Mac.</p>
+<div id="playback" hidden style="padding-top:12px">
+<div class="row"><h2>Replay</h2><button id="playMinute">Play selected minute</button></div>
+<div id="now" style="color:#93f3d4;font-weight:600;margin:6px 0">Choose a minute or a snoring event.</div>
+<audio id="player" preload="none" controls controlslist="nodownload" style="width:100%"></audio>
+<div class="row"><small id="clipLabel"></small><div class="keys"><button id="prevClip" disabled>Previous part</button><button id="nextClip" disabled>Next part</button></div></div>
+</div></article>
+<article id="soundPanel"><div class="row"><h2>Possible snoring</h2><select id="order" aria-label="Order episodes"><option>Most matched sound</option><option>Time of night</option></select></div>
+<p id="summary"></p><div class="scroller" id="events"></div>
+<small>Tap a time to zoom. Windows scoring at least 0.5 are grouped within 10 seconds. Matched time excludes quiet gaps and marked awake windows. Pulse columns show median bpm in the 30 seconds before, during the group, and 30 seconds after. Oxygen is the median of overlapping Samsung intervals, or timed readings in the group. Nearby sound might come from someone else.</small></article>
+<div class="cols"><article><h2>Recording quality</h2><div id="quality"></div></article>
+<article><h2>Samsung Health</h2><div id="health"></div></article></div>
+<article id="edit" hidden><h2>Mark time awake</h2><p>Choose local times in this recording. Original samples stay intact.</p>
+<div id="times"></div><div class="keys"><label>From <input type="time" id="from"></label><label>Until <input type="time" id="until"></label><button id="mark">Save interval</button></div><p id="feedback"></p></article>
+<article id="baseline"><h2>Your recent nights</h2><p id="trend"></p><div class="scroller" id="history"></div></article>
+<p class="hint" style="margin-top:20px">Times use your device’s local time zone. Missing readings stay blank. Recording length includes awake time. These measurements cannot establish apnea, rhythm disorders or treatment effects.</p>
+<!--night-end--></main><script>
+const d=/*NIGHT_DATA*/null
+/*desktop-init*/
+const $=id=>document.getElementById(id),val=(n,u='')=>n==null?'—':n+u
+const date=t=>new Date(d.base+t),tm=(t,sec=false)=>date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',...(sec?{second:'2-digit'}:{})})
+const gap=x=>tm(x[0],true)+' – '+tm(x[1],true),duration=v=>{const s=Math.round(v);return v==null?'—':s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':s>=60?Math.floor(s/60)+'m '+Math.floor(s%60)+'s':Math.round(s)+'s'}
+const table=(heads,rows)=>'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+const colors=['#84ebd0','#ffc784','#80c3ff','#bda6ff']
+$('heading').textContent='Morning of '+date(d.span).toLocaleDateString('en-US',{month:'long',day:'numeric'})
+$('dates').textContent=date(0).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+' · '+tm(0)+' – '+tm(d.span)+' · '+duration(d.span/1000)+' recorded'
+const markers=d.oxygenMarkers||[]
+const watchAvg=d.watchSummary?.oxygenAveragePct
+const series=d.series||[]
+function intervalAt(t){
+ let l=0,h=series.length
+ while(l<h){const i=(l+h)>>1;if(series[i][0]<=t)l=i+1;else h=i}
+ return l&&t<series[l-1][1]?series[l-1]:null
+}
+const chart=$('ranges')
+function detailAt(t){
+ displaySignals(t)
+ if(!series.length)return
+ const row=intervalAt(t)
+ $('reading').textContent=row?gap(row)+'  ·  '+val(row[2],'%')+'  ·  Low '+val(row[3],'%')+'  ·  High '+val(row[4],'%'):tm(t,true)+'  ·  No oxygen interval'
+ $('line').style.left=Math.max(0,Math.min(chart.clientWidth,X(t/60000)))+'px'
+}
+function ranges(w){
+ if(!series.length)return
+ $('intervals').hidden=false
+ const lengths=series.map(r=>r[1]-r[0]).sort((a,b)=>a-b)
+ $('resolution').textContent=series.length+' intervals · median length '+duration(lengths[Math.floor(lengths.length/2)]/1000)+'. The timing of lows and highs within each interval is unknown.'
+ const ratio=window.devicePixelRatio||1,ctx=chart.getContext('2d')
+ chart.width=Math.round(w*ratio);chart.height=Math.round(152*ratio)
+ ctx.scale(ratio,ratio)
+ const rows=series.filter(r=>r[1]>lo*60000&&r[0]<hi*60000)
+ const floor=Math.min(95,5*Math.floor(rows.reduce((n,r)=>Math.min(n,r[3]??r[2]),100)/5))
+ const y=v=>12+105*(100-v)/(100-floor)
+ ctx.font='12px system-ui'
+ for(const n of [floor,(floor+100)/2,100]){
+  ctx.fillStyle='#2a4051';ctx.fillRect(X(lo),y(n),X(hi)-X(lo),1)
+  ctx.fillStyle='#acbfd2';ctx.fillText(n+'%',0,y(n)+4)
+ }
+ for(const [a,b,v,min,max] of rows){
+  const x=X(Math.max(lo,a/60000)),end=X(Math.min(hi,b/60000)),width=Math.max(1/ratio,end-x)
+  ctx.fillStyle='#558cb9';ctx.fillRect(x,y(max??v),width,Math.max(1,y(min??v)-y(max??v)))
+  ctx.fillStyle='#84ebd0';ctx.fillRect(x,y(v)-1.2,width,2.4)
+ }
+ ctx.fillStyle='#acbfd2'
+ ctx.fillText(tm(lo*60000),X(lo),142);ctx.textAlign='right';ctx.fillText(tm(Math.min(d.span,hi*60000)),X(hi),142)
+}
+function pointAt(e){
+ const t=Math.floor(60000*(lo+(e.clientX-chart.getBoundingClientRect().left-X(lo))/W))
+ return Math.max(lo*60000,Math.min(hi*60000-1,d.span-1,t))
+}
+chart.onpointermove=e=>{if(player.paused)detailAt(pointAt(e))}
+chart.onpointerdown=e=>{const t=pointAt(e);player.pause();inspect(Math.floor(t/60000));detailAt(t)}
+const oxMinutes=new Set(d.oxygen.map(([t])=>Math.floor(t/60000))).size
+const oxSpan=Math.ceil(d.span/60000)
+const oxHint=series.length?series.length.toLocaleString()+" Samsung intervals":!d.oxygen.length&&markers.length?'Sleep starts only':d.oxygen.length?oxMinutes+' of '+oxSpan+' minutes with samples':
+ !d.check?'Waiting for a Pixel check':d.check.count<0?'Health Connect read failed':
+ d.check.count===0?'No readings shared by Samsung Health':'No readings in this recording'
+const stats=[['Typical pulse',val(d.hr,' bpm'),'Median outside marked awake time'],['Possible snoring',duration(d.snore),d.mic?d.episodes.length+' sound groups':'No usable microphone input'],['Blood oxygen',watchAvg!=null?watchAvg+'%':series.length?'Intervals':d.oxygen.length||(markers.length?'Limited':'No data'),watchAvg!=null?'Samsung sleep average · '+(series.length||d.oxygen.length?oxHint:markers.length?'Sleep starts only':'No timed values imported'):oxHint],['Watch battery',d.battery?d.battery[2]+'% / h':'Unknown',d.battery?d.battery[0]+'% → '+d.battery[1]+'% · target < 9% / h':'Needs an unplugged 2.3 session']]
+$('metrics').innerHTML=stats.map(([s,n,info],i)=>'<div style="--ink:'+colors[i]+'"><small>'+s+'</small><strong>'+n+'</strong><small>'+info+'</small></div>').join('')
+const g=$('graph'),N=d.minutes.length,track=['Pulse','Snoring','Oxygen','Motion'],u=[' bpm',' s','%',' m/s²']
+let current=0,lo=0,hi=N,zoomed=false,X,W
+let recordings=[],beats=[],selection=[],selected=0,objectURL,loading=0,originMs
+const extra=d.extras||{},skin=extra.skin||[],ibi=extra.ibi||[],rr=extra.respiration||[],motionRate=extra.motionRate||[]
+const batches=extra.beatBatches||[],watchSkin=extra.watchSkin||[],hcHrv=extra.hrv||[]
+const runs=extra.beatRuns||[],prv=extra.opticalPrv||[],tq=extra.timingQuality
+const shortNum=n=>Math.round(n*100)/100
+$('beatDetail').hidden=!extra.beatReports
+function showBeatRows(){
+ if(!$('beatDetail').open)return
+ const values=[]
+ const matching=batches.filter(([a,b])=>a<(current+1)*60000&&b>current*60000)
+ const ids=new Set([current,...matching.map(r=>Math.floor(r[0]/60000))])
+ for(const id of ids)for(const [t,status,pairs] of extra.beatReports?.[id]||[]){
+  const batch=matching.find(r=>r[0]===t)
+  if(!batch&&Math.floor(t/60000)!==current)continue
+  const time=tm(t,true)
+  pairs.forEach(([ms,q],i)=>values.push([time,i+1,ms,status,q,
+   status!==1||q!==0||ms<=0?'Rejected':(batch?batch[3]>0:ibi.some(row=>row[0]===current*60000))?'Usable':'Excluded']))
+ }
+ $('beatRows').innerHTML=values.length?table(['Report time','Order','Interval (ms)','Heart flag','Interval flag','Quality'],values):'<p>No beat intervals in this minute.</p>'
+}
+$('beatDetail').ontoggle=showBeatRows
+const optical=extra.optical, ppgr=optical?.estimates||[]
+function showComparison(comparison){
+ if(!comparison)return
+ const panel=$('signalComparison')
+ panel.hidden=false
+ if(comparison.status!=='matched'){panel.textContent=comparison.status;return}
+ const items=comparison.minutes
+ const cell=s=>'<b>'+(s.rate==null?'—':s.rate)+'</b><br><small>'+s.quality+'</small>'
+ const spread=m=>m.spread==null?'Insufficient signals':(m.spread===0?'Same rate':m.spread+' apart')+'<br><small>'+m.accepted+' of 3 usable</small>'
+ const message=items.every(m=>m.accepted===0)
+   ?'<p class="hint">The recordings matched. No breathing rate passed the quality checks. A blank means the rate is unknown.</p>':''
+ panel.innerHTML='<h3>Breathing signals · breaths per minute</h3>'+message+'<div class="scroller">'+
+   table(['Watch time','Pixel camera','Pixel mic','Watch PPG','Spread','Wrist motion'],items.map((m,i)=>[
+      '<b>Minute '+(i+1)+'</b><br><small>'+gap([m.start,m.end])+'</small>',cell(m.camera),cell(m.mic),cell(m.ppg),spread(m),cell(m.motion)
+   ]))+'</div><p class="hint">Spread is the difference between the highest and lowest usable rates from the camera, microphone and optical pulse. Wrist motion is shown separately. A shared rhythm can come from other movement or noise. Agreement alone does not establish accuracy.</p>'
+ if(items.some(m=>m.camera.evidence || m.mic.evidence)){
+   const coverage=document.createElement('details')
+   coverage.id='checkQuality'
+   coverage.open=items.every(m=>m.accepted===0)
+   const rows=items.flatMap((m,i)=>['camera','mic'].flatMap(k=>{
+     const q=m[k].evidence
+     if(!q)return []
+     return [[i+1,k==='camera'?'Camera':'Mic',
+       Math.round(100*q.occupied/240)+'% · '+q.occupied+'/240',
+       (q.longestGapMs/1000).toFixed(2)+' s',
+       q.explained==null?'—':(100*q.explained).toFixed(1)+'%',m[k].quality]]
+   }))
+   coverage.innerHTML='<summary>Pixel signal quality</summary><div class="scroller">'+
+     table(['Minute','Sensor','Coverage','Longest gap','Pattern fit','Result'],rows)+'</div>'+
+     '<p class="hint">Coverage counts quarter seconds with a measurement. The fit shows how much variation the strongest repeating pattern explains after removing drift and limiting outliers. It can reflect other motion or noise. Missing samples stay blank. Only stable rhythms from 8 to 30 cycles per minute qualify.</p>'
+   panel.append(coverage)
+ }
+ const traces=document.createElement('details')
+ traces.innerHTML='<summary>Compare synchronized signals</summary><p class="hint">Each row has its own scale. Gaps indicate missing or rejected samples. The raw pulse trace includes individual heartbeats. The breathing estimate above uses slower changes across beats.</p>'
+ for(const [index,m] of items.entries()){
+   let svg='<svg viewBox="0 0 860 282" role="img" aria-label="Aligned signals, minute '+(index+1)+'" style="display:block;width:100%;height:auto;background:#0b1520;border-radius:12px">'
+   for(let j=0;j<=6;j++){
+     const x=145+j*115
+     svg+='<path d="M'+x+' 12v246" stroke="#293946"/><text x="'+x+'" y="273" font-size="12" fill="#aebed1" text-anchor="middle">'+(j*10)+'s</text>'
+   }
+   const points=arr=>arr.map((v,i)=>[i*250+125,v])
+   const raw=extra.opticalTrace.filter(([t])=>t>=m.start&&t<m.end).map(([t,v])=>[t-m.start,v])
+   for(const [row,[name,color,signal]] of [
+      ['Chest motion','#8ee6d0',points(m.camera.trace)],['Sound level','#c8adff',points(m.mic.trace)],
+      ['Green PPG','#9acaef',raw],['Wrist motion','#ffba88',points(m.motion.trace)]
+   ].entries()){
+     const y=40+62*row,vs=signal.map(r=>r[1]).filter(Number.isFinite).sort((a,b)=>a-b)
+     const lo=vs[Math.floor(.02*vs.length)],hi=vs[Math.floor(.98*vs.length)]
+     let path='',last=-1000
+     for(const [t,v] of signal){
+       if(!Number.isFinite(v))continue
+       const dy=hi>lo?Math.max(-1,Math.min(1,2*(v-lo)/(hi-lo)-1)):0
+       path+=(t-last>(row===2?150:300)?'M':'L')+(145+t*.0115).toFixed(1)+' '+(y-dy*22).toFixed(1)
+       last=t
+     }
+     svg+='<text x="13" y="'+(y+4)+'" font-size="14" fill="'+color+'">'+name+'</text>'+
+       (path?'<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="1.4"/>':'<text x="161" y="'+y+'" fill="#9baec0">Unavailable</text>')
+   }
+   traces.insertAdjacentHTML('beforeend','<h4>Minute '+(index+1)+' · '+gap([m.start,m.end])+'</h4>'+svg+'</svg>')
+ }
+ panel.append(traces)
+ panel.insertAdjacentHTML('beforeend','<h3>Optional manual count</h3>')
+}
+function opticalEvidence(i){
+ const q=optical?.quality?.[i]
+ if(!q)return '—'
+ const clean=q.quietSeconds==null?'':q.quietSeconds+' s quiet · '
+ return clean+(q.confidence==='insufficient'?'inconclusive':q.confidence+' confidence')
+}
+function opticalPeaks(i){
+ const q=optical?.quality?.[i]
+ if(!q?.rhythms?.length)return '—'
+ return q.rhythms.join(' · ')
+}
+if(optical){
+ $('opticalReport').hidden=false
+ const checkTitle=optical.validation?'Breathing check':'PPG battery test'
+ $('heading').textContent=checkTitle
+ $('timelinePanel').querySelector('h2').textContent=checkTitle
+ $('all').textContent='Full test'
+ const checks=optical.windows
+ const breaths=ppgr.flatMap(r=>r[2]==null?[]:[r[2]]).sort((a,b)=>a-b)
+ const count=breaths.length
+ const middle=count?(breaths[(count-1)>>1]+breaths[count>>1])/2:null
+ const summary=document.createElement('div')
+ summary.className='row'
+ summary.style.cssText='margin-bottom:14px;gap:16px;flex-wrap:wrap'
+ for(const [label,num,unit] of [
+   ...(optical.validation?[]:[['Projected drain with PPG',val(checks.find(w=>w.phase===1)?.perHour),'% per hour']]),
+   ['Median optical estimate',val(middle),'breaths / min'],
+   ['Usable optical minutes',count+' / '+ppgr.length,'full minutes']
+ ]){
+   const box=document.createElement('div')
+   box.innerHTML='<small>'+label+'</small><div style="margin-top:5px"><strong style="color:#85e7ce;font-size:23px">'+num+'</strong> <small>'+unit+'</small></div>'
+   summary.append(box)
+ }
+ $('opticalReport').prepend(summary)
+ if(optical.rawComparison){
+   const c=optical.rawComparison,note=document.createElement('p')
+   note.className='hint'
+   note.textContent='Raw signal check · '+c.matches.toLocaleString()+' of '+c.total.toLocaleString()+' SDK values matched exactly in order within 125 ms. This checks the signal format only.'
+   $('opticalReport').append(note)
+ }
+ $('energyRows').innerHTML=table(['Phase','Screen off','Charge used','Projected per hour','Status'],checks.map(w=>[
+   w.phase?'Night + green PPG':'Night only',duration((w.end-w.start)/1000),
+   w.usedUah==null?'—':(w.usedUah/1000).toFixed(3)+' mAh',val(w.perHour,'%'),w.issues.join(', ')||'Complete']))
+ const delta=optical.comparable?checks[1].perHour-checks[0].perHour:null
+ $('opticalResult').textContent=(delta==null?'Comparison incomplete. ':('Observed change '+(delta>0?'+':'')+delta.toFixed(2)+' percentage points per hour. '+
+   (checks[1].perHour<9?'Below':'At or above')+' the 9% hourly target in this short trial. '))+'Overnight PPG remains off.'
+ $('opticalHint').textContent=optical.good.toLocaleString()+' of '+optical.samples.toLocaleString()+' optical samples passed sensor checks. '+
+  ppgr.filter(r=>r[2]!=null).length+' of '+ppgr.length+' full minutes yielded an estimated breathing rate. Battery extrapolations use '+optical.capacityUah/1000+' mAh and exclude the final upload. Longer runs may differ.'
+ if(optical.stepUah&&optical.comparable){
+   const step=optical.stepUah, change=Math.abs(checks[1].usedUah-checks[0].usedUah)
+   $('opticalHint').textContent+=' Smallest repeated gauge step was '+(step/1000).toFixed(3)+' mAh.'+
+     (change<=step?' The difference is within one step. A longer test is needed to distinguish the power cost.':'')
+ }
+ if(optical.validation){
+   showComparison(optical.comparison)
+   const host=$('energyRows'),result=$('opticalResult')
+   const canEdit=location.protocol==='http:'&&d.final&&!d.parts
+   host.innerHTML=table(['Time','Your count','PPG estimate','Difference','Signal quality'],ppgr.map(([a,b,v,reason],i)=>[
+     '<b>Minute '+(i+1)+'</b><br><small>'+gap([a,b])+'</small>',
+     '<input type="number" min="1" max="999" step="1" inputmode="numeric" style="width:80px" id="breath'+i+'" aria-label="Breaths in minute '+(i+1)+'" placeholder="—">',
+     v==null?'—<br><small>'+reason+'</small>':v+' / min','<span id="difference'+i+'"></span>',opticalEvidence(i)]))
+   result.textContent=''
+   const inputs=ppgr.map((_,i)=>$('breath'+i)),save=document.createElement('button'),status=document.createElement('span')
+   const draw=()=>{
+     inputs.forEach((el,i)=>{
+       const v=ppgr[i][2],n=el.valueAsNumber
+       const diff=el.validity.valid&&Number.isFinite(n)&&v!=null?v-n:null
+       $('difference'+i).textContent=diff==null?'—':(diff>0?'+':'')+diff+' / min'
+     })
+   }
+   inputs.forEach((el,i)=>{
+     el.value=optical.counts[i]??''
+     el.disabled=!canEdit
+     el.oninput=()=>{draw();status.textContent=' Unsaved changes'}
+   })
+   draw()
+   if(canEdit){
+     save.textContent='Save counts'
+     result.append(save,status)
+     save.onclick=async()=>{
+       if(!inputs.every(el=>el.reportValidity()))return
+       const counts=inputs.map(el=>el.value===''?null:el.valueAsNumber)
+       save.disabled=true;inputs.forEach(el=>el.disabled=true)
+       try{
+         const r=await fetch('breaths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:d.id,counts})})
+         if(!r.ok||!(await r.json()).saved)throw Error()
+         status.textContent=' Saved on Mac'
+       }catch{status.textContent=' Could not save. Try again.'}
+       finally{save.disabled=false;inputs.forEach(el=>el.disabled=false)}
+     }
+   }else if(!d.final||d.parts)result.textContent='Waiting for a complete watch recording.'
+   $('opticalHint').textContent='Enter the number of breaths you counted in each minute. Leave missed counts blank. Difference is the optical estimate minus your count. A gap means the signal was unusable. This resting check cannot validate sleep measurements.'
+ }
+ if(optical.quality?.length){
+   const evidence=document.createElement('details')
+   const records=ppgr.map(([a,b,v,reason],i)=>{
+     const q=optical.quality[i],peaks=q?.featurePeaks||{}
+     return [gap([a,b]),opticalEvidence(i),val(q?.cycles),val(peaks.amplitude),val(peaks.baseline),val(peaks.timing),opticalPeaks(i),reason]
+   })
+   evidence.innerHTML='<summary>Pulse rhythms and excluded movement</summary><p class="hint">Each peak is a repeating pattern in the optical signal, in cycles per minute. A shared peak appears in at least two pulse features. Motion or drift can also produce peaks. Only accepted estimates contribute to breathing summaries.</p><div class="scroller">'+
+     table(['Window','Signal quality','Pulse cycles','Amplitude peak','Baseline peak','Timing peak','Shared peaks','Evidence or exclusion'],records)+'</div>'
+   $('opticalReport').insertBefore(evidence,$('traceBox'))
+ }
+ const trace=extra.opticalTrace||[],slider=$('tracePosition')
+ $('traceBox').hidden=!trace.length
+ if(trace.length){
+  slider.max=Math.max(0,Math.floor((trace.at(-1)[0]-trace[0][0]-10000)/1000))
+  const drawGreen=()=>{
+    const start=trace[0][0]+Number(slider.value)*1000
+    const part=trace.filter(([t,v])=>t>=start&&t<start+10000&&v!=null)
+    const values=part.map(r=>r[1]),low=Math.min(...values),high=Math.max(...values)
+    let prev=-Infinity,path=''
+    for(const [t,v] of part){
+      path+=(t-prev>65?'M':'L')+((t-start)*.08).toFixed(2)+' '+(103-96*(v-low)/Math.max(1,high-low)).toFixed(2)
+      prev=t
+    }
+    $('opticalTime').textContent=tm(start,true)+' · '+(part.length?low+' to '+high:'No usable data')
+    $('greenTrace').innerHTML='<path stroke="#83eace" stroke-width="2" fill="none" d="'+path+'"/>'
+  }
+  slider.oninput=drawGreen
+  $('traceBox').ontoggle=()=>{if($('traceBox').open)drawGreen()}
+ }
+}
+const signalRows=[
+ ['PPG est.',' / min','#80e0ba',ppgr.filter(r=>r[2]!=null).map(([a,b,v])=>[a,b,v])],
+ ['Wrist',' °C','#ffc688',watchSkin.map(([a,v])=>[a,Math.min(a+60000,d.span),v])],
+ ['HC HRV',' ms','#a5d9fc',hcHrv.map(([a,v])=>[a,a,shortNum(v)])],
+ ['Skin',' °C','#ffad95',skin.map(([a,b,v])=>[a,b,shortNum(v)])],
+ ['Skin Δ',' °C','#ffd1b6',(extra.temperature||[]).map(([a,v])=>[a,a,shortNum(v)])],
+ ['Breathing',' / min','#98edff',rr.map(([a,v])=>[a,a,shortNum(v)])],
+ ['Est. rate',' / min','#d5bcff',motionRate.map(([a,v])=>[a,a+60000,v])],
+ ['Batch IBI',' ms','#f7cbee',batches.filter(r=>r[2]!=null).map(([a,b,v])=>[a,b,v])],
+ ['PRV est.',' ms','#c0abff',prv.map(([a,v])=>[a,a+60000,v])],
+ ['Batch HRV',' ms','#eac471',batches.filter(r=>r[5]!=null).map(([a,b,,, ,v])=>[a,b,v])],
+ ['Beat gap',' ms','#f7cbee',ibi.map(([a,v])=>[a,a+60000,v])],
+ ['RMSSD',' ms','#eac471',ibi.filter(r=>r[3]!=null).map(([a,,,v])=>[a,a+60000,v])]
+].filter(r=>r[3].length)
+const chartBottom=293+73*signalRows.length
+const signalAt=(rows,t)=>rows.find(([a,b])=>a===b?Math.floor(t/60000)===Math.floor(a/60000):a<=t&&t<b)?.[2]
+function displaySignals(t){
+ const target=$('selectedSignals')
+ if(target)target.innerHTML=signalRows.map(([name,unit,color,rows])=>'<span style="color:'+color+'">'+name+' '+val(signalAt(rows,t),unit)+'</span>').join('')
+}
+const notes=[]
+if(optical)notes.push('PPG est. is experimental. It uses agreement between changes in optical pulse shape and timing. Gaps mean insufficient evidence and do not indicate a breathing pause.')
+if(watchSkin.length)notes.push('Wrist shows the median of valid direct watch readings in each minute, excluding known awake and off-wrist time.')
+if(hcHrv.length)notes.push('HC HRV shows Samsung RMSSD readings shared through Health Connect, separate from calculations on this Mac.')
+if(skin.length)notes.push('Skin shows Samsung wrist temperature in °C. Skin Δ is the change from baseline when shared separately.')
+if(extra.breathChecks?.length){
+ const [at,count]=extra.breathChecks.at(-1)
+ notes.push('Health Connect breathing check through '+tm(at)+' · '+(count<0?'read failed':count===0?'no Samsung records shared':count+' shared in the sync window')+'.')
+}
+if(rr.length)notes.push('Breathing shows time-stamped Samsung records via Health Connect.')
+if(motionRate.length)notes.push('Est. rate is an experimental breathing estimate from rhythmic wrist motion in '+motionRate.length+' quiet minutes. Other motion can mimic breathing. Gaps indicate insufficient evidence.')
+if(batches.length)notes.push('Batch IBI is the median of accepted inter-beat intervals across each Samsung batch. Individual beats cannot be timed within it. Batch HRV shows RMSSD only with at least 80% usable intervals and 30 successive differences.'+(batches.some(r=>r[6])?' Earlier recordings use the next report or recording end as an approximate upper bound.':''))
+if(ibi.length)notes.push('Beat gap shows median inter-beat interval by Samsung report minute. RMSSD uses successive interval differences when enough valid pairs are available. Both are in milliseconds.')
+$('sources').textContent=notes.join(' ')
+$('sources').hidden=!notes.length
+if(tq){
+ $('timingPanel').hidden=false
+ const windows=ibi.filter(r=>r[3]!=null).length+batches.filter(r=>r[5]!=null).length
+ const status=[tq.sdk?(tq.total?('Samsung intervals passing sensor checks · '+tq.valid.toLocaleString()+' of '+tq.total.toLocaleString()+'.'):'The watch requested intervals but received none.'):'The interval sensor was off for this recording.']
+ if(tq.sdk)status.push('Full HRV windows · '+windows+'.')
+ if(tq.sdk&&tq.total&&!windows){
+    status.push('Longest clean run within one report · '+tq.bestRun+' intervals. Short runs need 31 consecutive valid intervals spanning at least 30 seconds.')
+ }
+ if(tq.incomplete)status.push('Analysis is waiting for a complete recording.')
+ if(tq.missingFlag)status.push(tq.missingFlag+' intervals had missing or mismatched quality flags.')
+ if(runs.length)status.push('The table below shows '+runs.length+' short, uninterrupted segments separately. Their exact times within each batch are unknown.')
+ $('timingStatus').textContent=status.join(' ')
+ const skipped=Object.entries(tq.excludedPrv)
+ $('timingOptical').hidden=!skipped.length&&!prv.length
+ $('timingOptical').textContent='Experimental optical pulse variability (PRV) · '+prv.length+' qualifying minutes. The Mac estimates RMSSD from reflected light during quiet minutes. These estimates stay separate from heartbeat intervals and ECG.'
+ if(!prv.length&&skipped.length&&tq.quietSeconds<60)$('timingOptical').textContent+=' The longest low-motion stretch was '+tq.quietSeconds+' seconds. Each estimate needs a full quiet minute.'
+ $('timingReasons').textContent=skipped.length?'Minutes excluded from PRV · '+skipped.map(([why,n])=>why+' ('+n+')').join(' · '):''
+}
+const formats=[
+ ['Short interval runs · exploratory',['Containing batch','First interval','Count','Duration','RMSSD (ms)'],runs,([a,b,i,n,ms,v,approx])=>[gap([a,b])+(approx?' (approx.)':''),i,n,shortNum(ms/1000)+' s',v]],
+ ['Optical PRV · experimental',['Minute','Pulse intervals','RMSSD (ms)','Cross-check (ms)'],prv,([a,v,n,other])=>[tm(a,true),n,v,other]],
+ ['Optical breathing estimates',['Window','Breaths / min','Signal quality','Evidence or reason omitted'],ppgr,([a,b,v,r],i)=>[gap([a,b]),val(v),opticalEvidence(i),r]],
+ ['Direct wrist temperature',['Minute','Median (°C)'],watchSkin,([a,v])=>[tm(a,true),v]],
+ ['Samsung HRV via Health Connect',['Time','RMSSD (ms)'],hcHrv,([a,v])=>[tm(a,true),shortNum(v)]],
+ ['Samsung respiratory rate',['Time','Breaths per minute'],rr,([a,v])=>[tm(a,true),shortNum(v)]],
+ ['Samsung skin temperature',['Interval','Level (°C)','Low','High'],skin,([a,b,v,l,h])=>[gap([a,b]),shortNum(v),l==null?'—':shortNum(l),h==null?'—':shortNum(h)]],
+ ['Samsung beat batches',['Report span','Accepted','Median (ms)','RMSSD (ms)'],batches,([a,b,v,n,total,rms,estimated])=>[gap([a,b])+(estimated?' (approx.)':''),n+' / '+total,val(v),val(rms)]],
+ ['Beat intervals by minute',['Minute','Count','Median (ms)','RMSSD (ms)'],ibi,([a,v,n,r])=>[tm(a,true),n,v,val(r)]],
+ ['Experimental motion estimates',['Minute','Cycles per minute'],motionRate,([t,v])=>[tm(t,true),v]]
+]
+for(const [name,heads,rows,format] of formats)if(rows.length){
+ const node=document.createElement('details')
+ node.innerHTML='<summary>'+name+' · '+rows.length+'</summary><div class="scroller"></div>'
+ node.ontoggle=()=>{if(node.open&&!node.lastChild.childElementCount)node.lastChild.innerHTML=table(heads,rows.map(format))}
+ $('signalTables').append(node)
+}
+const player=$('player')
+function available(a,b){
+ return recordings.filter(([,x,y])=>x<b&&y>a)
+}
+function cue(a,b,pad=0){
+ const pieces=[]
+ for(const [id,x,y] of available(a,b)){
+  let start=Math.max(a-pad,x),limit=Math.min(y,b+pad)
+  while(start<limit){
+   const end=Math.min(start+120000,limit)
+   pieces.push({id,start:d.base+start,end:d.base+end});start=end
+  }
+ }
+ return pieces
+}
+function clearPlayer(){
+ player.pause();player.removeAttribute('src');player.load()
+ if(objectURL)URL.revokeObjectURL(objectURL)
+ objectURL=null;originMs=null
+}
+function sample(rows,t){
+ let l=0,h=rows.length
+ while(l<h){let i=(l+h)>>1;if(rows[i][0]<t)l=i+1;else h=i}
+ const candidates=rows.slice(Math.max(0,l-1),l+1).sort((a,b)=>Math.abs(a[0]-t)-Math.abs(b[0]-t))
+ return candidates.length&&Math.abs(candidates[0][0]-t)<=1000?candidates[0][1]:null
+}
+function syncCursor(){
+ if(originMs==null)return
+ const t=originMs+Math.round(player.currentTime*1000)
+ const i=Math.floor(t/60000)
+ if(i<lo||i>=hi){current=Math.min(N-1,i);zoom(zoomed)}
+ if(i!==current)inspect(i)
+ $('cursor').setAttribute('d','M'+X(t/60000)+' 1V'+chartBottom)
+ detailAt(t)
+ const interval=intervalAt(t)
+ const off=d.contact.some(([a,b])=>t>=a&&t<b)
+ $('now').textContent=tm(t,true)+'  ·  Pulse '+val(off?null:sample(beats,t),' bpm')+'  ·  SpO₂ '+val(interval?.[2]??sample(d.oxygen,t),'%')+(interval?' (interval)':'')
+}
+async function loadPiece(k){
+ const request=++loading
+ clearPlayer();selected=k
+ $('prevClip').disabled=k<=0
+ $('nextClip').disabled=k+1>=selection.length
+ const piece=selection[k]
+ if(!piece){$('now').textContent='No saved audio in this interval.';return}
+ $('now').textContent='Opening audio…'
+ try{
+  const res=await fetch('play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(piece)})
+  if(!res.ok)throw Error()
+  const blob=await res.blob()
+  if(request!==loading)return
+  originMs=piece.start-d.base
+  current=Math.floor(originMs/60000);zoom(true)
+  objectURL=URL.createObjectURL(blob);player.src=objectURL
+  $('clipLabel').textContent=tm(originMs,true)+' – '+tm(piece.end-d.base,true)+' · Part '+(k+1)+' of '+selection.length
+  syncCursor()
+  try{await player.play()}catch{if(request===loading)$('now').textContent='Press play to listen.'}
+ }catch{if(request===loading)$('now').textContent='Audio unavailable or expired. Refresh this report.'}
+}
+function playRange(a,b,pad){
+ selection=cue(a,b,pad)
+ $('clipLabel').textContent=''
+ $('playback').scrollIntoView({block:'center'})
+ loadPiece(0)
+}
+player.ontimeupdate=syncCursor;player.onseeked=syncCursor
+player.onended=()=>{if(selected+1<selection.length&&selection[selected].end===selection[selected+1].start)loadPiece(selected+1)}
+$('prevClip').onclick=()=>loadPiece(selected-1)
+$('nextClip').onclick=()=>loadPiece(selected+1)
+$('playMinute').onclick=()=>playRange(current*60000,(current+1)*60000,0)
+window.addEventListener('pagehide',()=>{loading++;clearPlayer()})
+document.addEventListener('stop-replay',()=>{loading++;player.pause()})
+async function preparePlayer(){
+ if(location.protocol!=='http:')return
+ try{
+  const resp=await fetch('index-'+d.id)
+  if(!resp.ok)throw Error()
+  const ix=await resp.json()
+  recordings=ix.spans.map(([id,a,b])=>[id,Math.max(0,a-d.base),Math.min(d.span,b-d.base)]).filter(([,a,b])=>b>a)
+  if(!recordings.length){$('audioNote').textContent='No saved audio for this recording. Scores alone cannot be replayed.';return}
+  beats=ix.pulse
+  $('playback').hidden=false
+  $('audioNote').textContent='Mint bars show saved audio. Play any marked minute or choose an event below. Replay uses the oxygen interval covering the playhead or individual readings within one second. Gaps stay blank.'
+  draw();episodes()
+ }catch{$('audioNote').textContent='Audio index unavailable. Reopen Morning Report on your Mac.'}
+}
+
+function draw(){
+ const w=Math.max(g.clientWidth,240),h=chartBottom+35,L=w<500?67:98,R=8,step=73
+ W=(w-L-R)/(hi-lo);X=i=>L+(i-lo)*W
+ g.setAttribute('viewBox','0 0 '+w+' '+h)
+ let s=''
+ const text=(x,y,v,c='#acbfd2',a='start')=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" text-anchor="'+a+'" font-size="'+(w<500?11:13)+'">'+v+'</text>'
+ for(const [arr,col] of [[d.awake,'#497fa6'],[d.contact,'#b6854e']])for(const [a,b] of arr){
+  const l=Math.max(a/60000,lo),r=Math.min(b/60000,hi)
+  if(r>l)s+='<rect x="'+X(l)+'" width="'+Math.max(1,(r-l)*W)+'" height="'+chartBottom+'" fill="'+col+'" opacity=".28"/>'
+ }
+ for(let j=0;j<4;j++){
+  const vals=d.minutes.slice(lo,hi).map(r=>r[j]).filter(v=>v!=null)
+  const y=j*step,bot=y+62,min=j===0||j===2?Math.floor(Math.min(...vals))-1:0,max=vals.length?Math.max(...vals,min+0.1):0
+  s+=text(0,y+24,track[j],colors[j])+'<path stroke="#2a4051" d="M'+L+' '+bot+'H'+(w-R)+'"/>'
+  if(j===2&&series.length){
+   const rows=series.filter(([a,b])=>a<hi*60000&&b>lo*60000)
+   const points=d.oxygen.filter(([t])=>t>=lo*60000&&t<hi*60000)
+   if(!rows.length&&!points.length){s+=text(L+6,y+37,'No readings');continue}
+   const floor=points.reduce((n,r)=>Math.min(n,r[1]),rows.reduce((n,r)=>Math.min(n,r[2]),96))-1
+   const Y=v=>bot-51*(v-floor)/(100-floor)
+   s+=text(0,y+44,'SpO₂ %')
+   for(const [a,b,v] of rows){
+    const l=Math.max(a/60000,lo),r=Math.min(b/60000,hi)
+    s+='<rect x="'+X(l)+'" y="'+(Y(v)-1.7)+'" width="'+Math.max(.75,(r-l)*W)+'" height="3.4" fill="'+colors[j]+'"/>'
+   }
+   for(const [t,v] of points)s+='<circle cx="'+X(t/60000)+'" cy="'+Y(v)+'" r="2.6" fill="#fff"/>'
+   continue
+  }
+  if(!vals.length){s+=text(L+6,y+37,'No readings');continue}
+  s+=text(0,y+44,'↑ '+(j===3?max.toFixed(2):Math.ceil(max))+u[j])
+  let prev=null
+  for(let i=lo;i<hi;i++){
+   let value=d.minutes[i][j];if(value==null){prev=null;continue}
+   let x=X(i+.5),top=bot-51*(value-min)/(max-min)
+   if(j===1||j===3){
+    if(value>0)s+='<rect x="'+X(i)+'" y="'+top+'" width="'+Math.max(.9,W*.84)+'" height="'+(bot-top)+'" fill="'+colors[j]+'"/>'
+   }else{
+    if(prev)s+='<path d="M'+prev+'L'+x+' '+top+'" stroke="'+colors[j]+'" fill="none" stroke-width="1.6"/>'
+    s+='<circle cx="'+x+'" cy="'+top+'" r="'+(W>6?2.7:1.1)+'" fill="'+colors[j]+'"/>'
+    prev=x+' '+top
+   }
+  }
+ }
+ signalRows.forEach(([name,unit,color,values],k)=>{
+   const rows=values.filter(([a,b])=>a<hi*60000&&b>=lo*60000)
+   const top=(k+4)*step,bot=top+62
+   s+=text(0,top+24,name,color)+'<path stroke="#2a4051" d="M'+L+' '+bot+'H'+(w-R)+'"/>'
+   if(!rows.length){s+=text(L+6,top+37,'No readings');return}
+   const min=rows.reduce((v,r)=>Math.min(v,r[2]),Infinity),max=rows.reduce((v,r)=>Math.max(v,r[2]),-Infinity)
+   s+=text(0,top+44,max+unit)
+   for(const [a,b,v] of rows){
+    const y=bot-5-(max===min?20:44*(v-min)/(max-min)),x=X(Math.max(lo,a/60000))
+    s+=a===b?'<circle cx="'+x+'" cy="'+y+'" r="2.5" fill="'+color+'"/>':
+      '<rect x="'+x+'" y="'+y+'" width="'+Math.max(1,X(Math.min(hi,b/60000))-x)+'" height="3.5" fill="'+color+'"/>'
+   }
+ })
+ for(const [,a,b] of recordings){
+   const l=Math.max(a/60000,lo),r=Math.min(b/60000,hi)
+   if(r>l)s+='<rect y="'+(chartBottom-2)+'" x="'+X(l)+'" width="'+Math.max(1,(r-l)*W)+'" height="4" fill="#84ebd0"/>'
+ }
+ let ticks=w<500?2:5
+ for(let i=0;i<=ticks;i++){let t=lo+(hi-lo)*i/ticks;s+=text(X(t),chartBottom+22,tm(Math.min(t*60000,d.span)),'#bacddd',i===0?'start':i===ticks?'end':'middle')}
+ g.innerHTML=s+'<path id="cursor" stroke="white" opacity=".65" stroke-dasharray="4 4"/>'
+ ranges(w)
+ inspect(current)
+ if(originMs!=null && !player.paused && Math.floor((originMs+player.currentTime*1000)/60000)===current)syncCursor()
+}
+function inspect(i){
+ current=Math.max(lo,Math.min(hi-1,i));$('playMinute').disabled=!available(current*60000,(current+1)*60000).length;let x=X(current+.5),m=d.minutes[current]
+ const stamp=Math.min(d.span-1,(current+.5)*60000)
+ if(series.length){
+  m=m.slice()
+  m[2]=intervalAt(stamp)?.[2]??d.oxygen.find(([t])=>t>=current*60000&&t<(current+1)*60000)?.[1]??null
+ }
+ detailAt(stamp)
+ $('cursor').setAttribute('d','M'+x+' 1V'+chartBottom)
+ g.setAttribute('aria-valuenow',current);g.setAttribute('aria-valuemax',N-1);g.setAttribute('aria-valuetext',tm(current*60000,true))
+ $('inspect').innerHTML='<b>'+tm(current*60000,true)+'</b>'+track.map((s,k)=>'<span style="color:'+colors[k]+'">'+s+' '+val(m[k],u[k])+'</span>').join('')+'<span>Cough '+val(m[4],' s')+'</span>'+(m[5]?'<span>Stage '+m[5]+'</span>':'')+'<span id="selectedSignals" style="display:contents"></span>'
+ displaySignals(stamp)
+ showBeatRows()
+}
+function zoom(on){
+ zoomed=on;lo=on?Math.max(0,Math.min(N-20,current-10)):0;hi=on?Math.min(N,lo+20):N
+ $('all').setAttribute('aria-pressed',!on);$('zoom').setAttribute('aria-pressed',on);draw()
+}
+$('all').onclick=()=>zoom(false);$('zoom').onclick=()=>zoom(true)
+g.onpointerdown=e=>{player.pause();inspect(lo+Math.floor((e.clientX-g.getBoundingClientRect().left-X(lo))/W))}
+g.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();current=Math.max(0,Math.min(N-1,current+(e.key==='ArrowRight'?1:-1)));if(current<lo||current>=hi)zoom(zoomed);else inspect(current)}}
+window.addEventListener('resize',()=>{if(g.clientWidth)draw()});draw()
+document.addEventListener('timeline-visible',()=>{if(g.clientWidth)draw()})
+$('compare').ontoggle=()=>{
+ if(!$('compare').open||$('comparison').childElementCount)return
+ const rows=series.map(([a,b,v,min,max],i)=>{
+  const [pulse,matched,usable]=d.intervalStats[i]
+  return ['<button data-at="'+a+'">'+tm(a,true)+'</button>',tm(b,true),val(v,'%'),val(min,'%'),val(max,'%'),val(pulse,' bpm'),val(matched,' s'),val(usable,' s')]
+ })
+ $('comparison').innerHTML=table(['From','Until','Level','Low','High','Pulse','Matched','Usable'],rows)
+ $('comparison').onclick=e=>{
+  if(!e.target.dataset.at)return
+  player.pause()
+  const t=+e.target.dataset.at
+  current=Math.max(0,Math.floor(t/60000));zoom(true);detailAt(t)
+  $('cursor').setAttribute('d','M'+X(t/60000)+' 1V'+chartBottom);g.scrollIntoView({block:'center'})
+ }
+}
+function episodes(){
+ let es=d.episodes.slice()
+ if(!$('order').selectedIndex)es.sort((a,b)=>b.n-a.n)
+ $('events').innerHTML=es.length?table(['Start',...(recordings.length?['Audio']:[]),'Matched','Before','During','After',series.length?'SpO₂ · interval':'Oxygen'],es.map((e,j)=>['<button data-t="'+e.start+'">'+tm(e.start,true)+'</button>',...(recordings.length?[available(e.start,e.end).length?'<button data-clip="'+j+'">▶ Play</button>':'—']:[]),e.seconds+' s',val(e.pre),val(e.mid),val(e.post),val(e.oxygen,'%')])):''
+ $('events').querySelectorAll('[data-clip]').forEach(b=>b.onclick=()=>{const e=es[+b.dataset.clip];playRange(e.start,e.end,4875)})
+ $('events').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{player.pause();const t=+b.dataset.t;current=Math.max(0,Math.floor(t/60000));zoom(true);detailAt(t);$('cursor').setAttribute('d','M'+X(t/60000)+' 1V'+chartBottom);g.scrollIntoView({block:'center'});g.focus({preventScroll:true})})
+}
+$('order').onchange=episodes;episodes();preparePlayer()
+if(d.phoneOnly)$('heading').textContent='Phone audio · '+date(0).toLocaleDateString()
+const best=d.episodes.slice().sort((a,b)=>b.n-a.n)[0]
+$('summary').textContent=best?'The largest group began at '+tm(best.start,true)+' with '+duration(best.seconds)+' of matched sound. '+(best.mid==null?'Pulse was unavailable.':'Median pulse during that interval was '+best.mid+' bpm.'):(d.micSecs?'No matches in usable windows.':'No eligible sound data.')
+if(series.length){
+ const count=d.episodes.filter(e=>e.oxygen!=null).length
+ $('summary').textContent+=' '+count+' of '+d.episodes.length+' groups have overlapping oxygen data. An interval covers more than one moment, so its value may differ from oxygen at the time of the sound.'
+}
+const list=(title,arr)=>arr.length?'<details><summary>'+title+' · '+arr.length+'</summary>'+arr.map(x=>'<p>'+gap(x)+'</p>').join('')+'</details>':''
+$('quality').innerHTML='<p>'+(d.final?'Stop received':'Stop pending')+' · '+d.parts+' missing watch files</p><p>'+duration(d.micSecs)+' of usable sound outside marked awake time. '+d.accelEmpty+' minutes without motion samples.</p>'+
+ '<p>'+d.coverage+'% of recording outside pulse gaps over 5 seconds.</p>'+list('Marked awake',d.awake)+list('Wrist contact lost',d.contact)+list('Pulse gaps over 5 s',d.pulseGaps)+list('Sound gaps over 5 s',d.micGaps)
+if(!d.phoneOnly)$('quality').innerHTML+='<hr><p>Breathing · '+rr.length+' Samsung readings · '+motionRate.length+' estimated minutes<br>Wrist temperature · '+(extra.skinQuality?extra.skinQuality.join(' / ')+' usable watch readings':'no direct stream')+' · '+skin.length+' Samsung intervals<br>HRV · '+(ibi.filter(r=>r[3]!=null).length+batches.filter(r=>r[5]!=null).length)+' usable watch windows · '+hcHrv.length+' Health Connect readings<br>Heartbeat timing · '+(ibi.reduce((s,r)=>s+r[2],0)+batches.reduce((s,r)=>s+r[3],0)).toLocaleString()+' usable intervals</p><small>Missing time-stamped readings stay blank. Nightly summaries are listed separately.</small>'
+if(d.phoneOnly)$('quality').innerHTML='<p>Phone audio only. Choose Play with watch in Review Nights for pulse and motion.</p>'+list('Sound gaps over 5 s',d.micGaps)
+if(d.battery){
+ $('quality').innerHTML+='<p>Watch battery · '+d.battery[0]+'% → '+d.battery[1]+'% · '+d.battery[2]+'% per hour</p>'
+}
+if(extra.recordingUah){
+ const text=document.createElement('p')
+ text.textContent='Watch charge used during recording · '+(extra.recordingUah/1000).toFixed(2)+' mAh, including screen time and before final sync.'
+ if(!d.battery)text.textContent+=' The hourly rate needs at least 30 minutes.'
+ if(!extra.screenOffPower)text.textContent+=' No uninterrupted five-minute screen-off sample with charge readings at both ends.'
+ $('quality').append(text)
+}
+if(extra.screenOffPower){
+ const power=extra.screenOffPower
+ const note=document.createElement('p')
+ note.textContent='Longest screen-off check · '+duration(power.ms/1000)+' · '+shortNum(power.usedUah/1000)+' mAh · about '+power.perHour+'% per hour. '+(power.ms<1800000?'Short test only. ':'')+'Uploads and screen time can raise total drain.'
+ $('quality').append(note)
+}
+if(d.batteryLevels.length){
+ const last=d.batteryLevels.at(-1)[0]
+ $('quality').innerHTML+='<details><summary>Battery · '+d.batterySource+'</summary><div class="scroller">'+table(['Time','Level'],d.batteryLevels.map(([t,v])=>[tm(t,true),v+'%']))+'</div></details>'
+}
+const check=d.check
+const showStamp=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+const markerInfo=markers.length?'<p>Health Connect supplied one value at each of these sleep starts.</p>'+table(['Sleep start','SpO₂'],markers.map(([t,v])=>[tm(t),v+'%']))+'<p class="hint">These may be summaries. They are excluded from minute charts and sound comparisons.</p>':''
+const sampleInfo=series.length?'<p>'+oxHint+' · '+tm(series[0][0],true)+' – '+tm(series.at(-1)[1],true)+'</p><small>The chart shows the original intervals. The selected minute uses the interval covering its midpoint. Gaps remain blank.</small>':d.oxygen.length?'<p>'+d.oxygen.length+' oxygen readings during this recording · '+oxHint+'.</p>'+
+ '<p>First '+tm(d.oxygen[0][0],true)+' · Last '+tm(d.oxygen.at(-1)[0],true)+'</p>':markers.length?'<p><em>No continuous oxygen series received.</em></p>':'<p><em>No time-stamped oxygen values imported for this recording.</em></p>'
+const checkInfo=check?'<p>Health Connect · '+(check.count<0?'read failed':check.count+' readings shared')+'<br>'+showStamp(check.start)+' – '+showStamp(check.end)+'</p><small>Mac received the check on '+showStamp(check.checked)+'.</small>':'<p>No matching automatic check received yet.</p>'
+const nextStep=watchAvg!=null && !d.oxygen.length && check?.count===0?'The watch shows an average. Open Pulse Night on the Pixel to check for time-stamped readings after syncing Samsung Health.':
+ check?.count<0?'Check the oxygen and background read permissions for Pulse Night on the Pixel.':
+ check?.count>0?'The Pixel check includes time outside the recording. Only matching timestamps appear here.':
+ 'Check Sleep in Samsung Health on the Pixel. Once the watch syncs, open Pulse Night to check again. An empty Health Connect result cannot tell us whether the watch recorded oxygen.'
+$('health').innerHTML=sampleInfo+markerInfo+checkInfo+
+ (d.oxygen.length?'<details><summary>Individual oxygen readings</summary><div class="scroller">'+table(['Time','SpO₂'],d.oxygen.map(([t,v])=>[tm(t,true),v+'%']))+'</div></details>':series.length||markers.length?'':'<p class="hint">'+nextStep+'</p>')
+if(d.watchSummary){
+ const w=d.watchSummary, total=w.intervals.reduce((x,[a,b])=>x+b-a,0),overlap=d.manual.reduce((sum,[x,y])=>sum+w.intervals.reduce((m,[a,b])=>m+Math.max(0,Math.min(y,b)-Math.max(x,a)),0),0)
+ const delta=Math.round(Math.abs(total/60000-w.minutes))
+ $('health').innerHTML+='<hr><b>Sleep on the watch · '+duration(w.minutes*60)+'</b><p>'+w.intervals.map(([a,b])=>tm(a)+' – '+tm(b)).join('<br>')+'</p><p class="hint">Transcribed from Samsung Health on the watch. '+(delta?'Its displayed total differs from the combined time spans by '+delta+' minutes. ':'')+(overlap?duration(overlap/1000)+' overlaps your own awake entries, which take priority in this report.':'')+'</p>'
+ if(watchAvg!=null)$('health').innerHTML+='<p>Samsung sleep average · '+watchAvg+'% SpO₂</p><small>The average covers Samsung’s sleep period. Only time-stamped values appear on the chart and beside sound events.</small>'
+ if(w.actualMinutes!=null)$('health').innerHTML+='<details><summary>Watch sleep summary</summary>'+table(['Samsung Health','Value'],[['Sleep score',w.score],['Actual sleep',duration(w.actualMinutes*60)],['Awake',duration(w.awakeMinutes*60)],['REM',duration(w.remMinutes*60)],['Light',duration(w.lightMinutes*60)],['Deep',duration(w.deepMinutes*60)],['Average heart rate',w.hrAverage+' bpm'],['Heart rate range',w.hrMin+'–'+w.hrMax+' bpm'],['Average respiratory rate',w.breathsPerMinute+' / min'],['Skin temperature vs baseline',w.skinDeltaF+' °F']])+'</details>'
+}
+for(const [k,title] of Object.entries({stage:'Sleep stages',hrv:'HRV · RMSSD (ms)',respiration:'Breaths per minute',temperature:'Skin temperature change (°C)'})){
+ const rows=d.extras[k]
+ if(rows)$('health').innerHTML+='<details><summary>'+title+' · '+rows.length+'</summary><div class="scroller">'+table(['Time','Value'],rows.map(([t,v,b])=>[b?gap([t,b]):tm(t,true),v]))+'</div></details>'
+}
+$('trend').textContent=d.reference==null?'Building a personal baseline · '+d.prior+' of 3 prior nights available.':('Your median pulse across '+d.prior+' prior nights was '+d.reference+' bpm.'+(d.hr==null?'':' This recording was '+(Math.round((d.hr-d.reference)*10)/10)+' bpm from that baseline.'))
+$('history').innerHTML=table(['Wake date','Pulse (bpm)','Matched s / audio hour','Pulse coverage','Battery % / h'],d.trends.slice().reverse().map(r=>[r.date,val(r.hr),val(r.rate),r.coverage+'%',val(r.battery?.[2])]))
+
+if(location.protocol==='http:' && d.final){
+ $('edit').hidden=false
+ async function saveAwake(rows){
+  $('feedback').textContent='Updating report…'
+  try{
+   const response=await fetch('awake',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:d.id,awake:rows})})
+   if(!response.ok)throw Error()
+   location.reload()
+  }catch(e){$('feedback').textContent='Could not save this change.'}
+ }
+ $('times').innerHTML=d.manual.map(r=>'<p>'+gap(r)+' <button>Remove</button></p>').join('')
+ $('times').querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>saveAwake(d.manual.filter((r,j)=>i!==j)))
+ function offset(id){
+   let [h,m]=$(id).value.split(':').map(Number)
+   let dt=date(0);dt.setHours(h,m,0,0)
+   if(+dt<d.base-59999)dt.setDate(dt.getDate()+1)
+   return +dt-d.base
+ }
+ $('mark').onclick=()=>{
+   const a=Math.max(0,offset('from')),b=offset('until')
+   if(!(b>a && b<=d.span+60000 && a<d.span)){$('feedback').textContent='Use start and end times inside this recording.';return}
+   saveAwake([...d.manual,[a,Math.min(d.span,b)]])
+ }
+}
+</script></body></html>

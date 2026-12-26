@@ -12,31 +12,31 @@ def run(machine, store, readings, weight_kg=None):
     return s
 
 
-def test_recorded_ride(store):
+def test_simulated_ride(store):
     s = run(BIKE, store, replay(BIKE))
     s.tick(s.last_moving + 61)
     [w] = recent(store.db)
-    assert w["moving_s"] == pytest.approx(184, abs=2)
+    assert w["moving_s"] == 180
     assert w["avg_power_w"] == pytest.approx(50, abs=3)
-    assert w["avg_cadence_rpm"] == pytest.approx(46, abs=3)
-    assert w["kcal_estimate"] == pytest.approx(9.5, abs=1)
+    assert w["avg_cadence_rpm"] == 50
+    assert w["kcal_estimate"] == pytest.approx(9000 / (4184 * 0.24))
     assert w["machine_distance_m"] == pytest.approx(w["distance_m"], rel=0.05)
-    assert w["machine_kcal"] == pytest.approx(11.4, abs=0.5)
+    assert w["machine_kcal"] == pytest.approx(179 * 0.06)
     assert {r["resistance"] for r in store.samples(w["id"])} >= {10, 15}
 
 
-def test_recorded_walk(store):
+def test_simulated_walk(store):
     s = run(TREADMILL, store, replay(TREADMILL), weight_kg=75)
     assert s.active  # still inside the 2 minute grace period
     s.tick(s.last_moving + 121)
     [w] = recent(store.db)
-    assert w["moving_s"] == pytest.approx(196, abs=3)
-    assert w["machine_kcal"] == 9
-    assert w["machine_distance_m"] == 128
-    assert w["distance_m"] == pytest.approx(128, abs=16)
-    assert w["max_incline_pct"] == 8
-    assert w["max_heart_rate"] == 120
-    assert w["steps_unconfirmed"] == pytest.approx(465, abs=10)
+    assert w["moving_s"] == 180
+    assert w["machine_kcal"] == 11
+    assert w["machine_distance_m"] == 179
+    assert w["distance_m"] == pytest.approx(180)
+    assert w["max_incline_pct"] == 5
+    assert w["max_heart_rate"] == 100
+    assert w["steps_unconfirmed"] == 358
     assert w["kcal_estimate"] > 9  # hills count, unlike the machine's own number
 
 
