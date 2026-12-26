@@ -134,6 +134,8 @@ class Tv:
             if cast.app_id == VIEWER and self.showing(cast.cast_info.host):
                 await asyncio.to_thread(cast.quit_app)
                 log.info("TV: page closed")
+            else:
+                log.info("TV: page was already gone (app %s)", cast.app_id)
         finally:
             await asyncio.to_thread(self._leave, cast, browser)
 
