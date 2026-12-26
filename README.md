@@ -47,7 +47,7 @@ The menu bar icon shows connection status, the current workout, and the last one
 
 **Heart rate from a watch or strap:** anything that broadcasts standard Bluetooth heart rate works. Run `workout-tracker scan` while it's broadcasting, and put its name in `config.toml` as `heart_rate`. It's used only during workouts.
 
-**Sleep (Android):** the open source [Health Connect to Webhook](https://github.com/mcnaveen/health-connect-webhook) app can send your sleep, resting heart rate and HRV to the tracker over Wi-Fi. Run `workout-tracker sleep-setup` for the settings to enter. Everything else it sends is ignored.
+**Sleep (Android):** the open source [Health Connect to Webhook](https://github.com/mcnaveen/health-connect-webhook) app (free as an APK from its GitHub releases, paid on the Play Store) can send your sleep, resting heart rate and HRV to the tracker over Wi-Fi. Run `workout-tracker sleep-setup` for the settings to enter. Everything else it sends is ignored.
 
 **Ask any AI about your training:** `workout-tracker mcp` is a server for the [Model Context Protocol](https://modelcontextprotocol.io), a standard that many assistants support. It lets them read your workouts and sleep. It can't change anything or reach your machines. What an assistant reads goes to whichever AI provider it uses.
 
@@ -64,7 +64,7 @@ The menu bar icon shows connection status, the current workout, and the last one
 - **Other apps that run local MCP servers:** use the same command, with `mcp` as its only argument.
 - **Assistants that can't run programs on your computer,** such as chat websites: run `workout-tracker export > workouts.json` and attach the file.
 
-**Strength routine:** open `http://<your-mac's-address>:8770/strength` on your phone. It walks you through six exercises for a pair of 15 lb and a pair of 20 lb dumbbells, with the current set, rest timer and an animated figure on the TV. Tap how each set felt, and the next session adds a rep only if every set was done and none felt too hard. The routine is in `strength.py`. It's a general beginner routine, not medical advice.
+**Strength routine:** open `http://<your-mac's-address>:8770/strength` on your phone. It walks you through six exercises for a pair of 15 lb and a pair of 20 lb dumbbells, with the current set, rest timer and an animated figure on the TV. Tap how each set felt, and the next session adds a rep only if every set was done and none felt too hard. If you have an injury, list the joints to spare in `config.toml`, for example `avoid = ["elbow"]`, and exercises that load them are swapped or left out. The routine is in `strength.py`. It's a general beginner routine, not medical advice.
 
 **Backups:** after each workout, a compressed copy is saved and checked, one per day. The newest 14 days are kept, plus one per month. By default the copies stay on the same disk, so set `backup_folder` in `config.toml` to another drive or a synced folder. To restore, quit the app, unzip a copy with `gunzip`, and put it back as `workouts.db` in the data folder (delete `workouts.db-wal` and `workouts.db-shm` first).
 

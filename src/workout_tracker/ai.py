@@ -15,7 +15,7 @@ GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbe
 Call training_summary first. Use the numbers given and say when data is missing; never fill gaps with guesses.
 Bike calories are estimated from power. Treadmill calories come from the machine unless marked as an estimate.
 Heart rate may come from hand sensors, which are rough. This is not medical data: suggest gentle, gradual changes,
-ask about injuries before suggesting harder strength work, and send symptoms such as chest pain or dizziness to a doctor."""
+never suggest exercises that load a joint in joints_to_spare, ask about other injuries before suggesting harder strength work, and send symptoms such as chest pain or dizziness to a doctor."""
 
 server = MCPServer("workout-tracker", instructions=GUIDE)
 
@@ -52,6 +52,8 @@ def _days(days):
 @server.tool()
 def training_summary(weeks: int = 8) -> dict:
     """Weekly totals (weeks start on Monday), days since the last workout of each kind, route progress and next strength goals."""
+    avoid = config.load().avoid
+    strength.spare(avoid)
     with _db() as db:
         now, everything = time.time(), live.history(db)
         by_week = {}
@@ -69,6 +71,7 @@ def training_summary(weeks: int = 8) -> dict:
         for w in everything:
             last.setdefault(w["kind"], round((now - w["started_at"]) / 86400, 1))
         return {"now": _local(now), "weeks": by_week, "days_since_last": last, "workouts_ever": len(everything),
+                "joints_to_spare": list(avoid),
                 "routes": [r for k in ("bike", "treadmill") if (r := routes.current(db, k))],
                 "next_strength_session": [{k: e[k] for k in ("name", "sets", "goal", "unit", "load")}
                                           for e in strength.state(db)["plan"]] if not strength.state(db)["active"] else "in progress"}

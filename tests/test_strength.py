@@ -70,3 +70,33 @@ def test_forgotten_session_closes_at_the_last_set(db, tmp_path):
     assert st.active_id(path, T0 + 60 + st.IDLE + 1) is None
     [h] = st.history(db)
     assert h["moving_s"] == 60 and h["exercises"][0]["amounts"] == [10]
+
+
+@pytest.mark.parametrize("joint", st.JOINTS)
+def test_an_injury_is_never_loaded(joint):
+    plan = st.routine([joint])
+    assert len(plan) >= 4 and not any(joint in e.strains for e in plan)
+
+
+def test_elbow_routine_needs_no_weights(db):
+    try:
+        st.spare(["elbow"])
+        assert [e["load"] for e in st.state(db)["plan"]] == ["no weight"] * 5
+        session(db, T0)
+        assert not st.state(db)["active"] and len(st.history(db)[0]["exercises"]) == 5
+    finally:
+        st.spare([])
+
+
+def test_every_exercise_has_a_figure():
+    from pathlib import Path
+    poses = (Path(st.__file__).parent / "static/figure.js").read_text()
+    assert all(f"  {e}: {{" in poses for e in st.BY_ID)
+
+
+def test_misspelled_joint_is_refused(tmp_path):
+    from workout_tracker import config
+    path = tmp_path / "config.toml"
+    path.write_text('avoid = ["elbo"]')
+    with pytest.raises(ValueError, match="elbo"):
+        config.load(path)

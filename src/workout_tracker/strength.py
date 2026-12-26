@@ -22,24 +22,65 @@ class Exercise:
     step: int = 1
     rest: int = 90
     each: str = ""
+    strains: tuple = ()  # joints it puts real load on
 
 
-ROUTINE = (
+JOINTS = ("elbow", "wrist", "shoulder", "knee", "back")
+
+# One step of the routine per group. The first choice that spares every joint you avoid is used.
+STEPS = ((
     Exercise("goblet_squat", "Goblet squat", "one 20 lb", 10, 15,
-             "Hold it at your chest. Sit back and down, heels on the floor.", "Lower for 3 seconds each time"),
+             "Hold it at your chest. Sit back and down, heels on the floor.", "Lower for 3 seconds each time",
+             strains=("elbow", "wrist", "shoulder", "knee", "back")),
+    Exercise("chair_squat", "Chair squat", "no weight", 10, 20,
+             "Stand in front of a chair. Sit back until you touch it, then stand up.", "Lower for 3 seconds each time",
+             strains=("knee",)),
+), (
     Exercise("row", "One-arm row", "one 20 lb", 10, 15,
-             "Hand on a bench or chair, back flat. Pull to your hip.", "Pause for 2 seconds at the top", each="each side"),
+             "Hand on a bench or chair, back flat. Pull to your hip.", "Pause for 2 seconds at the top", each="each side",
+             strains=("elbow", "wrist", "shoulder", "back")),
+), (
     Exercise("floor_press", "Floor press", "a pair of 15 lb", 10, 15,
-             "Lie on your back, knees bent. Elbows touch the floor gently.", "Use the pair of 20 lb"),
+             "Lie on your back, knees bent. Elbows touch the floor gently.", "Use the pair of 20 lb",
+             strains=("elbow", "wrist", "shoulder")),
+    Exercise("split_squat", "Split squat", "no weight", 6, 12,
+             "One foot forward, one back. Lower straight down. Stand near a wall for balance.",
+             "Pause for 2 seconds at the bottom", each="each side", strains=("knee",)),
+), (
     Exercise("deadlift", "Romanian deadlift", "a pair of 20 lb", 10, 15,
-             "Push your hips back, back flat, weights close to your legs.", "Lower for 3 seconds each time"),
+             "Push your hips back, back flat, weights close to your legs.", "Lower for 3 seconds each time",
+             strains=("elbow", "wrist", "shoulder", "back")),
+    Exercise("glute_bridge", "Glute bridge", "no weight", 10, 20,
+             "Lie on your back, knees bent, arms relaxed. Lift your hips and squeeze.", "Pause for 3 seconds at the top"),
+), (
     Exercise("press", "Overhead press", "a pair of 15 lb", 8, 12,
-             "Squeeze your glutes. Press straight up without leaning back.", "Use the pair of 20 lb"),
+             "Squeeze your glutes. Press straight up without leaning back.", "Use the pair of 20 lb",
+             strains=("elbow", "wrist", "shoulder", "back")),
+    Exercise("calf_raise", "Calf raise", "no weight", 12, 20,
+             "Stand near a wall. Rise onto your toes, then lower slowly.", "Pause for 2 seconds at the top"),
+), (
     Exercise("plank", "Plank", "no weight", 20, 60,
              "Elbows under shoulders, body in one straight line. Keep breathing.", "Lift one foot at a time",
-             unit="seconds", step=5, rest=60),
-)
-BY_ID = {e.id: e for e in ROUTINE}
+             unit="seconds", step=5, rest=60, strains=("elbow", "wrist", "shoulder", "back")),
+    Exercise("dead_bug", "Dead bug", "no weight", 6, 12,
+             "On your back, arms and knees up. Lower one leg and the opposite arm, back flat on the floor.",
+             "Take 3 seconds to lower", each="each side", rest=60),
+))
+BY_ID = {e.id: e for step in STEPS for e in step}
+
+
+def routine(avoid=()):
+    fits = ([e for e in step if not set(e.strains) & set(avoid)] for step in STEPS)
+    return tuple(f[0] for f in fits if f)
+
+
+ROUTINE = routine()
+
+
+def spare(avoid):
+    """Use the routine for these settings from now on, in this process."""
+    global ROUTINE
+    ROUTINE = routine(avoid)
 
 
 def target(db, e, before=None):

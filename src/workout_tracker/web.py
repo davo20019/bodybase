@@ -43,6 +43,7 @@ def make_server(db_path, config, port):
     actions["/routes/choose"] = lambda db, b: routes.choose(db, b["kind"], b["route"], live.live_distance(db, b["kind"]))
     version = hashlib.sha256(page + figures + files["/route.js"][1]).hexdigest()[:12]
 
+    strength.spare(config.avoid)
     seen, maps = {}, {}
 
     class Handler(BaseHTTPRequestHandler):
