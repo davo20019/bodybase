@@ -1,6 +1,6 @@
 """Web pages for a TV, tablet or phone on the home network.
 
-The only thing they can change is the strength log. Anyone on the same network
+The only things they can change are the strength log and the chosen route. Anyone on the same network
 can open them, so don't expose the port to the internet.
 """
 import hashlib
@@ -14,7 +14,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 
-from . import live, strength
+from . import live, routes, strength
 
 log = logging.getLogger(__name__)
 
@@ -33,13 +33,17 @@ def make_server(db_path, config, port):
     page, figures = (static / "tv.html").read_bytes(), (static / "figure.js").read_bytes()
     files = {"/": ("text/html; charset=utf-8", page), "/figure.js": ("text/javascript; charset=utf-8", figures),
              **{f"/{n}": ("text/html; charset=utf-8", (static / f"{n}.html").read_bytes())
-                for n in ("history", "strength")}}
-    actions = {"start": lambda db, b: strength.start(db), "undo": lambda db, b: strength.undo(db),
+                for n in ("history", "strength", "routes")},
+             **{f"/{n}": ("text/javascript; charset=utf-8", (static / n).read_bytes())
+                for n in ("route.js", "maplibre-gl.js")},
+             "/maplibre-gl.css": ("text/css; charset=utf-8", (static / "maplibre-gl.css").read_bytes())}
+    actions = {f"/strength/{k}": f for k, f in {"start": lambda db, b: strength.start(db), "undo": lambda db, b: strength.undo(db),
                "finish": lambda db, b: strength.finish(db),
-               "set": lambda db, b: strength.log_set(db, int(b["n"]), int(b["amount"]), b["effort"])}
-    version = hashlib.sha256(page + figures).hexdigest()[:12]
+               "set": lambda db, b: strength.log_set(db, int(b["n"]), int(b["amount"]), b["effort"])}.items()}
+    actions["/routes/choose"] = lambda db, b: routes.choose(db, b["kind"], b["route"], live.live_distance(db, b["kind"]))
+    version = hashlib.sha256(page + figures + files["/route.js"][1]).hexdigest()[:12]
 
-    seen = {}
+    seen, maps = {}, {}
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -47,12 +51,20 @@ def make_server(db_path, config, port):
                 return self._send(403, "text/plain", b"Open this page by its local address.")
             if file := files.get(self.path.split("?")[0]):
                 return self._send(200, *file)
-            if self.path == "/state":
+            if m := re.fullmatch(r"/state(?:\?map=([a-z-]{1,20}))?", self.path):
+                if m[1] and m[1] not in ("none", maps.get(self.client_address[0])):
+                    maps[self.client_address[0]] = m[1]
+                    log.info("3D map on %s: %s", self.client_address[0], m[1])
                 seen[self.client_address[0]] = time.time()
                 return self._json(lambda db: {**live.state(db, weight_kg=config.weight_kg),
                                               "units": config.units, "page": version})
             if self.path == "/strength/state":
                 return self._json(strength.state)
+            if self.path == "/routes/list":
+                return self._json(lambda db: {"units": config.units,
+                                              "routes": routes.listing(db, lambda k: live.live_distance(db, k))})
+            if (m := re.fullmatch(r"/routes/([a-z-]+)", self.path)) and m[1] in routes.load():
+                return self._send(200, "application/json", json.dumps(routes.load()[m[1]]).encode())
             if self.path == "/workouts":
                 return self._json(lambda db: {"workouts": live.history(db), "units": config.units})
             if m := re.fullmatch(r"/workouts/(\d{1,9})", self.path):
@@ -63,8 +75,8 @@ def make_server(db_path, config, port):
             # Browsers won't let another website add this header, so only our own page can log sets.
             if not _local_name(self.headers.get("Host", "")) or self.headers.get("X-Workout") != "1":
                 return self._send(403, "text/plain", b"Not allowed")
-            action = actions.get(self.path.removeprefix("/strength/"))
-            if action is None or not self.path.startswith("/strength/"):
+            action = actions.get(self.path)
+            if action is None:
                 return self._send(404, "text/plain", b"Not found")
             try:
                 size = int(self.headers.get("Content-Length", 0))
@@ -75,7 +87,7 @@ def make_server(db_path, config, port):
                     action(db, body)
             except (ValueError, KeyError, TypeError):
                 return self._send(400, "text/plain", b"Not understood")
-            self._json(strength.state)
+            self._json(strength.state if self.path.startswith("/strength/") else lambda db: {"ok": True})
 
         def _json(self, query):
             with closing(live.connect(db_path)) as db:

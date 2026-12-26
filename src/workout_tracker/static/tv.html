@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workout</title>
+<link rel="stylesheet" href="/maplibre-gl.css">
 <style>
   :root { --field: #1d3f58; --ridge: #f0a63c; --ink: #fff6e6; --soft: #b9cfdc; }
   body.strength { --field: #46305c; --weight: #f0a63c; --soft: #d5c6e2; }
@@ -25,6 +26,18 @@
   #totals { display: flex; flex-wrap: wrap; gap: 0 5vw; margin-top: 2.5vh; font-size: max(8.5vh, 20px); font-weight: 500; line-height: 1.2; }
   #note { margin-top: 1vh; font-size: max(6vh, 18px); color: var(--soft); }
   .rest #tip, .strength #tip, .strength #ridge { display: none; }
+  #map, #road, #credit, #ahead { display: none; }
+  .route #map { display: block; position: absolute; inset: 0; background: var(--field); }
+  .me { width: 4.4vh; height: 4.4vh; border-radius: 50%; background: var(--ink); border: .8vh solid var(--field); }
+  .route main { background: linear-gradient(color-mix(in srgb, var(--field) 85%, transparent), color-mix(in srgb, var(--field) 55%, transparent) 22%, transparent 38%); padding-top: 3vh; }
+  .route #now, .route #now.four { --big: min(17vh, 9.6vw); justify-content: flex-start; gap: 5.5vw; }
+  .route #now span { font-size: 5vh; margin-top: .6vh; color: var(--ink); }
+  .route #now { text-shadow: 0 0 1.5vh var(--field); }
+  .route #totals { display: none; } .route #note { position: absolute; top: 34vh; color: var(--ink); }
+  .route #road { display: block; position: absolute; z-index: 1; left: 4vw; right: 4vw; bottom: 21vh; font-size: 5.6vh; font-weight: 600; line-height: 1.15; text-shadow: 0 0 .5vh var(--field), 0 0 1.5vh var(--field), 0 0 2.5vh var(--field); }
+  .route #ridge { z-index: 1; height: 17vh; background: color-mix(in srgb, var(--field) 80%, transparent); } .route #ahead { display: inline; fill: #fff6e6; opacity: .35; }
+  .route #tip { z-index: 2; }
+  .route #credit { display: block; position: absolute; z-index: 2; right: 1vw; bottom: .6vh; font-size: 1.9vh; }
   #lift { display: none; } .strength #lift { display: flex; height: 100%; gap: 4vw; align-items: center; }
   #lift div { flex: 1.35; } #lift svg { position: static; flex: 1; height: 82vh; }
   #lift h1 { font-size: min(15vh, 7vw); } #lift b { display: block; font-size: min(36vh, 20vw); line-height: 1; letter-spacing: -.02em; }
@@ -35,6 +48,7 @@
   }
 </style>
 <body class="bike rest">
+<div id="map"></div>
 <main>
   <section id="lift"><div><h1 id="move"></h1><b id="goal"></b><p id="what"></p><p id="cue"></p></div><svg id="fig" aria-hidden="true"></svg></section>
   <h1 id="title"></h1>
@@ -42,9 +56,12 @@
   <div id="totals"></div>
   <div id="note" role="status"></div>
 </main>
-<svg id="ridge" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="hill"></path></svg>
+<svg id="ridge" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ahead"></path><path id="hill"></path></svg>
 <div id="tip"></div>
+<div id="road"></div>
+<div id="credit">Route © OpenStreetMap contributors. Photos: USGS. Elevation: Terrain Tiles on AWS.</div>
 <script src="/figure.js"></script>
+<script src="/route.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let metric = false, failures = 0, version = null;
@@ -113,7 +130,25 @@ function showLive(w) {
   const t = totals(w);
   fill($("totals"), t, plain);
   $("note").textContent = has(w.saves_in) ? `Paused, saving in ${clock(Math.max(w.saves_in, 0))}` : "";
-  drawRidge(w.ridge, w.kind);
+  if (!w.route) return drawRidge(w.ridge, w.kind);
+  document.body.className += " route";
+  Route.show(w.route, $("map"));
+  drawRoute(w.route);
+}
+
+const far = m => metric ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} miles`;
+function drawRoute(r) {
+  const left = r.length_m - r.position_m, g = Math.round(r.grade_pct);
+  const slope = g >= 1 ? `, ${g}% uphill` : g <= -1 ? `, ${-g}% downhill` : ", flat";
+  $("road").textContent = r.finished && left <= 0 ? `You made it! ${r.name}` : `${r.name.split(": ")[r.id === "blue-ridge" ? 0 : 1]}, ${far(left)} to go${slope}`;
+  if (!Route.route || Route.route.id !== r.id) return;
+  const pts = Route.route.points, high = Math.max(...pts.map(p => p[2])), low = Math.min(...pts.map(p => p[2]));
+  const y = h => 92 - (h - low) / (high - low) * 78, x = r.position_m / r.length_m * 1000;
+  const some = pts.map((p, i) => [i / (pts.length - 1) * 1000, y(p[2])]).filter((_, i) => i % 3 === 0 || i === pts.length - 1);
+  $("ahead").setAttribute("d", `M0,100 L${some.map(p => p.join()).join(" L")} L1000,100 Z`);
+  const past = [...some.filter(p => p[0] < x), [x, y(r.elevation_m)]];
+  $("hill").setAttribute("d", `M0,100 L${past.map(p => p.join()).join(" L")} L${x},100 Z`);
+  $("tip").hidden = false; $("tip").style.left = `${x / 10}vw`; $("tip").style.top = `${83 + y(r.elevation_m) * .17}vh`;
 }
 
 function showStrength(s) {
@@ -145,7 +180,7 @@ function showRest(w, week) {
 
 async function tick() {
   try {
-    const r = await fetch("/state", { signal: AbortSignal.timeout(4000) });
+    const r = await fetch(`/state?map=${Route.status}`, { signal: AbortSignal.timeout(4000) });
     if (!r.ok) throw new Error(r.status);
     const s = await r.json();
     if (version && s.page !== version) return location.reload();  // the tracker was updated

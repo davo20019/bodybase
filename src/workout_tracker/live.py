@@ -2,7 +2,7 @@
 import sqlite3
 import time
 
-from . import strength
+from . import routes, strength
 from .sessions import END_AFTER, is_moving, summarize
 
 EFFORT = {"bike": "power_w", "treadmill": "speed_kmh"}  # drawn as the ridge
@@ -80,10 +80,16 @@ def _live(db, now, weight_kg):
     }
 
 
+def live_distance(db, kind, now=None):
+    w = _live(db, now or time.time(), None)
+    return w["distance_m"] if w and w["kind"] == kind else 0
+
+
 def state(db, now=None, weight_kg=None):
     now = now or time.time()
     out = {"live": _live(db, now, weight_kg), "last": None}
     if out["live"]:
+        out["live"]["route"] = routes.current(db, out["live"]["kind"], out["live"]["distance_m"])
         return out
     current = strength.state(db, now)
     if current["active"]:

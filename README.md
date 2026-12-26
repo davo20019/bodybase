@@ -43,11 +43,13 @@ The menu bar icon shows connection status, the current workout, and the last one
 
 **History:** choose History in the menu bar, or open `http://<your-mac's-address>:8770/history` on your phone. It shows the past 12 weeks, and every workout in the week you tap.
 
+**Real routes:** open `http://<your-mac's-address>:8770/routes` on your phone and pick one: Acadia's Park Loop Road, the Blue Ridge Parkway, or the Grand Canyon's Rim Trail. Your real distance moves you along it in 3D on the TV, and you pick up where you left off next time. This part needs the internet: the browser showing the page loads map pictures from USGS and AWS, which can see your network's address and the area of the route being viewed. To add a route, edit and run `tools/build_routes.py`.
+
 **Strength routine:** open `http://<your-mac's-address>:8770/strength` on your phone. It walks you through six exercises for a pair of 15 lb and a pair of 20 lb dumbbells, with the current set, rest timer and an animated figure on the TV. Tap how each set felt, and the next session adds a rep only if every set was done and none felt too hard. The routine is in `strength.py`. It's a general beginner routine, not medical advice.
 
 **Backups:** after each workout, a compressed copy is saved and checked, one per day. The newest 14 days are kept, plus one per month. By default the copies stay on the same disk, so set `backup_folder` in `config.toml` to another drive or a synced folder. To restore, quit the app, unzip a copy with `gunzip`, and put it back as `workouts.db` in the data folder (delete `workouts.db-wal` and `workouts.db-shm` first).
 
-**On a Google TV, by itself:** add `tv = "Your TV's name"` to `config.toml`, run `workout-tracker pair-tv`, and type the code the TV shows. The page then opens when you start moving and closes 3 minutes after you finish. It opens only if the TV is off or on its home screen, so it won't cover a game or a film. Turn this off, or open the page yourself, from the menu bar. The page is shown through [DashCast](https://github.com/madmod/dashcast), a free third-party Cast app. Pairing could also allow remote-control key presses, but the tracker only reads the TV's status.
+**On a Google TV, by itself:** add `tv = "Your TV's name"` to `config.toml`, run `workout-tracker pair-tv`, and type the code the TV shows. The page then opens when you start moving and closes 3 minutes after you finish. It opens only if the TV is off, on its home screen or on the screensaver, so it won't cover a game or a film. Turn this off, or open the page yourself, from the menu bar. The page is shown through [DashCast](https://github.com/madmod/dashcast), a free third-party Cast app. Pairing could also allow remote-control key presses, but the tracker only reads the TV's status.
 
 **Other fitness apps:** while connected, a machine is usually hidden from apps like Zwift. Choose **Pause tracking** first. Tracking resumes by itself after 3 hours.
 
@@ -76,3 +78,5 @@ The Bluetooth and storage code has no macOS dependency, and `workout-tracker run
 Keep it read-only. Remove heart rate, serial numbers and lifetime totals from any recordings you share.
 
 MIT license.
+
+Route data in `src/workout_tracker/routes` comes from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors and is available under the ODbL, not the MIT License. [MapLibre GL JS](https://maplibre.org) is included under its own BSD license.

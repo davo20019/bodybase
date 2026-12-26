@@ -20,7 +20,9 @@ from . import config
 log = logging.getLogger(__name__)
 VIEWER = "84912283"  # DashCast, a free Cast app that shows a web page
 HOME_SCREENS = {"com.google.android.tvlauncher", "com.google.android.apps.tv.launcherx",
-                "com.google.android.leanbacklauncher"}
+                "com.google.android.leanbacklauncher",
+                "com.google.android.backdrop"}  # the last one is the screensaver
+RETRY_AFTER = 20     # seconds between looks at a TV that was in use
 CLOSE_AFTER = 180    # seconds the summary stays up after a workout
 
 
@@ -47,7 +49,7 @@ def _wait(condition, seconds):
 class Tv:
     def __init__(self, name, port, seen):
         self.name, self.port, self.seen = name, port, seen  # seen: address -> last page request
-        self.opened = False
+        self.opened, self.busy_with = False, ""
 
     def _find(self):
         casts, browser = pychromecast.get_listed_chromecasts(friendly_names=[self.name], discovery_timeout=10)
@@ -75,8 +77,11 @@ class Tv:
         finally:
             r.disconnect()
 
-    async def show(self, force=False):
-        """Open the page. Unless forced, only when nobody is using the TV."""
+    async def show(self, force=False, settle=0):
+        """Open the page. Unless forced, only when nobody is using the TV.
+
+        settle: look again after this long, in case someone is only passing through the home screen.
+        """
         cast, browser = await asyncio.to_thread(self._find)
         if cast is None:
             log.warning("TV: %r not found on the network", self.name)
@@ -86,12 +91,17 @@ class Tv:
             if self.showing(host):
                 return True
             if not force:
-                on, app = await self.status(host)
-                if not is_free(on, app):
-                    log.info("TV: in use or unknown (%s), leaving it alone", app)
-                    return False
+                for wait in (0, settle) if settle else (0,):
+                    await asyncio.sleep(wait)
+                    on, app = await self.status(host)
+                    if not is_free(on, app):
+                        if app != self.busy_with:
+                            log.info("TV: in use or unknown (%s), leaving it alone", app)
+                        self.busy_with = app
+                        return False
             await asyncio.to_thread(self._open, cast, host)
             self.opened = self.showing(host)
+            self.busy_with = ""
             log.info("TV: page %s", "open" if self.opened else "did not load")
             return self.opened
         finally:
@@ -134,11 +144,12 @@ class Tv:
 
 
 class AutoShow:
-    """Opens the page once per workout, and closes it a while after."""
+    """Opens the page once per workout, as soon as the TV is free, and closes it a while after."""
 
     def __init__(self, tv, enabled):
         self.tv, self.enabled = tv, enabled
-        self.handled, self.last_active, self.task = None, 0, None
+        self.handled, self.tried, self.next_try = None, None, 0
+        self.last_active, self.task = 0, None
 
     def tick(self, now, sessions):
         if self.task and not self.task.done():
@@ -148,11 +159,18 @@ class AutoShow:
             self.last_active = now
             s = max(active, key=lambda s: s.last_moving)
             # Once per workout: if you switch the TV to something else, it stays there.
-            if s.id != self.handled and s.last_moving - s.started >= 5 and self.enabled():
-                self.handled = s.id
-                self.task = asyncio.create_task(self._run(self.tv.show()))
+            # A pause isn't the moment for it to pop up.
+            if s.id != self.handled and now - s.last_moving < 5 and s.last_moving - s.started >= 5 and self.enabled():
+                if s.id != self.tried or now >= self.next_try:
+                    self.task = asyncio.create_task(self._run(self._open(s.id, now)))
         elif self.tv.opened and now - self.last_active > CLOSE_AFTER:
             self.task = asyncio.create_task(self._run(self.tv.close()))
+
+    async def _open(self, workout, now):
+        again = workout == self.tried
+        self.tried, self.next_try = workout, now + RETRY_AFTER
+        if await self.tv.show(settle=10 if again else 0):
+            self.handled = workout
 
     def show_now(self):
         self.task = asyncio.create_task(self._run(self.tv.show(force=True)))

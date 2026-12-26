@@ -12,6 +12,7 @@ tv = pytest.importorskip("workout_tracker.tv")
     (False, None, True),
     (False, "com.google.android.youtube.tv", True),        # off, remembers the last app
     (True, "com.google.android.tvlauncher", True),
+    (True, "com.google.android.backdrop", True),           # screensaver
     (True, "com.google.android.youtube.tv", False),
     (True, "com.mediatek.wwtv.tvcenter", False),           # a console on HDMI
     (True, None, False),
@@ -26,21 +27,23 @@ def test_never_sends_key_presses():
 
 
 class FakeTv:
-    def __init__(self):
-        self.opened, self.log = False, []
+    def __init__(self, free_after=0):
+        self.opened, self.log, self.free_after = False, [], free_after
 
-    async def show(self, force=False):
-        self.opened = True
-        self.log.append("show")
+    async def show(self, force=False, settle=0):
+        self.free_after -= 1
+        self.opened = self.free_after < 0
+        self.log.append("show" if self.opened else "busy")
+        return self.opened
 
     async def close(self):
         self.opened = False
         self.log.append("close")
 
 
-def run(steps, enabled=True):
+def run(steps, enabled=True, free_after=0):
     async def go():
-        fake = FakeTv()
+        fake = FakeTv(free_after)
         auto = tv.AutoShow(fake, lambda: enabled)
         for now, session in steps:
             auto.tick(now, [session] if session else [])
@@ -65,3 +68,7 @@ def test_a_bump_does_not_open_it():
 
 def test_can_be_turned_off():
     assert run([(t, workout(1, 0, t)) for t in range(60)], enabled=False) == []
+
+
+def test_keeps_looking_while_in_use_then_opens_once():
+    assert run([(t, workout(1, 0, t)) for t in range(120)], free_after=2) == ["busy", "busy", "show"]

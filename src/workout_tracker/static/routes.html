@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Routes</title>
+<style>
+  :root { color-scheme: dark; --field: #1d3f58; --line: #3b5b72; --ridge: #f0a63c; --ink: #fff6e6; --soft: #b9cfdc; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--field); color: var(--ink); font: 1.0625rem/1.45 Roboto, "Helvetica Neue", system-ui, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 1.75rem 1.25rem 4rem; }
+  h1 { font-size: 2.25rem; line-height: 1.05; letter-spacing: -.02em; } h2 { font-size: 1.35rem; line-height: 1.2; }
+  p { color: var(--soft); } article { padding: 1.75rem 0; border-bottom: 1px solid var(--line); }
+  svg { display: block; width: 100%; height: 5rem; margin: .75rem 0; }
+  button { font: inherit; font-weight: 600; min-height: 3rem; padding: 0 1.1rem; margin: .25rem .6rem 0 0; border: 2px solid var(--soft); border-radius: .6rem; background: none; color: var(--ink); cursor: pointer; }
+  button.main { background: var(--ink); border-color: var(--ink); color: var(--field); }
+  :focus-visible { outline: 3px solid var(--ridge); outline-offset: 2px; }
+</style>
+<main><h1>Routes</h1><p>Your real distance moves you along. You pick up where you left off next time.</p><div id="list"></div><p id="error" role="alert"></p></main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (t, x, c) => { const e = document.createElement(t); if (x) e.textContent = x; if (c) e.className = c; return e; };
+let metric = false;
+const far = m => metric ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} miles`, up = m => metric ? `${m} m` : `${Math.round(m * 3.28084 / 10) * 10} ft`;
+async function load() {
+  try { const r = await fetch("/routes/list"); if (!r.ok) throw 0; const d = await r.json(); metric = d.units === "km"; show(d.routes); $("error").textContent = ""; }
+  catch { $("error").textContent = "Can't reach the tracker. Check that the Mac is on."; }
+}
+async function choose(kind, route) {
+  try { const r = await fetch("/routes/choose", { method: "POST", headers: { "X-Workout": "1" }, body: JSON.stringify({ kind, route }) }); if (!r.ok) throw 0; await load(); }
+  catch { $("error").textContent = "That wasn't saved. Check your Wi-Fi and tap again."; }
+}
+function button(text, fn, main) { const b = el("button", text, main && "main"); b.onclick = fn; return b; }
+function show(routes) {
+  $("list").replaceChildren(...routes.map(r => {
+    const a = el("article"), lo = Math.min(...r.profile), hi = Math.max(...r.profile), n = r.profile.length - 1;
+    const pts = r.profile.map((h, i) => `${i / n * 100},${95 - (h - lo) / (hi - lo) * 85}`).join(" L"), done = r.now ? r.now.position_m / r.length_m * 100 : 0;
+    a.append(el("h2", r.name), el("p", `${r.kind === "bike" ? "Bike" : "Treadmill"}. ${far(r.length_m)}${r.loop ? " around" : ""}, ${up(r.climb_m)} of climbing.`));
+    a.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><clipPath id="c-${r.id}"><path d="M0,0H${done}V100H0Z"/></clipPath><path d="M0,100 L${pts} L100,100Z" fill="var(--line)"/><path d="M0,100 L${pts} L100,100Z" fill="var(--ridge)" clip-path="url(#c-${r.id})"/></svg>`);
+    if (r.now) {
+      a.append(el("p", r.now.finished && !r.loop ? "You finished this one." : `You're ${far(r.now.position_m)} in, ${far(r.length_m - r.now.position_m)} to go.`));
+      a.append(button("Stop using routes", () => choose(r.kind, null)), button("Start over", () => confirm("Go back to the beginning of this route?") && choose(r.kind, r.id)));
+    } else a.append(button(r.kind === "bike" ? "Ride this" : "Walk this", () => {
+      const other = routes.find(o => o.kind === r.kind && o.now && o.now.position_m > 100 && !o.now.finished);
+      if (!other || confirm(`This drops your progress on ${other.name}. Switch?`)) choose(r.kind, r.id);
+    }, true));
+    return a;
+  }));
+}
+load(); document.addEventListener("visibilitychange", () => document.hidden || load());
+</script>
+</html>

@@ -22,7 +22,7 @@ workout-tracker = "workout_tracker.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-workout_tracker = ["static/*"]
+workout_tracker = ["static/*", "routes/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

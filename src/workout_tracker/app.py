@@ -39,6 +39,7 @@ class App(rumps.App):
         tv = [None, self.tv_now, self.tv_auto] if service.config.tv else []
         self.menu = [self.bluetooth, *self.rows, None, self.last,
                      rumps.MenuItem("History", callback=lambda _: self.open_page("history")),
+                     rumps.MenuItem("Routes", callback=lambda _: self.open_page("routes")),
                      rumps.MenuItem("Strength", callback=lambda _: self.open_page("strength")), self.backup, *tv, None, self.toggle,
                      rumps.MenuItem("Open data folder", callback=self.open_data),
                      rumps.MenuItem("Quit", callback=self.on_quit)]
