@@ -3,13 +3,17 @@
 Run by the assistant as: workout-tracker mcp
 It can read your history and nothing else: no tool here changes data or touches a machine.
 """
+import json
+import sqlite3
 import time
 from contextlib import closing
 from datetime import datetime
 
+import anyio
+from mcp import MCPError, types
 from mcp.server import MCPServer
 
-from . import config, health, glucose, live, night, pressure, routes, strength, watch, weight
+from . import arrivals, config, health, glucose, live, night, pressure, routes, strength, watch, weight
 
 GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbell sessions and, if set up, sleep.
 Call training_summary first. Use the numbers given and say when data is missing; never fill gaps with guesses.
@@ -156,3 +160,73 @@ def blood_sugar(days: int = 30) -> dict:
 def body_weight(days: int = 90) -> dict:
     """Body weight from a home scale: the latest, the change over the period, and one weigh-in per day, newest first."""
     return weight.report(days)
+
+
+ARRIVALS = "bodybase://arrivals"
+CHECK, GATHER = 3, 10  # seconds between looks at the folders; seconds to wait so one sync is one announcement
+_subscribed = None  # this server talks to one assistant over stdio, so there is one subscriber at most
+
+
+@server.resource(ARRIVALS, name="arrivals", mime_type="application/json")
+def arrived() -> str:
+    """Which kinds of data exist, a version that changes when one changes, and when its newest record was measured. No values."""
+    return json.dumps(arrivals.current())
+
+
+def _ours(uri):
+    if str(uri) != ARRIVALS:
+        raise MCPError(types.INVALID_PARAMS, f"Only {ARRIVALS} can be subscribed to.")
+
+
+async def _subscribe(ctx, params):
+    global _subscribed
+    _ours(params.uri)
+    _subscribed = ctx.session
+    return types.EmptyResult()
+
+
+async def _unsubscribe(ctx, params):
+    global _subscribed
+    _ours(params.uri)
+    _subscribed = None
+    return types.EmptyResult()
+
+
+# MCPServer has no public way to serve these two, which protocols before 2026-07-28 use. tests/test_arrivals.py guards it.
+server._lowlevel_server.add_request_handler("resources/subscribe", types.SubscribeRequestParams, _subscribe)
+server._lowlevel_server.add_request_handler("resources/unsubscribe", types.UnsubscribeRequestParams, _unsubscribe)
+
+
+async def announce():
+    """Tell the subscriber that something arrived, never what. Runs until cancelled."""
+    global _subscribed
+    seen = told = None
+    while True:
+        try:
+            touched = await anyio.to_thread.run_sync(arrivals.stamp)
+            if touched != seen:
+                now = await anyio.to_thread.run_sync(arrivals.current)
+                if told is not None and now != told:
+                    await anyio.sleep(GATHER)
+                    touched = await anyio.to_thread.run_sync(arrivals.stamp)
+                    now = await anyio.to_thread.run_sync(arrivals.current)
+                    if now != told and _subscribed:
+                        try:
+                            await _subscribed.send_resource_updated(ARRIVALS)
+                        except Exception:  # that assistant is gone
+                            _subscribed = None
+                seen, told = touched, now
+        except (OSError, sqlite3.Error):
+            pass  # busy or half-written: look again next time
+        await anyio.sleep(CHECK)
+
+
+async def _serve():
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(announce)
+        await server.run_stdio_async()
+        tasks.cancel_scope.cancel()
+
+
+def run():
+    anyio.run(_serve)

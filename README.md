@@ -85,6 +85,7 @@ The menu bar icon shows connection status, the current workout, and the last one
   args = ["mcp"]
   read_only_tools = ["training_summary", "list_workouts", "workout_minutes", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "compare_nights", "blood_pressure", "blood_sugar", "body_weight"]
   ```
+- **New data:** an assistant can subscribe to the resource `bodybase://arrivals` to hear that something new was saved, such as a weigh-in. The announcement has no health values; the assistant asks for them with the tools above.
 - **Other apps that run local MCP servers:** use the same command, with `mcp` as its only argument.
 - **Assistants that can't run programs on your computer,** such as chat websites: run `workout-tracker export > workouts.json` and attach the file.
 

@@ -27,8 +27,8 @@ def main():
         asyncio.run(pair(name, lambda: input("Code shown on the TV: ").strip()))
         print("Paired. Quit and reopen the app.")
     elif command == "mcp":
-        from .ai import server
-        server.run()
+        from . import ai
+        ai.run()
     elif command == "nights":
         from . import night
         print(night.text(night.nights()))
