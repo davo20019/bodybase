@@ -8,10 +8,10 @@ from bisect import bisect_left
 from datetime import datetime, timedelta
 from statistics import median
 
-from . import watch
+from . import ring, watch
 from .config import data_dir
 
-VERSION = 1
+VERSION = 2
 JUMP = 12  # beats per minute above the minute before
 SNORE = 5000  # the phone's sound score, out of 10000
 NOTES = ["night_of", "cpap", "rested_1_to_5", "remembered_wakeups", "pain_0_to_10", "note"]
@@ -81,6 +81,26 @@ def drops(oxygen, below=90, apart=180):
     return [r for r in runs if r]
 
 
+def _ring(home, start, end):
+    """What the finger ring measured during the night. Kept apart from the watch: the two are not interchangeable."""
+    found, bad = ring.recordings(home / "ring")
+    seconds = {}
+    for r in found:
+        for i, row in enumerate(r["rows"]):
+            if start <= r["start"] + i < end:
+                seconds[r["start"] + i] = row
+    oxygen = [(t, o) for t, (o, _) in sorted(seconds.items()) if o is not None]
+    out = {"problems": bad} if bad else {}
+    if len(oxygen) < 600:
+        return out | ({"note": "less than 10 minutes of usable oxygen"} if seconds else {})
+    low = drops(oxygen, apart=5)
+    return out | {"usable_hours": round(len(oxygen) / 3600, 1), "unusable_minutes": round((len(seconds) - len(oxygen)) / 60),
+                  "average": round(sum(o for _, o in oxygen) / len(oxygen), 1), "lowest": min(o for _, o in oxygen),
+                  "minutes_below_90": round(sum(o < 90 for _, o in oxygen) / 60, 1),
+                  "drops_below_90": [{"at": _clock(s), "seconds": round(e - s) + 1, "lowest": v} for s, e, v in low],
+                  "ring_summaries": [r["ring_summary"] for r in found if r["start"] < end and r["start"] + len(r["rows"]) > start]}
+
+
 def _clock(t):
     return datetime.fromtimestamp(t).strftime("%-I:%M %p")
 
@@ -126,6 +146,8 @@ def _analyze(session, base):
                 "oxygen_drops": [{"at": _clock(s), "seconds": round(e - s), "lowest": v} for s, e, v in low]}
     else:
         out["oxygen_note"] = f"{len(oxygen)} oxygen readings: too few to look for drops"
+    if found := _ring(home, a, b):
+        out["ring"] = found
     return out
 
 
@@ -140,7 +162,7 @@ def notes():
 def report(session, base=None):
     base = base or watch.FOLDER
     folder = watch._folder(session, base)
-    files = [p for f in (folder, base.parent / "health", base.parent / "oxygen") if f.is_dir() for p in f.iterdir()]
+    files = [p for f in (folder, base.parent / "health", base.parent / "oxygen", base.parent / "ring") if f.is_dir() for p in f.iterdir()]
     files += (base.parent / "sound").glob("*")
     state = [VERSION, sorted((p.name, p.stat().st_size, int(p.stat().st_mtime)) for p in files)]
     cache = data_dir() / "watch-summaries" / f"{session}-night.json"
@@ -176,9 +198,10 @@ def text(rows):
         pairs = [("asleep", n.get("asleep_minutes"), " min"), ("brief wake-ups", n.get("wakeups"), ""), ("pulse", n["pulse_median"], ""),
                  ("pulse jumps", n["pulse_jumps"], f" ({n['pulse_jumps_after_snoring']} soon after snoring)" if n["pulse_jumps_after_snoring"] is not None else ""),
                  ("possible snoring", n["snoring_minutes"], " min"), ("oxygen drops below 90%", n.get("oxygen_drops_below_90"), ""),
-                 ("lowest oxygen", n.get("oxygen_lowest"), "%"), ("rested", said.get("rested_1_to_5"), " of 5"),
+                 ("lowest oxygen", n.get("oxygen_lowest"), "%"), ("ring: lowest oxygen", n.get("ring", {}).get("lowest"), "%"), ("ring: minutes below 90%", n.get("ring", {}).get("minutes_below_90"), ""),
+                 ("rested", said.get("rested_1_to_5"), " of 5"),
                  ("pain", said.get("pain_0_to_10"), " of 10"), ("watch off wrist", n["off_wrist_minutes"] or None, " min")]
         lines += [f"  {name}: {value if value is not None else 'no data'}{extra if value is not None else ''}" for name, value, extra in pairs
-                  if value is not None or name != "watch off wrist"]
+                  if value is not None or not name.startswith(("watch off", "ring"))]
         lines.append("")
     return "\n".join(lines) or "No nights recorded yet."
