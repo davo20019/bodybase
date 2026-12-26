@@ -9,7 +9,7 @@ from datetime import datetime
 
 from mcp.server import MCPServer
 
-from . import config, health, glucose, live, night, pressure, routes, strength, watch
+from . import config, health, glucose, live, night, pressure, routes, strength, watch, weight
 
 GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbell sessions and, if set up, sleep.
 Call training_summary first. Use the numbers given and say when data is missing; never fill gaps with guesses.
@@ -23,6 +23,7 @@ rest a minute and measure again, call emergency services if it stays there with 
 breathing, and call a doctor right away without them. Never suggest starting, stopping or changing medicine.
 Blood sugar is from finger pricks: compare fasting with fasting. A home meter can't diagnose diabetes; a lab test can. Below 70,
 say so first: take fast sugar and test again in 15 minutes. Above 250, suggest calling a doctor the same day.
+Weight moves a few pounds from day to day with water and food: look at weeks, not days.
 Heart rate may come from hand sensors, which are rough. This is not medical data: suggest gentle, gradual changes,
 never suggest exercises that load a joint in joints_to_spare, ask about other injuries before suggesting harder strength work, and send symptoms such as chest pain or dizziness to a doctor."""
 
@@ -149,3 +150,9 @@ def blood_pressure(days: int = 30) -> dict:
 def blood_sugar(days: int = 30) -> dict:
     """Finger-prick blood sugar in mg/dL: averages by when it was taken, then each reading, newest first."""
     return glucose.report(days)
+
+
+@server.tool()
+def body_weight(days: int = 90) -> dict:
+    """Body weight from a home scale: the latest, the change over the period, and one weigh-in per day, newest first."""
+    return weight.report(days)
