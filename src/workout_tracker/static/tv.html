@@ -38,6 +38,10 @@
   .route #ridge { z-index: 1; height: 17vh; background: color-mix(in srgb, var(--field) 80%, transparent); } .route #ahead { display: inline; fill: #fff6e6; opacity: .35; }
   .route #tip { z-index: 2; }
   .route #credit { display: block; position: absolute; z-index: 2; right: 1vw; bottom: .6vh; font-size: 1.9vh; }
+  .route.flat #map, .route.flat #credit { display: none; } .route.flat main { background: none; padding-top: 4.5vh; }
+  .route.flat #now { --big: min(31vh, 17.4vw); justify-content: space-between; gap: 2vw; } .route.flat #now.four { --big: min(23vh, 12.6vw); }
+  .route.flat #now span { font-size: 7.5vh; margin-top: 1.4vh; color: var(--soft); }
+  .route.flat #road { bottom: 27vh; font-size: 7vh; text-shadow: none; } .route.flat #note { top: 48vh; }
   #lift { display: none; } .strength #lift { display: flex; height: 100%; gap: 4vw; align-items: center; }
   #lift div { flex: 1.35; } #lift svg { position: static; flex: 1; height: 82vh; }
   #lift h1 { font-size: min(15vh, 7vw); } #lift b { display: block; font-size: min(36vh, 20vw); line-height: 1; letter-spacing: -.02em; }
@@ -131,8 +135,9 @@ function showLive(w) {
   fill($("totals"), t, plain);
   $("note").textContent = has(w.saves_in) ? `Paused, saving in ${clock(Math.max(w.saves_in, 0))}` : "";
   if (!w.route) return drawRidge(w.ridge, w.kind);
-  document.body.className += " route";
   Route.show(w.route, $("map"));
+  // Many TVs can't draw 3D. They keep the big numbers, with the route's hills below.
+  document.body.className += ["no-webgl", "failed"].includes(Route.status) ? " route flat" : " route";
   drawRoute(w.route);
 }
 
