@@ -59,7 +59,7 @@ The menu bar icon shows connection status, the current workout, and the last one
   [mcp.workouts]
   command = "/path/to/workout-tracker/.venv/bin/workout-tracker"
   args = ["mcp"]
-  read_only_tools = ["training_summary", "list_workouts", "workout_minutes", "sleep_and_recovery"]
+  read_only_tools = ["training_summary", "list_workouts", "workout_minutes", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw"]
   ```
 - **Other apps that run local MCP servers:** use the same command, with `mcp` as its only argument.
 - **Assistants that can't run programs on your computer,** such as chat websites: run `workout-tracker export > workouts.json` and attach the file.

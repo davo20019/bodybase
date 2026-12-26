@@ -9,11 +9,14 @@ from datetime import datetime
 
 from mcp.server import MCPServer
 
-from . import config, health, live, routes, strength
+from . import config, health, live, routes, strength, watch
 
 GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbell sessions and, if set up, sleep.
 Call training_summary first. Use the numbers given and say when data is missing; never fill gaps with guesses.
 Bike calories are estimated from power. Treadmill calories come from the machine unless marked as an estimate.
+Watch recordings are raw wrist sensors. Check recorded_seconds, missing_parts and off_wrist before reading anything
+into a quiet stretch: missing data is not rest. They can't show blood oxygen, a normal heart rhythm, or whether
+someone has sleep apnea; describe trends and leave conclusions about those to a clinician.
 Heart rate may come from hand sensors, which are rough. This is not medical data: suggest gentle, gradual changes,
 never suggest exercises that load a joint in joints_to_spare, ask about other injuries before suggesting harder strength work, and send symptoms such as chest pain or dizziness to a doctor."""
 
@@ -102,3 +105,23 @@ def sleep_and_recovery(days: int = 14) -> dict:
     with _db() as db:
         found = health.nights(db, _days(days))
         return {"nights": found} if found else {"nights": [], "note": "No sleep data has arrived from the phone."}
+
+
+@server.tool()
+def watch_recordings() -> list[dict]:
+    """Nights and workouts recorded by the watch app, newest first."""
+    return [r | {"started": _local(r["started"])} for r in watch.recordings()]
+
+
+@server.tool()
+def watch_minutes(recording_id: str) -> dict:
+    """One watch recording by minute: pulse, movement (0 is still), light, time off the wrist, gaps, and its list of sensors."""
+    s = watch.summary(recording_id)
+    return s | {"started": _local(s["started"])}
+
+
+@server.tool()
+def watch_raw(recording_id: str, sensor_number: int, start_second: float, seconds: float = 30) -> dict:
+    """Unchanged readings from one sensor, as [seconds since the start, accuracy, values...]. At most 3000 at a time.
+    Sensor numbers are in watch_minutes."""
+    return watch.raw(recording_id, sensor_number, start_second, max(0, min(seconds, 3600)))
