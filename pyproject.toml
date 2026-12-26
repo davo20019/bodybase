@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "workout-tracker"
-version = "0.1.0"
+version = "0.2.0"
 description = "Automatic, read-only workout logging for Bluetooth bikes and treadmills"
 readme = "README.md"
 license = "MIT"
@@ -19,6 +19,9 @@ workout-tracker = "workout_tracker.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+workout_tracker = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

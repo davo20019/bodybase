@@ -25,6 +25,8 @@ def main():
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
         asyncio.run(Service(config.load()).run())
     else:
-        from .store import Store
-        rows = Store(config.data_dir() / "workouts.db").recent()
+        # Read-only on purpose: the app may be recording with this database right now.
+        from . import live
+        path = config.data_dir() / "workouts.db"
+        rows = live.recent(live.connect(path)) if path.exists() else []
         print("\n".join(report.line(w) for w in rows) or "No workouts yet")

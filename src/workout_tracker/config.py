@@ -12,6 +12,9 @@ TEMPLATE = """\
 # Used only to estimate treadmill calories. Remove the # and set yours.
 # weight_lb = 170
 
+# units = "km"       # the TV page shows miles unless you set this
+# web_port = 8770    # where the TV page is served
+
 # One block per machine. `name` is its Bluetooth name (run: workout-tracker scan).
 # [[machines]]
 # kind = "bike"            # bike or treadmill
@@ -31,6 +34,8 @@ class Machine:
 class Config:
     machines: list = field(default_factory=list)
     weight_kg: float | None = None
+    units: str = "mi"
+    web_port: int = 8770
 
 
 def data_dir():
@@ -57,4 +62,7 @@ def load(path=None):
     if len({m.name for m in machines}) != len(machines):
         raise ValueError("config: two machines have the same name")
     lb = raw.get("weight_lb")
-    return Config(machines, lb * 0.45359237 if lb else None)
+    units = raw.get("units", "mi")
+    if units not in ("mi", "km"):
+        raise ValueError(f"config: units must be mi or km, not {units!r}")
+    return Config(machines, lb * 0.45359237 if lb else None, units, int(raw.get("web_port", 8770)))

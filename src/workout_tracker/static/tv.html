@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workout</title>
+<style>
+  :root { --field: #1d3f58; --ridge: #f0a63c; --ink: #fff6e6; --soft: #b9cfdc; }
+  body.treadmill { --field: #4a2545; --ridge: #6fc3b2; --soft: #dcc0d6; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { background: var(--field); color: var(--ink);
+         font-family: Roboto, "Helvetica Neue", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  main { position: relative; z-index: 1; height: 100%; padding: 4.5vh 4vw; }
+  /* The ridge: this workout's effort, drawn like the hill you just climbed. */
+  svg { position: absolute; inset: auto 0 0 0; width: 100%; height: 36vh; overflow: visible; }
+  #hill { fill: var(--ridge); }
+  #tip { position: absolute; width: 3.6vh; height: 3.6vh; margin: -1.8vh; border-radius: 50%; background: var(--ink); }
+  /* Sized to be read from a bike across the room: everything on the top row is equally big. */
+  #now { display: flex; justify-content: space-between; gap: 2vw; --big: min(31vh, 17.4vw); }
+  #now.four { --big: min(23vh, 12.6vw); }
+  #now b { display: block; font-size: var(--big); font-weight: 700; line-height: .88; letter-spacing: -.02em; }
+  #now span { display: block; margin-top: 1.4vh; font-size: max(7.5vh, 18px); line-height: 1.1; color: var(--soft); }
+  h1 { font-size: min(17vh, 8.4vw); line-height: 1; letter-spacing: -.02em; }
+  #totals { display: flex; flex-wrap: wrap; gap: 0 5vw; margin-top: 2.5vh; font-size: max(8.5vh, 20px); font-weight: 500; line-height: 1.2; }
+  #note { margin-top: 1vh; font-size: max(6vh, 18px); color: var(--soft); }
+  .rest #tip { display: none; }
+  @media (max-aspect-ratio: 1/1) {
+    #now, #now.four { flex-wrap: wrap; justify-content: flex-start; gap: 3vh 8vw; --big: 24vw; }
+    #now span, #totals { font-size: 6.5vw; } #note { font-size: 5vw; } h1 { font-size: 12vw; }
+  }
+</style>
+<body class="bike rest">
+<main>
+  <h1 id="title"></h1>
+  <div id="now"></div>
+  <div id="totals"></div>
+  <div id="note" role="status"></div>
+</main>
+<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="hill"></path></svg>
+<div id="tip"></div>
+<script>
+const $ = id => document.getElementById(id);
+let metric = false, failures = 0, version = null;
+
+const clock = s => {
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = n => String(n).padStart(2, "0");
+  return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`;
+};
+const speed = k => (metric ? k : k / 1.609344).toFixed(1);
+const distance = m => metric ? `${(m / 1000).toFixed(2)} km` : `${(m / 1609.344).toFixed(2)} miles`;
+const has = v => v !== null && v !== undefined;
+
+function fill(el, items, build) {
+  el.replaceChildren(...items.map(build));
+}
+function big([value, label]) {
+  const d = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span");
+  b.textContent = value; s.textContent = label; d.append(b, s);
+  return d;
+}
+function plain(text) {
+  const s = document.createElement("span");
+  s.textContent = text;
+  return s;
+}
+
+function drawRidge(points, kind) {
+  const tip = $("tip");
+  if (!points.length) { $("hill").setAttribute("d", ""); tip.hidden = true; return; }
+  // Smooth a little so single pedal strokes don't look like cliffs.
+  const y = points.map((_, i) => {
+    const near = points.slice(Math.max(0, i - 2), i + 3);
+    return near.reduce((a, p) => a + p[1], 0) / near.length;
+  });
+  const top = Math.max(...y, kind === "bike" ? 60 : 3) * 1.15;
+  const at = points.map((p, i) => [p[0] * 1000, 100 - y[i] / top * 100]);
+  const end = at[at.length - 1];
+  $("hill").setAttribute("d", `M${at[0][0]},100 L${at.map(p => p.join()).join(" L")} L${end[0]},100 Z`);
+  tip.hidden = false;
+  tip.style.left = `${end[0] / 10}vw`;
+  tip.style.top = `${64 + end[1] * .36}vh`;
+}
+
+function totals(w) {
+  const out = [distance(w.distance_m)];
+  const kcal = has(w.kcal_estimate) ? w.kcal_estimate : w.machine_kcal;
+  if (has(kcal)) out.push(`${Math.round(kcal)} calories`);
+  return out;
+}
+
+function showLive(w) {
+  document.body.className = w.kind;
+  $("title").textContent = "";
+  const n = w.now, unit = metric ? "km/h" : "mph", dash = "–";
+  const items = w.kind === "bike"
+    ? [[has(n.power_w) ? Math.round(n.power_w) : dash, "watts"],
+       [has(n.cadence_rpm) ? Math.round(n.cadence_rpm) : dash, "rpm"]]
+    : [[has(n.speed_kmh) ? speed(n.speed_kmh) : dash, unit],
+       [has(n.incline_pct) ? `${Math.round(n.incline_pct)}%` : dash, "incline"]];
+  if (has(n.heart_rate)) items.push([Math.round(n.heart_rate), "bpm"]);
+  items.unshift([clock(w.moving_s), "time"]);
+  // Four numbers, or an hour on the clock, need smaller type to fit.
+  $("now").className = items.length > 3 || w.moving_s >= 3600 ? "four" : "";
+  fill($("now"), items, big);
+  const t = totals(w);
+  fill($("totals"), t, plain);
+  $("note").textContent = has(w.saves_in) ? `Paused, saving in ${clock(Math.max(w.saves_in, 0))}` : "";
+  drawRidge(w.ridge, w.kind);
+}
+
+function showRest(w, week) {
+  document.body.className = `${w ? w.kind : "bike"} rest`;
+  $("now").replaceChildren();
+  $("title").textContent = "Start moving to record";
+  if (!w) { $("totals").replaceChildren(); $("note").textContent = ""; drawRidge([], "bike"); return; }
+  const day = new Date(w.started_at * 1000).toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" });
+  const t = [`Last ${w.kind === "bike" ? "ride" : "walk"}: ${clock(w.moving_s)}`, ...totals(w)];
+  fill($("totals"), t, plain);
+  const many = week.workouts === 1 ? "1 workout" : `${week.workouts} workouts`;
+  $("note").textContent = `${day}. ${many} in the past 7 days.`;
+  drawRidge(w.ridge, w.kind);
+}
+
+async function tick() {
+  try {
+    const r = await fetch("/state", { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error(r.status);
+    const s = await r.json();
+    if (version && s.page !== version) return location.reload();  // the tracker was updated
+    version = s.page;
+    metric = s.units === "km";
+    s.live ? showLive(s.live) : showRest(s.last, s.week);
+    failures = 0;
+  } catch {
+    if (++failures >= 4) $("note").textContent = "Lost connection to the tracker. Check that the Mac is on.";
+  }
+  setTimeout(tick, 1000);
+}
+tick();
+</script>
+</body>
+</html>

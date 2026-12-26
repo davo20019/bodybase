@@ -3,6 +3,7 @@ import asyncio
 import logging
 import time
 
+from . import web
 from .ble import Monitor
 from .config import data_dir
 from .sessions import Session
@@ -36,6 +37,7 @@ class Service:
         store = Store(self.db_path)
         self.sessions = {m.name: Session(m, store, time.time(), self.config.weight_kg)
                          for m in self.config.machines}
+        web.start(self.db_path, self.config)
         log.info("watching %s", ", ".join(self.sessions) or "nothing: no machines in config.toml")
         await asyncio.gather(self._ticks(), *(m.run() for m in self.monitors))
 

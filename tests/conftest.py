@@ -17,7 +17,8 @@ def replay(machine):
     parser, out = Parser(machine), []
     for line in (Path(__file__).parent / f"fixtures/{machine.kind}.jsonl").open():
         r = json.loads(line)
-        reading = parser.feed(f"0000{r['uuid']}{BASE}", bytes.fromhex(r["hex"]))
+        uuid = r["uuid"] if "-" in r["uuid"] else f"0000{r['uuid']}{BASE}"
+        reading = parser.feed(uuid, bytes.fromhex(r["hex"]))
         if reading:
             out.append((T0 + r["t"], reading))
     return out

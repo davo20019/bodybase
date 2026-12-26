@@ -1,0 +1,79 @@
+"""What the TV page shows, worked out from the database alone."""
+import sqlite3
+import time
+
+from .sessions import END_AFTER, is_moving, summarize
+
+EFFORT = {"bike": "power_w", "treadmill": "speed_kmh"}  # drawn as the ridge
+SPANS = (5, 10, 20, 30, 45, 60, 90, 120, 180, 240)      # minutes across the screen
+POINTS = 160
+STALE = 5
+
+
+def connect(path):
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    db.row_factory = sqlite3.Row
+    return db
+
+
+def recent(db, limit=20):
+    return db.execute("SELECT * FROM workouts WHERE ended_at IS NOT NULL ORDER BY started_at DESC LIMIT ?",
+                      (limit,)).fetchall()
+
+
+def _samples(db, workout_id):
+    return db.execute("SELECT * FROM samples WHERE workout_id = ? ORDER BY t", (workout_id,)).fetchall()
+
+
+def ridge(kind, rows, start, end):
+    """Average effort in evenly spaced slices, as [position 0-1, value] pairs."""
+    minutes = (end - start) / 60
+    span = next((m for m in SPANS if m >= minutes), minutes) * 60
+    slices = {}
+    for r in rows:
+        slices.setdefault(int((r["t"] - start) / span * POINTS), []).append(
+            (r[EFFORT[kind]] or 0) if is_moving(kind, r) else 0)
+    return [[round(i / POINTS, 4), round(sum(v) / len(v), 2)] for i, v in sorted(slices.items())]
+
+
+def _totals(s):
+    return {k: s[k] for k in ("moving_s", "distance_m", "avg_power_w", "avg_cadence_rpm", "avg_speed_kmh",
+                              "avg_heart_rate", "kcal_estimate", "machine_kcal")}
+
+
+def _live(db, now, weight_kg):
+    best = None
+    for w in db.execute("SELECT * FROM workouts WHERE ended_at IS NULL"):
+        rows = _samples(db, w["id"])
+        moved = [r["t"] for r in rows if is_moving(w["kind"], r)]
+        if moved and now - moved[-1] <= END_AFTER[w["kind"]] and (best is None or moved[-1] > best[2]):
+            best = (w, rows, moved[-1])
+    if best is None:
+        return None
+    w, rows, last_moving = best
+    latest, idle = rows[-1], now - last_moving
+    fresh = now - latest["t"] <= STALE
+    return {
+        "kind": w["kind"], "started_at": w["started_at"],
+        "now": {k: latest[k] if fresh else None for k in
+                ("speed_kmh", "cadence_rpm", "power_w", "resistance", "incline_pct", "heart_rate")},
+        "saves_in": round(END_AFTER[w["kind"]] - idle) if idle > STALE else None,
+        **_totals(summarize(w["kind"], rows, weight_kg)),
+        "ridge": ridge(w["kind"], rows, w["started_at"], rows[-1]["t"]),
+    }
+
+
+def state(db, now=None, weight_kg=None):
+    now = now or time.time()
+    out = {"live": _live(db, now, weight_kg), "last": None}
+    if out["live"]:
+        return out
+    w = db.execute("SELECT * FROM workouts WHERE ended_at IS NOT NULL ORDER BY ended_at DESC LIMIT 1").fetchone()
+    if w:
+        rows = [r for r in _samples(db, w["id"]) if r["t"] <= w["ended_at"]]
+        out["last"] = {"kind": w["kind"], "started_at": w["started_at"], **_totals(w),
+                       "ridge": ridge(w["kind"], rows, w["started_at"], w["ended_at"])}
+    week = db.execute("SELECT count(*) n, coalesce(sum(moving_s), 0) s FROM workouts "
+                      "WHERE ended_at IS NOT NULL AND started_at > ?", (now - 7 * 86400,)).fetchone()
+    out["week"] = {"workouts": week["n"], "moving_s": week["s"]}
+    return out

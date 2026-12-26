@@ -12,9 +12,8 @@ from logging.handlers import RotatingFileHandler
 import rumps
 from CoreBluetooth import CBManager
 
-from . import config, report
+from . import config, live, report
 from .service import Service
-from .store import Store
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +29,6 @@ class App(rumps.App):
     def __init__(self, service):
         super().__init__("Workout Tracker", title="🏋️", quit_button=None)
         self.service = service
-        self.db = Store(service.db_path)
         self.bluetooth = rumps.MenuItem("Allow Bluetooth in System Settings…", callback=self.open_privacy)
         self.rows = [rumps.MenuItem(f"machine-{i}") for i, _ in enumerate(service.monitors)]
         self.last = rumps.MenuItem("last")
@@ -44,20 +42,30 @@ class App(rumps.App):
     def refresh(self, _):
         denied = CBManager.authorization() in (1, 2)
         self.bluetooth._menuitem.setHidden_(not denied)
-        live = None
+        current = None
         for row, m in zip(self.rows, self.service.monitors):
             s = self.service.sessions.get(m.machine.name)
             started = s.started if s else None
             row.title = f"{report.ICON[m.machine.kind]} {m.machine.kind.capitalize()}: {m.status}"
             if started:
-                live = f"{report.ICON[m.machine.kind]} {report.clock(time.time() - started)}"
+                current = f"{report.ICON[m.machine.kind]} {report.clock(time.time() - started)}"
         if not self.service.monitors:
-            live = "⚠️"
+            current = "⚠️"
         paused = self.service.is_paused()
-        self.title = "⚠️" if denied else "⏸" if paused else live or "🏋️"
+        failing = any(m.failing for m in self.service.monitors)
+        self.title = "⚠️" if denied or failing else "⏸" if paused else current or "🏋️"
         self.toggle.title = "Resume tracking" if paused else "Pause tracking (3 hours)"
-        recent = self.db.recent(1)
+        recent = self.last_workout()
         self.last.title = f"Last: {report.line(recent[0])}" if recent else "No workouts yet"
+
+    def last_workout(self):
+        if not self.service.sessions:  # the database may not exist yet
+            return []
+        db = live.connect(self.service.db_path)
+        try:
+            return live.recent(db, 1)
+        finally:
+            db.close()
 
     def on_toggle(self, _):
         self.service.resume() if self.service.is_paused() else self.service.pause()

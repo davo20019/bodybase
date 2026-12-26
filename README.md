@@ -37,7 +37,9 @@ resistance_scale = 1.0       # multiply the raw value to match your display
 
 ## Use
 
-The menu bar icon shows connection status, the current workout, and the last one. `.venv/bin/workout-tracker` lists recent workouts.
+The menu bar icon shows connection status, the current workout, and the last one. It turns to ⚠️ if something needs your attention. `.venv/bin/workout-tracker` lists recent workouts.
+
+**On a TV, tablet or phone:** open `http://<your-mac's-address>:8770` in a browser on the same network. It shows the current workout in numbers big enough to read from the bike, and the last workout when you're idle. The page can't change anything, but anyone on your network can see it, including heart rate, so don't expose that port to the internet. For kilometres, add `units = "km"` to `config.toml`.
 
 **Other fitness apps:** while connected, a machine is usually hidden from apps like Zwift. Choose **Pause tracking** first. Tracking resumes by itself after 3 hours.
 
@@ -48,6 +50,7 @@ The menu bar icon shows connection status, the current workout, and the last one
 - **Bike calories** come from measured power, assuming 24% efficiency.
 - **Treadmill calories** use the ACSM walking and running equations with speed, incline and your weight. The machine's own figure is saved separately.
 - **Bike distance** is worked out from the speed the bike reports.
+- **RENPHO bikes** also report their own distance, calories and finer power on a private channel, which is decoded in `renpho.py`. The bike's calories are saved separately, and run higher because it seems to assume 20% efficiency.
 - **Steps** come from an undocumented FitShow field and are unconfirmed.
 
 These are estimates, not medical data.
@@ -62,6 +65,6 @@ The Bluetooth and storage code has no macOS dependency, and `workout-tracker run
 .venv/bin/python -m pytest
 ```
 
-Keep it read-only. Remove heart rate and serial numbers from any recordings you share.
+Keep it read-only. Remove heart rate, serial numbers and lifetime totals from any recordings you share.
 
 MIT license.

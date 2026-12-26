@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 import workout_tracker
-from workout_tracker.ble import SUBSCRIBE
+from workout_tracker.ble import BASE, SUBSCRIBE
 
 SOURCES = list(Path(workout_tracker.__file__).parent.glob("*.py"))
 
@@ -15,5 +15,5 @@ def test_no_code_writes_or_pairs():
 
 
 def test_only_data_characteristics_are_subscribed():
-    used = {u[4:8] for required, extras in SUBSCRIBE.values() for u in (required, *extras)}
-    assert used == {"2ad2", "2acd", "fff1"}
+    used = {u[4:8] if u.startswith("0000") and u.endswith(BASE) else u for required, extras in SUBSCRIBE.values() for u in (required, *extras)}
+    assert used == {"2ad2", "2acd", "fff1", "00000004-21a4-11e8-8812-000c2920efff"}

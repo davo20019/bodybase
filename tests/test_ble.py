@@ -62,3 +62,18 @@ def test_paused_never_connects(fake):
     monitor = ble.Monitor(BIKE, lambda *_: None, lambda: True)
     asyncio.run(run_for(monitor, 0.2))
     assert FakeClient.connections == 0 and monitor.status == "paused"
+
+
+def test_failure_to_save_is_shown_and_clears():
+    broken = True
+
+    def save(*_):
+        if broken:
+            raise RuntimeError("disk full")
+
+    monitor = ble.Monitor(BIKE, save, lambda: False)
+    monitor._deliver({})
+    assert monitor.failing and "NOT SAVING" in monitor.status
+    broken = False
+    monitor._deliver({})
+    assert not monitor.failing and monitor.status == "connected"

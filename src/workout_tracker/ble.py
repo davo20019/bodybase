@@ -10,16 +10,17 @@ import time
 
 from bleak import BleakClient, BleakScanner
 
-from . import fitshow, ftms
+from . import fitshow, ftms, renpho
 
 log = logging.getLogger(__name__)
 BASE = "-0000-1000-8000-00805f9b34fb"
 BIKE_DATA = "00002ad2" + BASE
 TREADMILL_DATA = "00002acd" + BASE
 FITSHOW_STATUS = "0000fff1" + BASE
+RENPHO_STATUS = "00000004-21a4-11e8-8812-000c2920efff"
 
 # kind -> (required data characteristic, optional extras)
-SUBSCRIBE = {"bike": (BIKE_DATA, ()), "treadmill": (TREADMILL_DATA, (FITSHOW_STATUS,))}
+SUBSCRIBE = {"bike": (BIKE_DATA, (RENPHO_STATUS,)), "treadmill": (TREADMILL_DATA, (FITSHOW_STATUS,))}
 
 STALE_AFTER = 15  # connected but silent for this long: reconnect
 RETRY_DELAY = 5
@@ -31,13 +32,18 @@ class Parser:
     def __init__(self, machine):
         self.machine = machine
         self.steps = None
+        self.extra = {}
 
     def feed(self, uuid, data):
         if uuid == FITSHOW_STATUS:
             self.steps = fitshow.steps(data)
             return None
+        if uuid == RENPHO_STATUS:
+            self.extra = renpho.decode(data) or self.extra
+            return None
         v = ftms.decode_bike(data) if uuid == BIKE_DATA else ftms.decode_treadmill(data)
         raw = v.get("resistance_raw")
+        extra, self.extra = self.extra, {}  # use each one once, never a stale one
         return {
             "speed_kmh": v.get("speed_kmh"),
             "cadence_rpm": v.get("cadence_rpm"),
@@ -48,6 +54,7 @@ class Parser:
             "machine_distance_m": v.get("distance_m"),
             "machine_kcal": v.get("energy_kcal"),
             "steps": self.steps,
+            **extra,
         }
 
 
@@ -57,11 +64,25 @@ class Monitor:
     def __init__(self, machine, on_reading, is_paused):
         self.machine, self.on_reading, self.is_paused = machine, on_reading, is_paused
         self.status = "starting"
+        self.failing = False  # connected, but readings can't be saved
 
     def _set(self, status):
         if status != self.status:
             log.info("%s: %s", self.machine.name, status)
             self.status = status
+
+    def _deliver(self, reading):
+        try:
+            self.on_reading(self.machine, time.time(), reading)
+        except Exception:
+            if not self.failing:  # say it once, not every second
+                log.exception("%s: could not save a reading", self.machine.name)
+            self.failing = True
+            self._set("connected, but NOT SAVING (see tracker.log)")
+        else:
+            if self.failing:
+                self.failing = False
+                self._set("connected")
 
     async def run(self):
         while True:
@@ -99,7 +120,7 @@ class Monitor:
                     return
                 if reading:
                     last = time.monotonic()
-                    self.on_reading(self.machine, time.time(), reading)
+                    self._deliver(reading)
             return callback
 
         required, extras = SUBSCRIBE[self.machine.kind]
