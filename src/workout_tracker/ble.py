@@ -17,13 +17,25 @@ BASE = "-0000-1000-8000-00805f9b34fb"
 BIKE_DATA = "00002ad2" + BASE
 TREADMILL_DATA = "00002acd" + BASE
 FITSHOW_STATUS = "0000fff1" + BASE
+HEART_RATE = "00002a37" + BASE
 RENPHO_STATUS = "00000004-21a4-11e8-8812-000c2920efff"
 
 # kind -> (required data characteristic, optional extras)
-SUBSCRIBE = {"bike": (BIKE_DATA, (RENPHO_STATUS,)), "treadmill": (TREADMILL_DATA, (FITSHOW_STATUS,))}
+SUBSCRIBE = {"bike": (BIKE_DATA, (RENPHO_STATUS,)), "treadmill": (TREADMILL_DATA, (FITSHOW_STATUS,)),
+             "heart_rate": (HEART_RATE, ())}
 
 STALE_AFTER = 15  # connected but silent for this long: reconnect
 RETRY_DELAY = 5
+
+
+def heart_rate(data):
+    """Standard heart rate measurement. None if the sensor says it isn't touching skin."""
+    b = bytes(data)
+    if len(b) < 3 and (len(b) < 2 or b[0] & 1):
+        raise ValueError(f"short heart rate packet: {b.hex()}")
+    if b[0] & 0b100 and not b[0] & 0b10:
+        return None
+    return (int.from_bytes(b[1:3], "little") if b[0] & 1 else b[1]) or None
 
 
 class Parser:
@@ -35,6 +47,8 @@ class Parser:
         self.extra = {}
 
     def feed(self, uuid, data):
+        if uuid == HEART_RATE:
+            return {"heart_rate": heart_rate(data)}
         if uuid == FITSHOW_STATUS:
             self.steps = fitshow.steps(data)
             return None

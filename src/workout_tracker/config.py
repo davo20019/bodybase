@@ -24,6 +24,10 @@ TEMPLATE = """\
 # workout-tracker pair-tv
 # tv = "Living room TV"
 
+# A watch or chest strap that broadcasts heart rate over Bluetooth. Its name is
+# shown by: workout-tracker scan. It is used only while you're working out.
+# heart_rate = "Galaxy Watch"
+
 # One block per machine. `name` is its Bluetooth name (run: workout-tracker scan).
 # [[machines]]
 # kind = "bike"            # bike or treadmill
@@ -46,6 +50,7 @@ class Config:
     units: str = "mi"
     web_port: int = 8770
     tv: str | None = None
+    heart_rate: str | None = None
     backup_folder: Path | None = None  # None: next to the database
 
 
@@ -77,4 +82,4 @@ def load(path=None):
     if units not in ("mi", "km"):
         raise ValueError(f"config: units must be mi or km, not {units!r}")
     return Config(machines, lb * 0.45359237 if lb else None, units, int(raw.get("web_port", 8770)),
-                  raw.get("tv"), Path(folder).expanduser() if (folder := raw.get("backup_folder")) else None)
+                  raw.get("tv"), raw.get("heart_rate"), Path(folder).expanduser() if (folder := raw.get("backup_folder")) else None)

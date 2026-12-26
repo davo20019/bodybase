@@ -24,6 +24,11 @@ class Store:
                 workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
                 t REAL NOT NULL, {", ".join(f"{c} REAL" for c in SAMPLE)},
                 {RAW} TEXT, PRIMARY KEY (workout_id, t)) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS sleep (
+                id TEXT PRIMARY KEY, started_at REAL NOT NULL, ended_at REAL NOT NULL, slept_s REAL NOT NULL,
+                awake_s REAL, light_s REAL, deep_s REAL, rem_s REAL);
+            CREATE TABLE IF NOT EXISTS health (
+                kind TEXT NOT NULL, t REAL NOT NULL, value REAL NOT NULL, PRIMARY KEY (kind, t)) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS route_choice (
                 kind TEXT PRIMARY KEY, route TEXT NOT NULL, base_m REAL NOT NULL, chosen_at REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS strength_sessions (

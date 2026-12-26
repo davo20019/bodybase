@@ -1,6 +1,6 @@
 """Web pages for a TV, tablet or phone on the home network.
 
-The only things they can change are the strength log and the chosen route. Anyone on the same network
+The only things they can change are the strength log, the chosen route and, with a password, sleep data. Anyone on the same network
 can open them, so don't expose the port to the internet.
 """
 import hashlib
@@ -14,7 +14,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 
-from . import live, routes, strength
+from . import health, live, routes, strength
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +72,8 @@ def make_server(db_path, config, port):
             self._send(404, "text/plain", b"Not found")
 
         def do_POST(self):
+            if self.path == "/health":
+                return self._health()
             # Browsers won't let another website add this header, so only our own page can log sets.
             if not _local_name(self.headers.get("Host", "")) or self.headers.get("X-Workout") != "1":
                 return self._send(403, "text/plain", b"Not allowed")
@@ -88,6 +90,21 @@ def make_server(db_path, config, port):
             except (ValueError, KeyError, TypeError):
                 return self._send(400, "text/plain", b"Not understood")
             self._json(strength.state if self.path.startswith("/strength/") else lambda db: {"ok": True})
+
+        def _health(self):
+            size = int(self.headers.get("Content-Length") or 0)
+            if not _local_name(self.headers.get("Host", "")) or not health.allowed(self.headers.get("X-Workout-Token")):
+                return self._send(403, "text/plain", b"Not allowed")
+            if not 0 < size <= health.LIMIT:
+                return self._send(413, "text/plain", b"Too large")
+            try:
+                with closing(strength.open_db(db_path)) as db:
+                    nights, readings = health.save(db, json.loads(self.rfile.read(size)))
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                log.warning("sleep data not understood: %r", e)
+                return self._send(400, "text/plain", b"Not understood")
+            log.info("sleep data: %d nights, %d readings", nights, readings)
+            self._send(200, "application/json", b'{"ok": true}')
 
         def _json(self, query):
             with closing(live.connect(db_path)) as db:

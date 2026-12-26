@@ -31,13 +31,14 @@ class App(rumps.App):
         self.service = service
         self.bluetooth = rumps.MenuItem("Allow Bluetooth in System Settings…", callback=self.open_privacy)
         self.rows = [rumps.MenuItem(f"machine-{i}") for i, _ in enumerate(service.monitors)]
+        self.watch = rumps.MenuItem("watch")
         self.last = rumps.MenuItem("last")
         self.backup = rumps.MenuItem("Backup failed: open the log…", callback=self.open_log)
         self.toggle = rumps.MenuItem("Pause tracking", callback=self.on_toggle)
         self.tv_now = rumps.MenuItem("Show on TV now", callback=lambda _: service.show_on_tv())
         self.tv_auto = rumps.MenuItem("Show on TV when I start moving", callback=self.on_tv_auto)
         tv = [None, self.tv_now, self.tv_auto] if service.config.tv else []
-        self.menu = [self.bluetooth, *self.rows, None, self.last,
+        self.menu = [self.bluetooth, *self.rows, *([self.watch] if service.watch else []), None, self.last,
                      rumps.MenuItem("History", callback=lambda _: self.open_page("history")),
                      rumps.MenuItem("Routes", callback=lambda _: self.open_page("routes")),
                      rumps.MenuItem("Strength", callback=lambda _: self.open_page("strength")), self.backup, *tv, None, self.toggle,
@@ -56,6 +57,9 @@ class App(rumps.App):
             row.title = f"{report.ICON[m.machine.kind]} {m.machine.kind.capitalize()}: {m.status}"
             if started:
                 current = f"{report.ICON[m.machine.kind]} {report.clock(time.time() - started)}"
+        if self.service.watch:
+            status = self.service.watch.status
+            self.watch.title = f"❤️ Heart rate: {'waiting for a workout' if status == 'paused' else status}"
         if not self.service.monitors:
             current = "⚠️"
         paused = self.service.is_paused()

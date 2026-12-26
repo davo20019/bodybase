@@ -77,3 +77,30 @@ def test_failure_to_save_is_shown_and_clears():
     broken = False
     monitor._deliver({})
     assert not monitor.failing and monitor.status == "connected"
+
+
+def test_heart_rate_packets():
+    assert ble.heart_rate(b"\x00\x5c") == 92
+    assert ble.heart_rate(b"\x01\x2c\x01") == 300
+    assert ble.heart_rate(b"\x06\x5c") == 92      # touching skin
+    assert ble.heart_rate(b"\x04\x5c") is None    # not touching
+    with pytest.raises(ValueError):
+        ble.heart_rate(b"\x01\x2c")
+
+
+def test_watch_pulse_is_used_only_while_fresh(tmp_path):
+    from conftest import T0, replay
+    from workout_tracker.config import Config
+    from workout_tracker.service import Service
+    from workout_tracker.sessions import Session
+    from workout_tracker.store import Store
+    s = Service(Config([BIKE], heart_rate="Watch"), tmp_path / "w.db")
+    store = Store(s.db_path)
+    s.sessions = {BIKE.name: Session(BIKE, store, T0)}
+    assert s._resting()
+    r = next(r for _, r in replay(BIKE) if r["cadence_rpm"])
+    s._heart_rate(None, T0, {"heart_rate": 111})
+    s._reading(BIKE, T0 + 1, r)
+    s._reading(BIKE, T0 + 9, r)
+    assert not s._resting()
+    assert [x["heart_rate"] for x in store.samples(1)] == [111, None]

@@ -10,13 +10,14 @@ async def scan(seconds):
     from bleak import BleakScanner
     found = await BleakScanner.discover(timeout=seconds, return_adv=True)
     for dev, adv in sorted(found.values(), key=lambda x: -x[1].rssi):
-        if any(u.startswith("00001826-") for u in adv.service_uuids):
-            print(f"{adv.rssi:>5}  {adv.local_name or dev.name}")
+        for service, kind in (("00001826-", "machine"), ("0000180d-", "heart rate")):
+            if any(u.startswith(service) for u in adv.service_uuids):
+                print(f"{adv.rssi:>5}  {kind:<10}  {adv.local_name or dev.name}")
 
 
 def main():
     ap = argparse.ArgumentParser(prog="workout-tracker")
-    ap.add_argument("command", choices=["list", "scan", "run", "pair-tv"], nargs="?", default="list")
+    ap.add_argument("command", choices=["list", "scan", "run", "pair-tv", "sleep-setup", "mcp", "export"], nargs="?", default="list")
     command = ap.parse_args().command
     if command == "scan":
         asyncio.run(scan(15))
@@ -25,6 +26,19 @@ def main():
         name = config.load().tv or ap.error('add tv = "your TV\'s name" to config.toml first')
         asyncio.run(pair(name, lambda: input("Code shown on the TV: ").strip()))
         print("Paired. Quit and reopen the app.")
+    elif command == "mcp":
+        from .ai import server
+        server.run()
+    elif command == "export":
+        import json
+        from . import ai
+        print(json.dumps({"guide": ai.GUIDE, "summary": ai.training_summary(), "workouts": ai.list_workouts(365),
+                          "sleep": ai.sleep_and_recovery(90)}, indent=1))
+    elif command == "sleep-setup":
+        from .health import token
+        print("In the Health Connect to Webhook app, add this webhook:\n"
+              f"  URL:     http://<this-computer's-address>:{config.load().web_port}/health\n"
+              f"  Header:  X-Workout-Token\n  Value:   {token()}")
     elif command == "run":
         from .service import Service
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")

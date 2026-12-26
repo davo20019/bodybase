@@ -12,6 +12,7 @@ requires-python = ">=3.11"
 dependencies = ["bleak>=3.1,<4", "rumps>=0.4; sys_platform == 'darwin'"]
 
 [project.optional-dependencies]
+ai = ["mcp>=2,<3"]
 tv = ["pychromecast>=14,<15", "androidtvremote2>=0.3,<0.4"]
 dev = ["pytest", "py2app; sys_platform == 'darwin'"]
 

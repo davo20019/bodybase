@@ -1,0 +1,101 @@
+"""Read-only access for AI assistants, over the Model Context Protocol (MCP).
+
+Run by the assistant as: workout-tracker mcp
+It can read your history and nothing else: no tool here changes data or touches a machine.
+"""
+import time
+from contextlib import closing
+from datetime import datetime
+
+from mcp.server import MCPServer
+
+from . import config, health, live, routes, strength
+
+GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbell sessions and, if set up, sleep.
+Call training_summary first. Use the numbers given and say when data is missing; never fill gaps with guesses.
+Bike calories are estimated from power. Treadmill calories come from the machine unless marked as an estimate.
+Heart rate may come from hand sensors, which are rough. This is not medical data: suggest gentle, gradual changes,
+ask about injuries before suggesting harder strength work, and send symptoms such as chest pain or dizziness to a doctor."""
+
+server = MCPServer("workout-tracker", instructions=GUIDE)
+
+
+def _db():
+    path = config.data_dir() / "workouts.db"
+    if not path.exists():
+        raise ValueError("No workouts have been recorded yet.")
+    return closing(live.connect(path))
+
+
+def _local(t):
+    return datetime.fromtimestamp(t).astimezone().isoformat(timespec="minutes")
+
+
+def _tidy(w):
+    if w["kind"] == "strength":
+        return {"id": w["id"], "kind": "strength", "started": _local(w["started_at"]),
+                "minutes": round(w["moving_s"] / 60, 1), "exercises": w["exercises"]}
+    out = {"id": w["id"], "kind": {"bike": "ride", "treadmill": "walk"}[w["kind"]], "started": _local(w["started_at"]),
+           "minutes": round(w["moving_s"] / 60, 1), "miles": round(w["distance_m"] / 1609.344, 2),
+           "avg_mph": w["avg_speed_kmh"] and round(w["avg_speed_kmh"] / 1.609344, 1),
+           "calories_estimate": w["kcal_estimate"] and round(w["kcal_estimate"]),
+           "calories_from_machine": w["machine_kcal"] and round(w["machine_kcal"])}
+    for k in ("avg_power_w", "max_power_w", "avg_cadence_rpm", "max_incline_pct", "avg_heart_rate", "max_heart_rate"):
+        out[k] = w[k] and round(w[k])
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def _days(days):
+    return time.time() - max(1, min(days, 730)) * 86400
+
+
+@server.tool()
+def training_summary(weeks: int = 8) -> dict:
+    """Weekly totals (weeks start on Monday), days since the last workout of each kind, route progress and next strength goals."""
+    with _db() as db:
+        now, everything = time.time(), live.history(db)
+        by_week = {}
+        for w in everything:
+            if w["started_at"] < _days(weeks * 7):
+                continue
+            y, n, _ = datetime.fromtimestamp(w["started_at"]).isocalendar()
+            week = by_week.setdefault(datetime.fromisocalendar(y, n, 1).date().isoformat(), {})
+            kind = week.setdefault({"bike": "rides", "treadmill": "walks"}.get(w["kind"], "strength"),
+                                   {"count": 0, "minutes": 0, "miles": 0})
+            kind["count"] += 1
+            kind["minutes"] = round(kind["minutes"] + w["moving_s"] / 60, 1)
+            kind["miles"] = round(kind["miles"] + w["distance_m"] / 1609.344, 2)
+        last = {}
+        for w in everything:
+            last.setdefault(w["kind"], round((now - w["started_at"]) / 86400, 1))
+        return {"now": _local(now), "weeks": by_week, "days_since_last": last, "workouts_ever": len(everything),
+                "routes": [r for k in ("bike", "treadmill") if (r := routes.current(db, k))],
+                "next_strength_session": [{k: e[k] for k in ("name", "sets", "goal", "unit", "load")}
+                                          for e in strength.state(db)["plan"]] if not strength.state(db)["active"] else "in progress"}
+
+
+@server.tool()
+def list_workouts(days: int = 30) -> list[dict]:
+    """Every ride, walk and strength session in the past number of days, newest first."""
+    with _db() as db:
+        return [_tidy(w) for w in live.history(db) if w["started_at"] > _days(days)]
+
+
+@server.tool()
+def workout_minutes(workout_id: int) -> list[dict]:
+    """One ride or walk, minute by minute: averages of speed, power, cadence, incline and heart rate."""
+    with _db() as db:
+        rows = db.execute(
+            "SELECT CAST((s.t - w.started_at) / 60 AS INT) AS minute, round(avg(speed_kmh) / 1.609344, 1) AS mph, "
+            "round(avg(power_w)) AS watts, round(avg(cadence_rpm)) AS rpm, round(avg(incline_pct), 1) AS incline_pct, "
+            "round(avg(heart_rate)) AS heart_rate FROM samples s JOIN workouts w ON w.id = s.workout_id "
+            "WHERE w.id = ? AND s.t <= w.ended_at GROUP BY 1 ORDER BY 1", (workout_id,)).fetchall()
+        return [{k: r[k] for k in r.keys() if r[k] is not None} for r in rows]
+
+
+@server.tool()
+def sleep_and_recovery(days: int = 14) -> dict:
+    """Hours slept by night, with resting heart rate and heart rate variability (HRV) when the watch reports them."""
+    with _db() as db:
+        found = health.nights(db, _days(days))
+        return {"nights": found} if found else {"nights": [], "note": "No sleep data has arrived from the phone."}

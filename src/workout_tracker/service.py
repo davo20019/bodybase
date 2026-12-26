@@ -6,12 +6,13 @@ from types import SimpleNamespace
 
 from . import backup, strength, web
 from .ble import Monitor
-from .config import data_dir
+from .config import Machine, data_dir
 from .sessions import Session
 from .store import Store
 
 log = logging.getLogger(__name__)
 BACKUP_EVERY = 600  # seconds between checks for something new to copy
+WATCH_FRESH = 5  # seconds a heart rate from the watch counts as current
 PAUSE_HOURS = 3  # tracking resumes by itself, so a forgotten pause loses little
 
 
@@ -25,6 +26,9 @@ class Service:
         self.sessions = {}
         self.auto_show = self.loop = None
         self.monitors = [Monitor(m, self._reading, self.is_paused) for m in config.machines]
+        self.watch, self.pulse = None, (0, None)
+        if config.heart_rate:
+            self.watch = Monitor(Machine("heart_rate", config.heart_rate), self._heart_rate, self._resting)
 
     def is_paused(self):
         return time.time() < self.paused_until
@@ -35,7 +39,16 @@ class Service:
     def resume(self):
         self.paused_until = 0
 
+    def _resting(self):
+        return self.is_paused() or not any(s.active for s in self.sessions.values())
+
+    def _heart_rate(self, _, t, reading):
+        self.pulse = t, reading["heart_rate"]
+
     def _reading(self, machine, t, reading):
+        at, bpm = self.pulse
+        if bpm and t - at <= WATCH_FRESH:  # steadier than the machine's hand sensors
+            reading = reading | {"heart_rate": bpm}
         self.sessions[machine.name].reading(t, reading)
 
     async def run(self):
@@ -47,7 +60,8 @@ class Service:
         if self.config.tv and server:
             self._start_tv(server)
         log.info("watching %s", ", ".join(self.sessions) or "nothing: no machines in config.toml")
-        await asyncio.gather(self._ticks(), self._backups(), *(m.run() for m in self.monitors))
+        await asyncio.gather(self._ticks(), self._backups(), *(m.run() for m in self.monitors),
+                             *([self.watch.run()] if self.watch else []))
 
     def _start_tv(self, server):
         try:
