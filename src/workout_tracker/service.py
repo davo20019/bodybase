@@ -69,7 +69,7 @@ class Service:
         except ImportError as e:
             log.error("TV support is not installed: %s", e)
             return
-        self.auto_show = AutoShow(Tv(self.config.tv, self.config.web_port, server.seen), self.tv_auto)
+        self.auto_show = AutoShow(Tv(self.config.tv, self.config.web_port, server.seen, self.db_path.parent / "tv-page-open"), self.tv_auto)
 
     @property
     def _tv_off(self):

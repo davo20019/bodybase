@@ -72,3 +72,28 @@ def test_can_be_turned_off():
 
 def test_keeps_looking_while_in_use_then_opens_once():
     assert run([(t, workout(1, 0, t)) for t in range(120)], free_after=2) == ["busy", "busy", "show"]
+
+
+def test_a_restart_still_closes_the_page(tmp_path):
+    flag = tmp_path / "open"
+    tv.Tv("TV", 0, {}, flag).opened = True
+    after = tv.Tv("TV", 0, {}, flag)
+    assert after.opened
+    closed = []
+
+    async def close():
+        after.opened = False
+        closed.append(now)
+
+    async def go():
+        nonlocal now
+        after.close = close
+        auto = tv.AutoShow(after, lambda: True)
+        for now in range(1000, 1400):
+            auto.tick(now, [])
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+
+    now = 0
+    asyncio.run(go())
+    assert closed == [1000 + tv.CLOSE_AFTER + 1] and not flag.exists()

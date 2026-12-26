@@ -47,9 +47,22 @@ def _wait(condition, seconds):
 
 
 class Tv:
-    def __init__(self, name, port, seen):
+    def __init__(self, name, port, seen, flag=None):
+        self.flag = flag  # a file that remembers, across restarts, that we opened the page
         self.name, self.port, self.seen = name, port, seen  # seen: address -> last page request
-        self.opened, self.busy_with = False, ""
+        self._opened, self.busy_with = bool(flag and flag.exists()), ""
+
+    @property
+    def opened(self):
+        return self._opened
+
+    @opened.setter
+    def opened(self, value):
+        self._opened = value
+        if self.flag and value:
+            self.flag.touch()
+        elif self.flag:
+            self.flag.unlink(missing_ok=True)
 
     def _find(self):
         casts, browser = pychromecast.get_listed_chromecasts(friendly_names=[self.name], discovery_timeout=10)
@@ -151,11 +164,13 @@ class AutoShow:
     def __init__(self, tv, enabled):
         self.tv, self.enabled = tv, enabled
         self.handled, self.tried, self.next_try = None, None, 0
-        self.last_active, self.task = 0, None
+        self.last_active, self.task = None, None  # set on the first tick
 
     def tick(self, now, sessions):
         if self.task and not self.task.done():
             return
+        if self.last_active is None:
+            self.last_active = now
         active = [s for s in sessions if s.active]
         if active:
             self.last_active = now
@@ -175,6 +190,7 @@ class AutoShow:
             self.handled = workout
 
     def show_now(self):
+        self.last_active = None  # leave it up for the full time
         self.task = asyncio.create_task(self._run(self.tv.show(force=True)))
 
     @staticmethod
