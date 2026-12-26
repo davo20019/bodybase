@@ -1,18 +1,20 @@
-"""Read-only web page for a TV, tablet or phone on the home network.
+"""Web pages for a TV, tablet or phone on the home network.
 
-It only answers GET requests and can't change anything. Anyone on the same
-network can open it, so don't expose the port to the internet.
+The only thing they can change is the strength log. Anyone on the same network
+can open them, so don't expose the port to the internet.
 """
 import hashlib
 import ipaddress
 import json
 import logging
+import re
 import threading
 import time
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 
-from . import live
+from . import live, strength
 
 log = logging.getLogger(__name__)
 
@@ -27,8 +29,15 @@ def _local_name(host):
 
 
 def make_server(db_path, config, port):
-    page = resources.files(__package__).joinpath("static/tv.html").read_bytes()
-    version = hashlib.sha256(page).hexdigest()[:12]
+    static = resources.files(__package__) / "static"
+    page, figures = (static / "tv.html").read_bytes(), (static / "figure.js").read_bytes()
+    files = {"/": ("text/html; charset=utf-8", page), "/figure.js": ("text/javascript; charset=utf-8", figures),
+             **{f"/{n}": ("text/html; charset=utf-8", (static / f"{n}.html").read_bytes())
+                for n in ("history", "strength")}}
+    actions = {"start": lambda db, b: strength.start(db), "undo": lambda db, b: strength.undo(db),
+               "finish": lambda db, b: strength.finish(db),
+               "set": lambda db, b: strength.log_set(db, int(b["n"]), int(b["amount"]), b["effort"])}
+    version = hashlib.sha256(page + figures).hexdigest()[:12]
 
     seen = {}
 
@@ -36,17 +45,44 @@ def make_server(db_path, config, port):
         def do_GET(self):
             if not _local_name(self.headers.get("Host", "")):
                 return self._send(403, "text/plain", b"Open this page by its local address.")
-            if self.path.split("?")[0] == "/":
-                return self._send(200, "text/html; charset=utf-8", page)
+            if file := files.get(self.path.split("?")[0]):
+                return self._send(200, *file)
             if self.path == "/state":
                 seen[self.client_address[0]] = time.time()
-                db = live.connect(db_path)
-                try:
-                    body = {**live.state(db, weight_kg=config.weight_kg), "units": config.units, "page": version}
-                finally:
-                    db.close()
-                return self._send(200, "application/json", json.dumps(body).encode())
+                return self._json(lambda db: {**live.state(db, weight_kg=config.weight_kg),
+                                              "units": config.units, "page": version})
+            if self.path == "/strength/state":
+                return self._json(strength.state)
+            if self.path == "/workouts":
+                return self._json(lambda db: {"workouts": live.history(db), "units": config.units})
+            if m := re.fullmatch(r"/workouts/(\d{1,9})", self.path):
+                return self._json(lambda db: live.detail(db, int(m[1])))
             self._send(404, "text/plain", b"Not found")
+
+        def do_POST(self):
+            # Browsers won't let another website add this header, so only our own page can log sets.
+            if not _local_name(self.headers.get("Host", "")) or self.headers.get("X-Workout") != "1":
+                return self._send(403, "text/plain", b"Not allowed")
+            action = actions.get(self.path.removeprefix("/strength/"))
+            if action is None or not self.path.startswith("/strength/"):
+                return self._send(404, "text/plain", b"Not found")
+            try:
+                size = int(self.headers.get("Content-Length", 0))
+                if not 0 < size <= 1000:
+                    raise ValueError("size")
+                body = json.loads(self.rfile.read(size))
+                with closing(strength.open_db(db_path)) as db:
+                    action(db, body)
+            except (ValueError, KeyError, TypeError):
+                return self._send(400, "text/plain", b"Not understood")
+            self._json(strength.state)
+
+        def _json(self, query):
+            with closing(live.connect(db_path)) as db:
+                body = query(db)
+            if body is None:
+                return self._send(404, "text/plain", b"Not found")
+            self._send(200, "application/json", json.dumps(body).encode())
 
         def _send(self, code, kind, body):
             self.send_response(code)

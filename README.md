@@ -39,7 +39,13 @@ resistance_scale = 1.0       # multiply the raw value to match your display
 
 The menu bar icon shows connection status, the current workout, and the last one. It turns to ⚠️ if something needs your attention. `.venv/bin/workout-tracker` lists recent workouts.
 
-**On a TV, tablet or phone:** open `http://<your-mac's-address>:8770` in a browser on the same network. It shows the current workout in numbers big enough to read from the bike, and the last workout when you're idle. The page can't change anything, but anyone on your network can see it, including heart rate, so don't expose that port to the internet. For kilometres, add `units = "km"` to `config.toml`.
+**On a TV, tablet or phone:** open `http://<your-mac's-address>:8770` in a browser on the same network. It shows the current workout in numbers big enough to read from the bike, and the last workout when you're idle. Anyone on your network can see it, including heart rate, and could tap the strength buttons, so don't expose that port to the internet. For kilometres, add `units = "km"` to `config.toml`.
+
+**History:** choose History in the menu bar, or open `http://<your-mac's-address>:8770/history` on your phone. It shows the past 12 weeks, and every workout in the week you tap.
+
+**Strength routine:** open `http://<your-mac's-address>:8770/strength` on your phone. It walks you through six exercises for a pair of 15 lb and a pair of 20 lb dumbbells, with the current set, rest timer and an animated figure on the TV. Tap how each set felt, and the next session adds a rep only if every set was done and none felt too hard. The routine is in `strength.py`. It's a general beginner routine, not medical advice.
+
+**Backups:** after each workout, a compressed copy is saved and checked, one per day. The newest 14 days are kept, plus one per month. By default the copies stay on the same disk, so set `backup_folder` in `config.toml` to another drive or a synced folder. To restore, quit the app, unzip a copy with `gunzip`, and put it back as `workouts.db` in the data folder (delete `workouts.db-wal` and `workouts.db-shm` first).
 
 **On a Google TV, by itself:** add `tv = "Your TV's name"` to `config.toml`, run `workout-tracker pair-tv`, and type the code the TV shows. The page then opens when you start moving and closes 3 minutes after you finish. It opens only if the TV is off or on its home screen, so it won't cover a game or a film. Turn this off, or open the page yourself, from the menu bar. The page is shown through [DashCast](https://github.com/madmod/dashcast), a free third-party Cast app. Pairing could also allow remote-control key presses, but the tracker only reads the TV's status.
 

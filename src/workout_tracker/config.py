@@ -15,6 +15,11 @@ TEMPLATE = """\
 # units = "km"       # the TV page shows miles unless you set this
 # web_port = 8770    # where the TV page is served
 
+# Where to keep daily copies of your workouts. The default is a folder on this
+# computer, which won't help if its disk fails. Better: a folder on another drive,
+# or one that syncs to the cloud.
+# backup_folder = "~/Library/Mobile Documents/com~apple~CloudDocs/Workout Tracker"
+
 # Google TV to open the page on when you start moving. Pair it once first:
 # workout-tracker pair-tv
 # tv = "Living room TV"
@@ -41,6 +46,7 @@ class Config:
     units: str = "mi"
     web_port: int = 8770
     tv: str | None = None
+    backup_folder: Path | None = None  # None: next to the database
 
 
 def data_dir():
@@ -71,4 +77,4 @@ def load(path=None):
     if units not in ("mi", "km"):
         raise ValueError(f"config: units must be mi or km, not {units!r}")
     return Config(machines, lb * 0.45359237 if lb else None, units, int(raw.get("web_port", 8770)),
-                  raw.get("tv"))
+                  raw.get("tv"), Path(folder).expanduser() if (folder := raw.get("backup_folder")) else None)

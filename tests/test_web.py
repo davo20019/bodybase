@@ -77,13 +77,42 @@ def test_rejects_public_hostnames_and_unknown_paths(url):
         assert e.value.code == code
 
 
-def test_page_cannot_be_posted_to(url):
-    with pytest.raises(urllib.error.HTTPError) as e:
-        urllib.request.urlopen(url + "/state", data=b"x")
-    assert e.value.code == 501
+def post(url, body, **headers):
+    return json.load(urllib.request.urlopen(urllib.request.Request(url, json.dumps(body).encode(), headers)))
+
+
+def test_other_websites_cannot_log_sets(url):
+    ours = {"X-Workout": "1"}
+    for path, body, headers, code in (("/strength/start", {}, {}, 403), ("/state", {}, ours, 404),
+                                      ("/strength/start", {}, ours | {"Host": "evil.example.com"}, 403),
+                                      ("/strength/set", {"n": 0}, ours, 400)):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            post(url + path, body, **headers)
+        assert e.value.code == code
+
+
+def test_strength_from_phone_shows_on_tv(ride, url):
+    s, end, _ = ride
+    s.tick(end + 61)
+    post(url + "/strength/start", {}, **{"X-Workout": "1"})
+    post(url + "/strength/set", {"n": 0, "amount": 10, "effort": "ok"}, **{"X-Workout": "1"})
+    tv = json.load(fetch(url + "/state"))["strength"]
+    assert tv["set"] == 2 and tv["rest_left"] > 80
 
 
 def test_reading_cannot_change_the_database(ride):
     import sqlite3
     with pytest.raises(sqlite3.OperationalError):
         live.connect(ride[2]).execute("ALTER TABLE samples ADD COLUMN oops")
+
+
+def test_history_lists_saved_workouts_only(ride, url):
+    s, end, _ = ride
+    assert json.load(fetch(url + "/workouts"))["workouts"] == []
+    s.tick(end + 61)
+    [w] = json.load(fetch(url + "/workouts"))["workouts"]
+    assert w["kind"] == "bike" and w["moving_s"] == pytest.approx(184, abs=2)
+    assert len(json.load(fetch(f"{url}/workouts/{w['id']}"))["ridge"]) > 10
+    assert b"<title>Workout history</title>" in fetch(url + "/history").read()
+    with pytest.raises(urllib.error.HTTPError):
+        fetch(url + "/workouts/999")

@@ -24,6 +24,12 @@ class Store:
                 workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
                 t REAL NOT NULL, {", ".join(f"{c} REAL" for c in SAMPLE)},
                 {RAW} TEXT, PRIMARY KEY (workout_id, t)) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS strength_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, started_at REAL NOT NULL, ended_at REAL);
+            CREATE TABLE IF NOT EXISTS strength_sets (
+                session_id INTEGER NOT NULL REFERENCES strength_sessions(id) ON DELETE CASCADE,
+                n INTEGER NOT NULL, exercise TEXT NOT NULL, goal REAL NOT NULL, amount REAL NOT NULL,
+                effort TEXT NOT NULL, done_at REAL NOT NULL, PRIMARY KEY (session_id, n)) WITHOUT ROWID;
         """)
         if RAW not in {c["name"] for c in self.db.execute("PRAGMA table_info(samples)")}:
             self.db.execute(f"ALTER TABLE samples ADD COLUMN {RAW} TEXT")  # made by 0.1.0

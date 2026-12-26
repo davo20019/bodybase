@@ -5,6 +5,7 @@
 <title>Workout</title>
 <style>
   :root { --field: #1d3f58; --ridge: #f0a63c; --ink: #fff6e6; --soft: #b9cfdc; }
+  body.strength { --field: #46305c; --weight: #f0a63c; --soft: #d5c6e2; }
   body.treadmill { --field: #4a2545; --ridge: #6fc3b2; --soft: #dcc0d6; }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; overflow: hidden; }
@@ -23,7 +24,11 @@
   h1 { font-size: min(17vh, 8.4vw); line-height: 1; letter-spacing: -.02em; }
   #totals { display: flex; flex-wrap: wrap; gap: 0 5vw; margin-top: 2.5vh; font-size: max(8.5vh, 20px); font-weight: 500; line-height: 1.2; }
   #note { margin-top: 1vh; font-size: max(6vh, 18px); color: var(--soft); }
-  .rest #tip { display: none; }
+  .rest #tip, .strength #tip, .strength #ridge { display: none; }
+  #lift { display: none; } .strength #lift { display: flex; height: 100%; gap: 4vw; align-items: center; }
+  #lift div { flex: 1.35; } #lift svg { position: static; flex: 1; height: 82vh; }
+  #lift h1 { font-size: min(15vh, 7vw); } #lift b { display: block; font-size: min(36vh, 20vw); line-height: 1; letter-spacing: -.02em; }
+  #lift p { font-size: min(8vh, 4.2vw); line-height: 1.2; } #lift p + p { margin-top: 2.5vh; color: var(--soft); font-size: min(6vh, 3.3vw); }
   @media (max-aspect-ratio: 1/1) {
     #now, #now.four { flex-wrap: wrap; justify-content: flex-start; gap: 3vh 8vw; --big: 24vw; }
     #now span, #totals { font-size: 6.5vw; } #note { font-size: 5vw; } h1 { font-size: 12vw; }
@@ -31,13 +36,15 @@
 </style>
 <body class="bike rest">
 <main>
+  <section id="lift"><div><h1 id="move"></h1><b id="goal"></b><p id="what"></p><p id="cue"></p></div><svg id="fig" aria-hidden="true"></svg></section>
   <h1 id="title"></h1>
   <div id="now"></div>
   <div id="totals"></div>
   <div id="note" role="status"></div>
 </main>
-<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="hill"></path></svg>
+<svg id="ridge" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="hill"></path></svg>
 <div id="tip"></div>
+<script src="/figure.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let metric = false, failures = 0, version = null;
@@ -109,6 +116,20 @@ function showLive(w) {
   drawRidge(w.ridge, w.kind);
 }
 
+function showStrength(s) {
+  document.body.className = "strength";
+  $("now").replaceChildren(); $("totals").replaceChildren(); $("title").textContent = $("note").textContent = "";
+  const e = s.exercise;
+  $("fig").style.visibility = e ? "" : "hidden";
+  if (!e) { $("move").textContent = "All done"; $("goal").textContent = clock(s.elapsed_s); $("what").textContent = "Tap Finish on your phone."; $("cue").textContent = ""; return; }
+  const amount = `${e.goal} ${e.unit}${e.each ? ` ${e.each}` : ""}`;
+  $("move").textContent = s.rest_left ? "Rest" : e.name;
+  $("goal").textContent = s.rest_left ? clock(s.rest_left) : e.goal;
+  $("what").textContent = s.rest_left ? `Next: ${e.name}, ${amount}` : `${e.unit}${e.each ? ` ${e.each}` : ""}, ${e.load}`;
+  $("cue").textContent = `Set ${s.set} of ${e.sets}. ${s.rest_left ? `Use ${e.load}.` : e.cue}`;
+  figure($("fig"), e.id);
+}
+
 function showRest(w, week) {
   document.body.className = `${w ? w.kind : "bike"} rest`;
   $("now").replaceChildren();
@@ -130,7 +151,7 @@ async function tick() {
     if (version && s.page !== version) return location.reload();  // the tracker was updated
     version = s.page;
     metric = s.units === "km";
-    s.live ? showLive(s.live) : showRest(s.last, s.week);
+    s.live ? showLive(s.live) : s.strength ? showStrength(s.strength) : showRest(s.last, s.week);
     failures = 0;
   } catch {
     if (++failures >= 4) $("note").textContent = "Lost connection to the tracker. Check that the Mac is on.";

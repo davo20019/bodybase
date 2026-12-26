@@ -2,6 +2,7 @@
 import sqlite3
 import time
 
+from . import strength
 from .sessions import END_AFTER, is_moving, summarize
 
 EFFORT = {"bike": "power_w", "treadmill": "speed_kmh"}  # drawn as the ridge
@@ -41,6 +42,22 @@ def _totals(s):
                               "avg_heart_rate", "kcal_estimate", "machine_kcal")}
 
 
+def history(db):
+    cols = ("id", "kind", "started_at", "moving_s", "distance_m", "avg_speed_kmh", "avg_power_w", "max_power_w",
+            "avg_cadence_rpm", "max_incline_pct", "avg_heart_rate", "max_heart_rate", "kcal_estimate", "machine_kcal")
+    rows = [dict(w) for w in db.execute(f"SELECT {', '.join(cols)} FROM workouts WHERE ended_at IS NOT NULL "
+                                        "ORDER BY started_at DESC")]
+    return sorted(rows + strength.history(db), key=lambda w: -w["started_at"])
+
+
+def detail(db, workout_id):
+    w = db.execute("SELECT * FROM workouts WHERE id = ? AND ended_at IS NOT NULL", (workout_id,)).fetchone()
+    if w is None:
+        return None
+    rows = [r for r in _samples(db, w["id"]) if r["t"] <= w["ended_at"]]
+    return {"ridge": ridge(w["kind"], rows, w["started_at"], w["ended_at"])}
+
+
 def _live(db, now, weight_kg):
     best = None
     for w in db.execute("SELECT * FROM workouts WHERE ended_at IS NULL"):
@@ -68,6 +85,9 @@ def state(db, now=None, weight_kg=None):
     out = {"live": _live(db, now, weight_kg), "last": None}
     if out["live"]:
         return out
+    current = strength.state(db, now)
+    if current["active"]:
+        return out | {"strength": current}
     w = db.execute("SELECT * FROM workouts WHERE ended_at IS NOT NULL ORDER BY ended_at DESC LIMIT 1").fetchone()
     if w:
         rows = [r for r in _samples(db, w["id"]) if r["t"] <= w["ended_at"]]

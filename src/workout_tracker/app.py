@@ -32,11 +32,14 @@ class App(rumps.App):
         self.bluetooth = rumps.MenuItem("Allow Bluetooth in System Settings…", callback=self.open_privacy)
         self.rows = [rumps.MenuItem(f"machine-{i}") for i, _ in enumerate(service.monitors)]
         self.last = rumps.MenuItem("last")
+        self.backup = rumps.MenuItem("Backup failed: open the log…", callback=self.open_log)
         self.toggle = rumps.MenuItem("Pause tracking", callback=self.on_toggle)
         self.tv_now = rumps.MenuItem("Show on TV now", callback=lambda _: service.show_on_tv())
         self.tv_auto = rumps.MenuItem("Show on TV when I start moving", callback=self.on_tv_auto)
         tv = [None, self.tv_now, self.tv_auto] if service.config.tv else []
-        self.menu = [self.bluetooth, *self.rows, None, self.last, *tv, None, self.toggle,
+        self.menu = [self.bluetooth, *self.rows, None, self.last,
+                     rumps.MenuItem("History", callback=lambda _: self.open_page("history")),
+                     rumps.MenuItem("Strength", callback=lambda _: self.open_page("strength")), self.backup, *tv, None, self.toggle,
                      rumps.MenuItem("Open data folder", callback=self.open_data),
                      rumps.MenuItem("Quit", callback=self.on_quit)]
         self.refresh(None)
@@ -56,7 +59,8 @@ class App(rumps.App):
             current = "⚠️"
         paused = self.service.is_paused()
         failing = any(m.failing for m in self.service.monitors)
-        self.title = "⚠️" if denied or failing else "⏸" if paused else current or "🏋️"
+        self.title = "⚠️" if denied or failing or self.service.backup_failed else "⏸" if paused else current or "🏋️"
+        self.backup._menuitem.setHidden_(not self.service.backup_failed)
         self.tv_auto.state = self.service.tv_auto()
         self.toggle.title = "Resume tracking" if paused else "Pause tracking (3 hours)"
         recent = self.last_workout()
@@ -76,6 +80,12 @@ class App(rumps.App):
 
     def on_tv_auto(self, _):
         self.service.set_tv_auto(not self.service.tv_auto())
+
+    def open_page(self, name):
+        subprocess.run(["/usr/bin/open", f"http://localhost:{self.service.config.web_port}/{name}"], check=False)
+
+    def open_log(self, _):
+        subprocess.run(["/usr/bin/open", str(config.data_dir() / "tracker.log")], check=False)
 
     def open_data(self, _):
         subprocess.run(["/usr/bin/open", str(config.data_dir())], check=False)

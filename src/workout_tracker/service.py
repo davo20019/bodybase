@@ -2,14 +2,16 @@
 import asyncio
 import logging
 import time
+from types import SimpleNamespace
 
-from . import web
+from . import backup, strength, web
 from .ble import Monitor
 from .config import data_dir
 from .sessions import Session
 from .store import Store
 
 log = logging.getLogger(__name__)
+BACKUP_EVERY = 600  # seconds between checks for something new to copy
 PAUSE_HOURS = 3  # tracking resumes by itself, so a forgotten pause loses little
 
 
@@ -17,6 +19,8 @@ class Service:
     def __init__(self, config, db_path=None):
         self.config = config
         self.db_path = db_path or data_dir() / "workouts.db"
+        self.backup_folder = config.backup_folder or self.db_path.parent / "backups"
+        self.backup_failed = False
         self.paused_until = 0
         self.sessions = {}
         self.auto_show = self.loop = None
@@ -43,7 +47,7 @@ class Service:
         if self.config.tv and server:
             self._start_tv(server)
         log.info("watching %s", ", ".join(self.sessions) or "nothing: no machines in config.toml")
-        await asyncio.gather(self._ticks(), *(m.run() for m in self.monitors))
+        await asyncio.gather(self._ticks(), self._backups(), *(m.run() for m in self.monitors))
 
     def _start_tv(self, server):
         try:
@@ -67,6 +71,22 @@ class Service:
         if self.auto_show:
             self.loop.call_soon_threadsafe(self.auto_show.show_now)
 
+    def back_up_if_due(self):
+        try:
+            if backup.is_due(self.db_path, self.backup_folder):
+                backup.make(self.db_path, self.backup_folder)
+            self.backup_failed = False
+        except Exception:
+            if not self.backup_failed:  # say it once, not every ten minutes
+                log.exception("backup failed: %s", self.backup_folder)
+            self.backup_failed = True
+
+    async def _backups(self):
+        while True:
+            await asyncio.sleep(30)
+            await asyncio.to_thread(self.back_up_if_due)
+            await asyncio.sleep(BACKUP_EVERY - 30)
+
     async def _ticks(self):
         while True:
             for s in self.sessions.values():
@@ -74,6 +94,9 @@ class Service:
                     s.close()
                 else:
                     s.tick(time.time())
+            now = time.time()
+            lifting = strength.active_id(self.db_path, now)
             if self.auto_show:
-                self.auto_show.tick(time.time(), self.sessions.values())
+                extra = [SimpleNamespace(id=f"s{lifting}", active=True, started=0, last_moving=now)] if lifting else []
+                self.auto_show.tick(now, [*self.sessions.values(), *extra])
             await asyncio.sleep(1)

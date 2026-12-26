@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strength</title>
+<style>
+  :root { color-scheme: dark; --field: #46305c; --line: #6b5484; --weight: #f0a63c; --ink: #fff6e6; --soft: #d5c6e2; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--field); color: var(--ink); font: 1.125rem/1.4 Roboto, "Helvetica Neue", system-ui, sans-serif; }
+  main { max-width: 30rem; min-height: 100dvh; margin: 0 auto; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+  h1 { font-size: 2.25rem; line-height: 1.05; letter-spacing: -.02em; }
+  .soft { color: var(--soft); }
+  svg { display: block; width: 100%; height: 30dvh; }
+  button { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 2px solid var(--soft); border-radius: .6rem; min-height: 3.5rem; padding: .5rem 1rem; cursor: pointer; }
+  button.main { background: var(--ink); border-color: var(--ink); color: var(--field); }
+  button.plain { border: 0; text-decoration: underline; text-underline-offset: .2em; font-weight: 400; min-height: 3rem; }
+  :focus-visible { outline: 3px solid var(--weight); outline-offset: 2px; }
+  #amount { display: grid; grid-template-columns: 4rem 1fr 4rem; align-items: center; text-align: center; }
+  #amount b { display: block; font-size: 4rem; line-height: 1; font-variant-numeric: tabular-nums; } #amount button { font-size: 1.75rem; padding: 0; }
+  #effort { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+  .row { display: flex; justify-content: space-between; flex-wrap: wrap; margin-top: auto; }
+  li { display: flex; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); } ul { padding: 0; list-style: none; }
+  li span:last-child { text-align: right; } [hidden] { display: none !important; }
+</style>
+<main>
+  <section id="before" hidden>
+    <h1>Strength</h1>
+    <p id="last" class="soft"></p>
+    <ul id="plan"></ul>
+    <p style="margin:1rem 0">Ride or walk for 5 minutes first to warm up. Stop if anything hurts sharply.</p>
+    <button class="main" id="start" style="width:100%">Start</button>
+  </section>
+  <div><h1 id="name"></h1><p id="where" class="soft"></p></div>
+  <svg id="fig" aria-hidden="true"></svg>
+  <p id="cue"></p>
+  <div id="amount"><button id="less" aria-label="Fewer">−</button><div><b id="number"></b><span id="unit" class="soft"></span></div><button id="more" aria-label="More">+</button></div>
+  <div id="ask"><p id="rest" role="status" style="margin-bottom:.6rem"></p>
+    <div id="effort"><button data-effort="easy">Too easy</button><button data-effort="ok" class="main">Good</button><button data-effort="hard">Too hard</button></div></div>
+  <div class="row"><button class="plain" id="undo">Undo last set</button><button class="plain" id="skip">Skip exercise</button><button class="plain" id="finish">Finish</button></div>
+  <p id="error" role="alert"></p>
+</main>
+<script src="/figure.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let s = null, amount = 0, key = "", busy = false;
+const during = ["name", "where", "fig", "cue", "amount", "ask", "undo", "skip", "finish"];
+const clock = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+
+function show() {
+  const e = s.exercise;
+  $("before").hidden = s.active;
+  for (const id of during) $(id).hidden = !s.active;
+  if (!s.active) {
+    $("last").textContent = s.last_at ? `Last time: ${new Date(s.last_at * 1000).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}` : "Six exercises, about 40 minutes.";
+    $("plan").replaceChildren(...s.plan.map(p => {
+      const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("span");
+      a.textContent = p.name; b.textContent = `${p.sets} × ${p.goal}${p.unit === "seconds" ? " sec" : ""}, ${p.load}`; b.className = "soft"; li.append(a, b); return li;
+    }));
+    return;
+  }
+  $("undo").hidden = !s.done;
+  for (const id of ["fig", "cue", "amount", "ask", "skip"]) $(id).hidden = !e;
+  $("finish").className = e ? "plain" : "main";
+  if (!e) { $("name").textContent = "All done"; $("where").textContent = "Tap Finish to save it."; return; }
+  $("name").textContent = e.name;
+  $("where").textContent = `Set ${s.set} of ${e.sets}, ${e.load}. Exercise ${s.number} of ${s.of}.`;
+  $("cue").textContent = e.harder ? `${e.cue} Ready for more: ${e.harder.toLowerCase()}.` : e.cue;
+  figure($("fig"), e.id);
+  if (key !== `${s.started_at}-${s.done}`) { key = `${s.started_at}-${s.done}`; amount = e.goal; }
+  $("number").textContent = amount;
+  $("unit").textContent = e.unit + (e.each ? ` ${e.each}` : "");
+  $("rest").textContent = s.rest_left ? `Rest ${clock(s.rest_left)}. After the next set, tap how it felt:` : "After the set, tap how it felt:";
+}
+async function call(path, body) {
+  if (busy) return; busy = !!body;
+  try {
+    const r = await fetch(`/strength/${path}`, body ? { method: "POST", headers: { "X-Workout": "1" }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) } : { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw 0;
+    const next = await r.json();
+    if (body || !busy) { s = next; $("error").textContent = ""; show(); }
+  } catch { $("error").textContent = body ? "That wasn't saved. Check your Wi-Fi and tap again." : "Can't reach the tracker. Check that the Mac is on."; }
+  finally { if (body) busy = false; }
+}
+$("start").onclick = () => call("start", {});
+$("finish").onclick = () => { if (!s.exercise || confirm("Finish now? Your sets so far are saved.")) call("finish", {}); };
+$("undo").onclick = () => call("undo", {});
+$("skip").onclick = () => call("set", { n: s.done, amount: 0, effort: "skip" });
+$("less").onclick = () => { amount = Math.max(0, amount - s.exercise.step); show(); };
+$("more").onclick = () => { amount = Math.min(600, amount + s.exercise.step); show(); };
+for (const b of document.querySelectorAll("[data-effort]")) b.onclick = () => { navigator.vibrate?.(30); call("set", { n: s.done, amount, effort: b.dataset.effort }); };
+for (const id of [...during, "before"]) $(id).hidden = true;
+(async function loop() { await call("state"); setTimeout(loop, 1000); })();
+</script>
+</html>
