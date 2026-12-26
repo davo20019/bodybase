@@ -17,7 +17,7 @@ async def scan(seconds):
 
 def main():
     ap = argparse.ArgumentParser(prog="workout-tracker")
-    ap.add_argument("command", choices=["list", "scan", "run", "pair-tv", "sleep-setup", "mcp", "export"], nargs="?", default="list")
+    ap.add_argument("command", choices=["list", "scan", "run", "pair-tv", "sleep-setup", "mcp", "export", "nights"], nargs="?", default="list")
     command = ap.parse_args().command
     if command == "scan":
         asyncio.run(scan(15))
@@ -29,6 +29,9 @@ def main():
     elif command == "mcp":
         from .ai import server
         server.run()
+    elif command == "nights":
+        from . import night
+        print(night.text(night.nights()))
     elif command == "export":
         import json
         from . import ai

@@ -9,13 +9,14 @@ from datetime import datetime
 
 from mcp.server import MCPServer
 
-from . import config, health, live, routes, strength, watch
+from . import config, health, live, night, routes, strength, watch
 
 GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbell sessions and, if set up, sleep.
 Call training_summary first. Use the numbers given and say when data is missing; never fill gaps with guesses.
 Bike calories are estimated from power. Treadmill calories come from the machine unless marked as an estimate.
 Watch recordings are raw wrist sensors. Check recorded_seconds, missing_parts and off_wrist before reading anything
-into a quiet stretch: missing data is not rest. They can't show blood oxygen, a normal heart rhythm, or whether
+into a quiet stretch: missing data is not rest. compare_nights puts nights side by side; one night proves little, and a
+pulse jump, snore or wrist oxygen dip can have harmless causes. None of this shows a normal heart rhythm or whether
 someone has sleep apnea; describe trends and leave conclusions about those to a clinician.
 Heart rate may come from hand sensors, which are rough. This is not medical data: suggest gentle, gradual changes,
 never suggest exercises that load a joint in joints_to_spare, ask about other injuries before suggesting harder strength work, and send symptoms such as chest pain or dizziness to a doctor."""
@@ -125,3 +126,9 @@ def watch_raw(recording_id: str, sensor_number: int, start_second: float, second
     """Unchanged readings from one sensor, as [seconds since the start, accuracy, values...]. At most 3000 at a time.
     Sensor numbers are in watch_minutes."""
     return watch.raw(recording_id, sensor_number, start_second, max(0, min(seconds, 3600)))
+
+
+@server.tool()
+def compare_nights(limit: int = 14) -> list[dict]:
+    """Recorded nights, newest first: sleep, brief wake-ups, pulse jumps, possible snoring, oxygen drops and morning notes such as CPAP use."""
+    return night.nights(max(1, min(limit, 60)))
