@@ -9,7 +9,7 @@ from datetime import datetime
 
 from mcp.server import MCPServer
 
-from . import config, health, live, night, routes, strength, watch
+from . import config, health, live, night, pressure, routes, strength, watch
 
 GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbell sessions and, if set up, sleep.
 Call training_summary first. Use the numbers given and say when data is missing; never fill gaps with guesses.
@@ -18,6 +18,9 @@ Watch recordings are raw wrist sensors. Check recorded_seconds, missing_parts an
 into a quiet stretch: missing data is not rest. compare_nights puts nights side by side; one night proves little, and a
 pulse jump, snore or wrist oxygen dip can have harmless causes. None of this shows a normal heart rhythm or whether
 someone has sleep apnea; describe trends and leave conclusions about those to a clinician.
+Blood pressure is from a home cuff: use averages over days, not one reading. If any reading reaches 180/120, say so first:
+rest a minute and measure again, call emergency services if it stays there with symptoms such as chest pain or trouble
+breathing, and call a doctor right away without them. Never suggest starting, stopping or changing medicine.
 Heart rate may come from hand sensors, which are rough. This is not medical data: suggest gentle, gradual changes,
 never suggest exercises that load a joint in joints_to_spare, ask about other injuries before suggesting harder strength work, and send symptoms such as chest pain or dizziness to a doctor."""
 
@@ -132,3 +135,9 @@ def watch_raw(recording_id: str, sensor_number: int, start_second: float, second
 def compare_nights(limit: int = 14) -> list[dict]:
     """Recorded nights, newest first: sleep, brief wake-ups, pulse jumps, possible snoring, oxygen drops and morning notes such as CPAP use."""
     return night.nights(max(1, min(limit, 60)))
+
+
+@server.tool()
+def blood_pressure(days: int = 30) -> dict:
+    """Home blood pressure: overall, morning and evening averages, then each sitting, newest first."""
+    return pressure.report(days)

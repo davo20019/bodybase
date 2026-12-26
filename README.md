@@ -13,6 +13,7 @@ It logs bike and treadmill workouts by itself: get on, move, get off, and it's s
 | Bluetooth heart rate sensors | Heart rate during workouts | Built, not tried on a real workout |
 | Samsung Galaxy Watch8 (Wear OS) | Overnight pulse, movement, light | Works on one watch, app not published yet |
 | Android phone | Snoring times, sleep stages from Health Connect | Works on one phone, app not published yet |
+| A&D UA-651BLE blood pressure cuff | Blood pressure averages, morning and evening | Reader built, not tried on a real reading |
 | Wellue O2Ring-S pulse oximeter | Blood oxygen every second | File reader built, not tried on a real recording |
 
 - **Automatic.** No app to open and no start button for workouts.
@@ -80,7 +81,7 @@ The menu bar icon shows connection status, the current workout, and the last one
   [mcp.workouts]
   command = "/path/to/workout-tracker/.venv/bin/workout-tracker"
   args = ["mcp"]
-  read_only_tools = ["training_summary", "list_workouts", "workout_minutes", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "compare_nights"]
+  read_only_tools = ["training_summary", "list_workouts", "workout_minutes", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "compare_nights", "blood_pressure"]
   ```
 - **Other apps that run local MCP servers:** use the same command, with `mcp` as its only argument.
 - **Assistants that can't run programs on your computer,** such as chat websites: run `workout-tracker export > workouts.json` and attach the file.
