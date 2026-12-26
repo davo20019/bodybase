@@ -1,0 +1,104 @@
+"""macOS menu bar app."""
+import asyncio
+import fcntl
+import logging
+import os
+import subprocess
+import sys
+import threading
+import time
+from logging.handlers import RotatingFileHandler
+
+import rumps
+from CoreBluetooth import CBManager
+
+from . import config, report
+from .service import Service
+from .store import Store
+
+log = logging.getLogger(__name__)
+
+
+def setup_logging():
+    handler = RotatingFileHandler(config.data_dir() / "tracker.log", maxBytes=1_000_000, backupCount=3,
+                                  encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, handlers=[handler],
+                        format="%(asctime)s %(levelname)s %(message)s")
+
+
+class App(rumps.App):
+    def __init__(self, service):
+        super().__init__("Workout Tracker", title="🏋️", quit_button=None)
+        self.service = service
+        self.db = Store(service.db_path)
+        self.bluetooth = rumps.MenuItem("Allow Bluetooth in System Settings…", callback=self.open_privacy)
+        self.rows = [rumps.MenuItem(f"machine-{i}") for i, _ in enumerate(service.monitors)]
+        self.last = rumps.MenuItem("last")
+        self.toggle = rumps.MenuItem("Pause tracking", callback=self.on_toggle)
+        self.menu = [self.bluetooth, *self.rows, None, self.last, None, self.toggle,
+                     rumps.MenuItem("Open data folder", callback=self.open_data),
+                     rumps.MenuItem("Quit", callback=self.on_quit)]
+        self.refresh(None)
+        rumps.Timer(self.refresh, 1).start()
+
+    def refresh(self, _):
+        denied = CBManager.authorization() in (1, 2)
+        self.bluetooth._menuitem.setHidden_(not denied)
+        live = None
+        for row, m in zip(self.rows, self.service.monitors):
+            s = self.service.sessions.get(m.machine.name)
+            started = s.started if s else None
+            row.title = f"{report.ICON[m.machine.kind]} {m.machine.kind.capitalize()}: {m.status}"
+            if started:
+                live = f"{report.ICON[m.machine.kind]} {report.clock(time.time() - started)}"
+        if not self.service.monitors:
+            live = "⚠️"
+        paused = self.service.is_paused()
+        self.title = "⚠️" if denied else "⏸" if paused else live or "🏋️"
+        self.toggle.title = "Resume tracking" if paused else "Pause tracking (3 hours)"
+        recent = self.db.recent(1)
+        self.last.title = f"Last: {report.line(recent[0])}" if recent else "No workouts yet"
+
+    def on_toggle(self, _):
+        self.service.resume() if self.service.is_paused() else self.service.pause()
+
+    def open_data(self, _):
+        subprocess.run(["/usr/bin/open", str(config.data_dir())], check=False)
+
+    def open_privacy(self, _):
+        subprocess.run(["/usr/bin/open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"],
+                       check=False)
+
+    def on_quit(self, _):
+        rumps.quit_application()
+
+
+def main():
+    setup_logging()
+    lock = open(config.data_dir() / "tracker.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        log.info("already running")
+        sys.exit(0)
+    try:
+        settings = config.load()
+    except (ValueError, KeyError) as e:
+        log.error("config.toml: %r", e)
+        rumps.alert("Workout Tracker: problem in config.toml", f"{e}\n\nFix the file, then open the app again.")
+        sys.exit(0)
+    service = Service(settings)
+    # Keeps the Mac awake only while this app runs. Changes no settings.
+    subprocess.Popen(["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())])
+
+    def background():
+        try:
+            asyncio.run(service.run())
+        except BaseException:
+            log.exception("tracker stopped")
+            logging.shutdown()
+            os._exit(1)  # launchd restarts it
+
+    app = App(service)
+    threading.Thread(target=background, daemon=True).start()
+    app.run()

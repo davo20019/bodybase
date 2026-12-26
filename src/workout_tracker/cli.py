@@ -1,0 +1,30 @@
+"""Command line: list workouts, scan for machines, or run without a menu bar."""
+import argparse
+import asyncio
+import logging
+
+from . import config, report
+
+
+async def scan(seconds):
+    from bleak import BleakScanner
+    found = await BleakScanner.discover(timeout=seconds, return_adv=True)
+    for dev, adv in sorted(found.values(), key=lambda x: -x[1].rssi):
+        if any(u.startswith("00001826-") for u in adv.service_uuids):
+            print(f"{adv.rssi:>5}  {adv.local_name or dev.name}")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="workout-tracker")
+    ap.add_argument("command", choices=["list", "scan", "run"], nargs="?", default="list")
+    command = ap.parse_args().command
+    if command == "scan":
+        asyncio.run(scan(15))
+    elif command == "run":
+        from .service import Service
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+        asyncio.run(Service(config.load()).run())
+    else:
+        from .store import Store
+        rows = Store(config.data_dir() / "workouts.db").recent()
+        print("\n".join(report.line(w) for w in rows) or "No workouts yet")

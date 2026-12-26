@@ -1,0 +1,56 @@
+"""SQLite storage. Every reading is committed as it arrives, so a crash loses nothing."""
+import sqlite3
+
+SAMPLE = ("speed_kmh", "cadence_rpm", "power_w", "resistance", "incline_pct",
+          "heart_rate", "machine_distance_m", "machine_kcal", "steps")
+SUMMARY = ("moving_s", "distance_m", "avg_speed_kmh", "max_speed_kmh", "avg_power_w", "max_power_w",
+           "avg_cadence_rpm", "avg_incline_pct", "max_incline_pct", "avg_heart_rate", "max_heart_rate",
+           "kcal_estimate", "machine_kcal", "machine_distance_m", "steps_unconfirmed")
+
+
+class Store:
+    def __init__(self, path):
+        self.db = sqlite3.connect(path)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.executescript(f"""
+            CREATE TABLE IF NOT EXISTS workouts (
+                id INTEGER PRIMARY KEY, machine TEXT NOT NULL, kind TEXT NOT NULL,
+                started_at REAL NOT NULL, ended_at REAL,
+                {", ".join(f"{c} REAL" for c in SUMMARY)});
+            CREATE TABLE IF NOT EXISTS samples (
+                workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+                t REAL NOT NULL, {", ".join(f"{c} REAL" for c in SAMPLE)},
+                PRIMARY KEY (workout_id, t)) WITHOUT ROWID;
+        """)
+
+    def start(self, machine, t):
+        with self.db:
+            return self.db.execute("INSERT INTO workouts (machine, kind, started_at) VALUES (?, ?, ?)",
+                                   (machine.name, machine.kind, t)).lastrowid
+
+    def add(self, workout_id, t, reading):
+        with self.db:
+            self.db.execute(f"INSERT OR REPLACE INTO samples VALUES (?, ?{', ?' * len(SAMPLE)})",
+                            (workout_id, t, *(reading.get(c) for c in SAMPLE)))
+
+    def samples(self, workout_id):
+        return self.db.execute("SELECT * FROM samples WHERE workout_id = ? ORDER BY t", (workout_id,)).fetchall()
+
+    def finish(self, workout_id, ended_at, summary):
+        with self.db:
+            self.db.execute(f"UPDATE workouts SET ended_at = ?, {', '.join(f'{c} = ?' for c in SUMMARY)} WHERE id = ?",
+                            (ended_at, *(summary.get(c) for c in SUMMARY), workout_id))
+
+    def discard(self, workout_id):
+        with self.db:
+            self.db.execute("DELETE FROM workouts WHERE id = ?", (workout_id,))
+
+    def unfinished(self, machine):
+        return self.db.execute("SELECT * FROM workouts WHERE ended_at IS NULL AND machine = ? ORDER BY id",
+                               (machine.name,)).fetchall()
+
+    def recent(self, limit=20):
+        return self.db.execute("SELECT * FROM workouts WHERE ended_at IS NOT NULL ORDER BY started_at DESC LIMIT ?",
+                               (limit,)).fetchall()

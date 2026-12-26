@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "workout-tracker"
+version = "0.1.0"
+description = "Automatic, read-only workout logging for Bluetooth bikes and treadmills"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["bleak>=3.1,<4", "rumps>=0.4; sys_platform == 'darwin'"]
+
+[project.optional-dependencies]
+dev = ["pytest", "py2app; sys_platform == 'darwin'"]
+
+[project.scripts]
+workout-tracker = "workout_tracker.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

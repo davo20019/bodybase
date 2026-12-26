@@ -1,0 +1,120 @@
+"""Read-only Bluetooth monitoring.
+
+SAFETY: this module only subscribes to the data characteristics in SUBSCRIBE.
+It never writes a characteristic, never pairs, and never touches a control
+point. tests/test_safety.py enforces this. Keep it that way.
+"""
+import asyncio
+import logging
+import time
+
+from bleak import BleakClient, BleakScanner
+
+from . import fitshow, ftms
+
+log = logging.getLogger(__name__)
+BASE = "-0000-1000-8000-00805f9b34fb"
+BIKE_DATA = "00002ad2" + BASE
+TREADMILL_DATA = "00002acd" + BASE
+FITSHOW_STATUS = "0000fff1" + BASE
+
+# kind -> (required data characteristic, optional extras)
+SUBSCRIBE = {"bike": (BIKE_DATA, ()), "treadmill": (TREADMILL_DATA, (FITSHOW_STATUS,))}
+
+STALE_AFTER = 15  # connected but silent for this long: reconnect
+RETRY_DELAY = 5
+
+
+class Parser:
+    """Turns raw notifications from one machine into readings."""
+
+    def __init__(self, machine):
+        self.machine = machine
+        self.steps = None
+
+    def feed(self, uuid, data):
+        if uuid == FITSHOW_STATUS:
+            self.steps = fitshow.steps(data)
+            return None
+        v = ftms.decode_bike(data) if uuid == BIKE_DATA else ftms.decode_treadmill(data)
+        raw = v.get("resistance_raw")
+        return {
+            "speed_kmh": v.get("speed_kmh"),
+            "cadence_rpm": v.get("cadence_rpm"),
+            "power_w": v.get("power_w"),
+            "resistance": None if raw is None else raw * self.machine.resistance_scale,
+            "incline_pct": v.get("incline_pct"),
+            "heart_rate": v.get("heart_rate") or None,  # 0 means no reading
+            "machine_distance_m": v.get("distance_m"),
+            "machine_kcal": v.get("energy_kcal"),
+            "steps": self.steps,
+        }
+
+
+class Monitor:
+    """Keeps one machine connected and passes on its readings."""
+
+    def __init__(self, machine, on_reading, is_paused):
+        self.machine, self.on_reading, self.is_paused = machine, on_reading, is_paused
+        self.status = "starting"
+
+    def _set(self, status):
+        if status != self.status:
+            log.info("%s: %s", self.machine.name, status)
+            self.status = status
+
+    async def run(self):
+        while True:
+            try:
+                if self.is_paused():
+                    self._set("paused")
+                    await asyncio.sleep(1)
+                    continue
+                await self._session()
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                self._set(f"error: {e or type(e).__name__}")
+                await asyncio.sleep(RETRY_DELAY)
+
+    async def _session(self):
+        if self.status not in ("searching", "not found"):
+            self._set("searching")
+        device = await BleakScanner.find_device_by_filter(
+            lambda d, adv: self.machine.name in (d.name, adv.local_name), timeout=20)
+        if device is None:
+            self._set("not found")
+            return
+        if self.is_paused():
+            return
+        parser, last = Parser(self.machine), time.monotonic()
+
+        def handler(uuid):
+            def callback(_, data):
+                nonlocal last
+                try:
+                    reading = parser.feed(uuid, data)
+                except ValueError as e:
+                    log.warning("%s: %s", self.machine.name, e)
+                    return
+                if reading:
+                    last = time.monotonic()
+                    self.on_reading(self.machine, time.time(), reading)
+            return callback
+
+        required, extras = SUBSCRIBE[self.machine.kind]
+        async with BleakClient(device) as client:
+            if client.services.get_characteristic(required) is None:
+                raise RuntimeError(f"not a supported {self.machine.kind}")
+            for uuid in (required, *extras):
+                if client.services.get_characteristic(uuid) is not None:
+                    await client.start_notify(uuid, handler(uuid))
+            self._set("connected")
+            last = time.monotonic()
+            while client.is_connected and not self.is_paused():
+                if time.monotonic() - last > STALE_AFTER:
+                    log.warning("%s: no data for %ss, reconnecting", self.machine.name, STALE_AFTER)
+                    break
+                await asyncio.sleep(0.5)
+        self._set("disconnected")
+        await asyncio.sleep(1)
