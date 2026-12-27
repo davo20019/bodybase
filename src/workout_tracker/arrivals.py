@@ -1,4 +1,4 @@
-"""Says that something new arrived, and when it was measured. Never what it says.
+"""Says that something new arrived, and when it was measured. Never what it says. Also whether a workout is running.
 
 Versions come from the content of the stored records, not from file dates: the phone saves the same files again
 every hour, and that is not news. Reads only, and keeps nothing on disk.
@@ -9,7 +9,7 @@ import json
 from contextlib import closing
 from datetime import datetime
 
-from . import glucose, live, pressure, ring, watch, weight
+from . import coach, glucose, live, pressure, ring, watch, weight
 from .config import data_dir
 
 NIGHT = 3600  # seconds; shorter night recordings are tests
@@ -96,7 +96,17 @@ def _night(recordings, slept):
     return out
 
 
-def current():
+def workout_now(now=None):
+    """The same rule as the coach's signal: running from the first 20 seconds of movement, and through short pauses."""
+    return "running" if coach.signal(now)["active"] else "ended"
+
+
+def current(now=None):
+    """Every kind of record, and the one state. "workout" is the finished ones, "workout_now" is whether one is running."""
+    return records() | {"workout_now": {"value": workout_now(now)}}
+
+
+def records():
     """{kind: {"version", "measured_until"}} for every kind that has data."""
     recordings, (workouts, slept) = list(_recordings()), _database()
     found = {"night": _night(recordings, slept), "watch_recording": [(record, at) for record, _, at, *_ in recordings], "workout": workouts}

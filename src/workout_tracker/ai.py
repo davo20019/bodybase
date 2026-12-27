@@ -216,7 +216,8 @@ _resources = {ARRIVALS, WORKOUT}  # what can be subscribed to
 
 @server.resource(ARRIVALS, name="arrivals", mime_type="application/json")
 def arrived() -> str:
-    """Which kinds of data exist, a version that changes when one changes, and when its newest record was measured. No values."""
+    """Which kinds of data exist, a version that changes when one changes, and when its newest record was measured. No values.
+    "workout_now" is different: it says running or ended."""
     return json.dumps(arrivals.current())
 
 
@@ -274,14 +275,16 @@ async def _tell(uri):
 
 
 async def follow_workout():
-    """Tell the subscriber when a workout starts, goes on and ends. Runs until cancelled."""
+    """Tell the subscribers when a workout starts, goes on and ends. Runs until cancelled."""
     told = None
     while True:
-        if WORKOUT in _subscribed:
+        if _subscribed:
             try:
                 now = await anyio.to_thread.run_sync(coach.signal)
                 if told is not None and now != told:
                     await _tell(WORKOUT)
+                    if now["active"] != told["active"]:  # at once: music that starts late isn't much use
+                        await _tell(ARRIVALS)
                 told = now
             except (OSError, sqlite3.Error):
                 pass  # busy: look again next time
@@ -295,11 +298,11 @@ async def announce():
         try:
             touched = await anyio.to_thread.run_sync(arrivals.stamp)
             if touched != seen:
-                now = await anyio.to_thread.run_sync(arrivals.current)
+                now = await anyio.to_thread.run_sync(arrivals.records)
                 if told is not None and now != told:
                     await anyio.sleep(GATHER)
                     touched = await anyio.to_thread.run_sync(arrivals.stamp)
-                    now = await anyio.to_thread.run_sync(arrivals.current)
+                    now = await anyio.to_thread.run_sync(arrivals.records)
                     if now != told:
                         await _tell(ARRIVALS)
                 seen, told = touched, now

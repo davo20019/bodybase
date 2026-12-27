@@ -130,7 +130,7 @@ def test_a_subscriber_hears_each_beat_once(monkeypatch):
             heard.append(uri)
     monkeypatch.setattr(ai, "CHECK", 0)
     monkeypatch.setattr(ai, "_subscribed", {ai.WORKOUT: Session()})
-    monkeypatch.setattr(ai.coach, "signal", lambda: {"beat": next(beats, 3)})
+    monkeypatch.setattr(ai.coach, "signal", lambda: {"active": True, "beat": next(beats, 3)})
 
     async def go():
         with anyio.move_on_after(.5):

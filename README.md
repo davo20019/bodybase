@@ -212,7 +212,7 @@ Bodybase runs no language model and makes no calls to a provider. The agent you 
 
 ### Updates
 
-Clients that support subscriptions can listen to `bodybase://arrivals`. `bodybase://workout` changes when a workout starts, every 150 seconds and when it ends, so an assistant can coach without being asked. Notifications contain no health values. The client can request details separately. For a short message, `bodybase://latest/blood_sugar`, `bodybase://latest/blood_pressure` and `bodybase://latest/weight` each give the newest reading as one sentence.
+Clients that support subscriptions can listen to `bodybase://arrivals`. Its `workout_now` is `running` or `ended`, so an assistant can start music with a workout: it changes after 20 seconds of movement, and 60 seconds (bike) or 120 seconds (treadmill) after the last. `bodybase://workout` changes when a workout starts, every 150 seconds and when it ends, so an assistant can coach without being asked. Notifications contain no health values. The client can request details separately. For a short message, `bodybase://latest/blood_sugar`, `bodybase://latest/blood_pressure` and `bodybase://latest/weight` each give the newest reading as one sentence.
 
 <details>
 <summary>AIDaemon configuration</summary>

@@ -32,34 +32,34 @@ def weigh(home, kg, at=AT):
 
 
 def test_no_data_is_an_empty_answer(home):
-    assert arrivals.current() == {}
+    assert arrivals.current() == {"workout_now": {"value": "ended"}}
 
 
 def test_new_corrected_and_removed_records_change_only_their_kind(home):
     put(home, "glucose", "1.json", {"kind": "glucose-v1", "at": AT, "mg_dl": 123, "when": None, "source": "manual"})
     put(home, "pressure", "1.json", {"kind": "pressure-v1", "at": AT, "systolic": 121, "diastolic": 77})
     weigh(home, 71.23)
-    first = arrivals.current()
+    first = arrivals.records()
     assert set(first) == {"weight", "blood_sugar", "blood_pressure"}
     weigh(home, 71.23)  # the same again, in a new file
-    assert arrivals.current() == first
+    assert arrivals.records() == first
     weigh(home, 72.34)
-    second = arrivals.current()
+    second = arrivals.records()
     assert second["weight"]["version"] != first["weight"]["version"] and second["blood_sugar"] == first["blood_sugar"]
     weigh(home, 73.45, AT - 86_400_000)  # an old import is news, but its date doesn't move
-    third = arrivals.current()
+    third = arrivals.records()
     assert third["weight"]["version"] != second["weight"]["version"]
     assert third["weight"]["measured_until"] == second["weight"]["measured_until"]
     (home / "weight" / f"{AT - 86_400_000}.json").unlink()
-    assert arrivals.current() == second
+    assert arrivals.records() == second
     arrivals._files.clear()  # as after a restart
-    assert arrivals.current() == second
+    assert arrivals.records() == second
 
 
 def test_no_health_value_is_shown(home):
     weigh(home, 71.23)
     put(home, "pressure", "1.json", {"kind": "pressure-v1", "at": AT, "systolic": 121, "diastolic": 77})
-    for entry in arrivals.current().values():
+    for entry in arrivals.records().values():
         assert set(entry) == {"version", "measured_until"}
         assert len(entry["version"]) == 32 and int(entry["version"], 16)
         assert time.strptime(entry["measured_until"], "%Y-%m-%dT%H:%M:%S%z")
@@ -70,30 +70,50 @@ def test_a_workout_arrives_when_it_ends(home):
     store = Store(home.parent / "home/workouts.db")
     w = store.start(Machine("bike", "TEST"), AT / 1000)
     store.add(w, AT / 1000 + 1, {})
-    assert arrivals.current() == {}
+    assert arrivals.records() == {}
     store.finish(w, AT / 1000 + 600, {})
-    first = arrivals.current()
+    first = arrivals.records()
     assert set(first) == {"workout"}
     health.save(store.db, {"sleep": [{"session_end_time": "2026-01-02T07:00:00+00:00", "duration_seconds": 3600, "stages": []}]})
-    assert arrivals.current()["workout"] == first["workout"] and "night" in arrivals.current()
+    assert arrivals.records()["workout"] == first["workout"] and "night" in arrivals.records()
     store.discard(w)
-    assert "workout" not in arrivals.current()
+    assert "workout" not in arrivals.records()
 
 
 def test_a_night_arrives_when_it_ends_and_hourly_checks_are_not_news(home):
     part(home / "sessions", 0, ["0 -1 0 1 5"])
-    first = arrivals.current()
+    first = arrivals.records()
     assert set(first) == {"watch_recording"}
     part(home / "sessions", 1, [f"{4000 * NS} -1 0 1 5", f"{4001 * NS} -2 0 1"])
-    done = arrivals.current()
+    done = arrivals.records()
     assert done["watch_recording"]["version"] != first["watch_recording"]["version"] and "night" in done
     put(home, "health", "1-oxygen-check.json", {"kind": "oxygen-check", "start": AT, "end": AT + 1, "count": 0})
-    assert arrivals.current() == done
+    assert arrivals.records() == done
     put(home, "health", "1-stage.json", {"kind": "stage", "start": AT, "end": AT + 1, "records": [[AT, "light", AT + 60_000]]})
-    slept = arrivals.current()
+    slept = arrivals.records()
     assert slept["night"]["version"] != done["night"]["version"]
     put(home, "health", "1-stage.json", {"kind": "stage", "start": AT, "end": AT + 9, "records": [[AT, "light", AT + 60_000]]})
-    assert arrivals.current() == slept
+    assert arrivals.records() == slept
+
+
+def test_whether_a_workout_is_running(home):
+    (home.parent / "home").mkdir(exist_ok=True)
+    store, start = Store(home.parent / "home/workouts.db"), AT / 1000
+    w = store.start(Machine("bike", "TEST"), start)
+
+    def value(second):
+        arrivals._files.clear()  # nothing is remembered, so a restarted server says the same
+        return arrivals.current(start + second)["workout_now"]
+    seen = []
+    for t in range(0, 200):
+        if t < 100 or 140 <= t < 180:  # a pause of 40 seconds
+            store.add(w, start + t, {"cadence_rpm": 60})
+        seen.append(value(t)["value"])
+    first = seen.index("running")
+    assert 19 <= first <= 21 and set(seen[first:]) == {"running"}
+    assert value(239) == {"value": "running"} and value(240) == {"value": "ended"}  # the last movement was at 179
+    store.finish(w, start + 179, {})
+    assert value(241) == {"value": "ended"} and "workout" in arrivals.current()
 
 
 def test_the_library_still_has_the_private_part_we_use():
@@ -161,3 +181,42 @@ def test_a_real_client_hears_once_per_change(home):
         assert p.stderr.read() == ""
     finally:
         p.kill()
+
+
+def test_a_workout_start_and_end_are_announced_at_once(home):
+    """Without the wait that gathers a sync into one announcement."""
+    pytest.importorskip("mcp")
+    import anyio
+    from workout_tracker import ai
+    (home.parent / "home").mkdir(exist_ok=True)
+    store = Store(home.parent / "home/workouts.db")
+    heard = []
+
+    class Session:
+        async def send_resource_updated(self, uri):
+            heard.append((uri, json.loads(ai.arrived())["workout_now"]["value"]))
+
+    async def go():
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(ai.follow_workout)
+            tasks.start_soon(ai.announce)
+            await anyio.sleep(.3)
+            w, now = store.start(Machine("bike", "TEST"), time.time() - 30), time.time()
+            for t in range(31):
+                store.add(w, now - 30 + t, {"cadence_rpm": 60})
+            await anyio.sleep(.4)
+            assert heard == [(ai.ARRIVALS, "running")]
+            store.finish(w, now, {})
+            await anyio.sleep(.3)
+            assert heard[1] == (ai.ARRIVALS, "ended")
+            tasks.cancel_scope.cancel()
+    before = ai.CHECK, ai.GATHER, dict(ai._subscribed)
+    ai.CHECK, ai.GATHER = .05, 5
+    ai._subscribed.clear()
+    ai._subscribed[ai.ARRIVALS] = Session()
+    try:
+        anyio.run(go)
+    finally:
+        ai.CHECK, ai.GATHER = before[:2]
+        ai._subscribed.clear()
+        ai._subscribed.update(before[2])
