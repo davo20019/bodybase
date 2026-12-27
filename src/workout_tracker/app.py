@@ -9,6 +9,7 @@ import threading
 import time
 from logging.handlers import RotatingFileHandler
 
+from workout_tracker import updates
 import rumps
 from CoreBluetooth import CBManager
 
@@ -44,10 +45,18 @@ class App(rumps.App):
                      rumps.MenuItem("Strength", callback=lambda _: self.open_page("strength")), self.backup, *tv, None, self.toggle,
                      rumps.MenuItem("Open data folder", callback=self.open_data),
                      rumps.MenuItem("Quit", callback=self.on_quit)]
+        self.update = rumps.MenuItem("Bodybase releases", callback=lambda _: subprocess.Popen(["/usr/bin/open", updates.RELEASES]))
+        self.menu.add(self.update)
+        self.update._menuitem.setHidden_(True)
+        self.available = None
+        updates.automatic(lambda message: setattr(self, "available", message))
         self.refresh(None)
         rumps.Timer(self.refresh, 1).start()
 
     def refresh(self, _):
+        if self.available:
+            self.update.title = self.available.split(". https")[0]
+            self.update._menuitem.setHidden_(False)
         denied = CBManager.authorization() in (1, 2)
         self.bluetooth._menuitem.setHidden_(not denied)
         current = None

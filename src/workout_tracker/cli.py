@@ -17,14 +17,20 @@ async def scan(seconds):
 
 def main():
     ap = argparse.ArgumentParser(prog="workout-tracker")
-    ap.add_argument("command", choices=["list", "scan", "run", "pair-tv", "sleep-setup", "mcp", "export", "nights"], nargs="?", default="list")
+    ap.add_argument("command", choices=["list", "scan", "run", "pair-tv", "sleep-setup", "mcp", "export", "nights", "updates"], nargs="?", default="list")
     ap.add_argument("--meal-analysis", action="store_true",
                     help="Enable meal photo and estimate tools on the Bodybase MCP server")
+    ap.add_argument("--automatic", choices=["on","off"],help="Enable or disable daily GitHub release checks")
     args = ap.parse_args()
+    if args.automatic and args.command != "updates":
+        ap.error("--automatic requires updates")
     command = args.command
     if args.meal_analysis and command != "mcp":
         ap.error("--meal-analysis requires the mcp command")
-    if command == "scan":
+    if command == "updates":
+        from . import updates
+        print(updates.command(args.automatic))
+    elif command == "scan":
         asyncio.run(scan(15))
     elif command == "pair-tv":
         from .tv import pair
@@ -50,6 +56,8 @@ def main():
     elif command == "run":
         from .service import Service
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+        from . import updates
+        updates.automatic(print)
         asyncio.run(Service(config.load()).run())
     else:
         # Read-only on purpose: the app may be recording with this database right now.

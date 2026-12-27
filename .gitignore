@@ -165,3 +165,4 @@ integrations/*/target/
 integrations/*/Cargo.lock
 /integrations/aidaemon-meals/ci/target/
 /integrations/aidaemon-meals/ci/Cargo.lock
+!/CHANGELOG.md
