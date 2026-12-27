@@ -26,28 +26,15 @@
   #totals { display: flex; flex-wrap: wrap; gap: 0 5vw; margin-top: 2.5vh; font-size: max(8.5vh, 20px); font-weight: 500; line-height: 1.2; }
   #note { margin-top: 1vh; font-size: max(6vh, 18px); color: var(--soft); }
   .rest #tip, .strength #tip, .strength #ridge { display: none; }
-  #map, #road, #credit, #ahead { display: none; }
-  .route #map { display: block; position: absolute; inset: 0; background: var(--field); }
+  #map, #credit, #ahead { display: none; }
   .me { width: 4.4vh; height: 4.4vh; border-radius: 50%; background: var(--ink); border: .8vh solid var(--field); }
-  .route main { background: linear-gradient(color-mix(in srgb, var(--field) 85%, transparent), color-mix(in srgb, var(--field) 55%, transparent) 22%, transparent 38%); padding-top: 3vh; }
-  .route #now, .route #now.four { --big: min(17vh, 9.6vw); justify-content: flex-start; gap: 5.5vw; }
-  .route #now span { font-size: 5vh; margin-top: .6vh; color: var(--ink); }
-  .route #now { text-shadow: 0 0 1.5vh var(--field); }
-  .route #totals { display: none; } .route #note { position: absolute; top: 34vh; color: var(--ink); }
-  .route #road { display: block; position: absolute; z-index: 1; left: 4vw; right: 4vw; bottom: 21vh; font-size: 5.6vh; font-weight: 600; line-height: 1.15; text-shadow: 0 0 .5vh var(--field), 0 0 1.5vh var(--field), 0 0 2.5vh var(--field); }
-  .route #ridge { z-index: 1; height: 17vh; background: color-mix(in srgb, var(--field) 80%, transparent); } .route #ahead { display: inline; fill: #fff6e6; opacity: .35; }
-  .route #tip { z-index: 2; }
-  .route #credit { display: block; position: absolute; z-index: 2; right: 1vw; bottom: .6vh; font-size: 1.9vh; }
-  .route.flat #map, .route.flat #credit { display: none; } .route.flat main { background: none; padding-top: 4.5vh; }
-  .route.flat #now { --big: min(31vh, 17.4vw); justify-content: space-between; gap: 2vw; } .route.flat #now.four { --big: min(23vh, 12.6vw); }
-  .route.flat #now span { font-size: 7.5vh; margin-top: 1.4vh; color: var(--soft); }
-  .route.flat #road { bottom: 27vh; font-size: 7vh; text-shadow: none; } .route.flat #note { top: 48vh; }
   /* A ride or walk: one thing to read at the top, three small numbers that never move below it. */
   #awake { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: -2; }
   #cover { position: fixed; inset: 0; z-index: -1; background: var(--field); }
   #ride { display: none; }
   .live #ride { display: grid; height: 100%; grid-template-rows: auto 1fr auto 17vh; }
   #kind { font-size: max(6.5vh, 18px); font-weight: 500; line-height: 1.1; }
+  #road { font-size: max(5vh, 16px); line-height: 1.2; color: var(--soft); } #road:empty { display: none; }
   .live #title, .live #now, .live #totals, .live #note { display: none; }
   #say { align-self: center; max-width: 63vw; font-weight: 700; line-height: 1.08; letter-spacing: -.02em; font-size: min(12.5vh, 6.6vw); text-wrap: balance; }
   #say.long { font-size: min(9.6vh, 5vw); }
@@ -64,6 +51,18 @@
   #three span { display: block; margin-top: .8vh; font-size: max(5.2vh, 16px); color: var(--soft); white-space: nowrap; }
   #three .heart b { color: #ffa08c; }
   .live #ridge { height: 13vh; } .live #hill { fill: color-mix(in srgb, var(--soft) 26%, var(--field)); } .live #tip { display: none; }
+  /* On a route, the hills along the bottom are the route's own: bright behind you, faint ahead. */
+  .route #ahead { display: inline; fill: color-mix(in srgb, var(--soft) 26%, var(--field)); } .route #hill { fill: var(--ridge); } .route #tip { display: block; z-index: 2; }
+  .route #say { font-size: min(11vh, 5.8vw); } .route #say.long { font-size: min(8.6vh, 4.5vw); }
+  .route #say.clock { font-size: min(34vh, 21vw); } .route #say.clock.hours { font-size: min(25vh, 15vw); }
+  .route #map { display: block; position: absolute; inset: 0; visibility: hidden; }
+  /* Where 3D works, the view of the trail takes the place of the figure. */
+  .map #map, .map #credit { display: block; visibility: visible; } .map #mover { display: none; }
+  .map main { background: linear-gradient(color-mix(in srgb, var(--field) 88%, transparent), color-mix(in srgb, var(--field) 60%, transparent) 26%, transparent 42%, transparent 52%, color-mix(in srgb, var(--field) 88%, transparent) 74%, var(--field) 88%); }
+  .map #say, .map #say.long, .map #say.clock, .map #say.clock.hours { align-self: start; margin-top: 1.5vh; max-width: 92vw; font-size: min(8vh, 4.4vw); line-height: 1.1; }
+  .map #say.clock, .map #say.clock.hours { font-size: min(17vh, 10vw); }
+  .map #ridge, .map #tip { z-index: 2; }
+  .map #credit { position: absolute; z-index: 2; right: 1vw; bottom: .6vh; font-size: 1.9vh; }
   #lift { display: none; } .strength #lift { display: flex; height: 100%; gap: 4vw; align-items: center; }
   #lift div { flex: 1.35; } #lift svg { position: static; flex: 1; height: 82vh; }
   #lift h1 { font-size: min(15vh, 7vw); } #lift b { display: block; font-size: min(36vh, 20vw); line-height: 1; letter-spacing: -.02em; }
@@ -79,7 +78,7 @@
 <div id="map"></div>
 <main>
   <section id="lift"><div><h1 id="move"></h1><b id="goal"></b><p id="what"></p><p id="cue"></p></div><svg id="fig" aria-hidden="true"></svg></section>
-  <section id="ride"><div id="kind"></div><div id="say" role="status"></div><div id="three"></div><svg id="mover" viewBox="30 8 150 182" aria-hidden="true"></svg></section>
+  <section id="ride"><div><div id="kind"></div><div id="road"></div></div><div id="say" role="status"></div><div id="three"></div><svg id="mover" viewBox="30 8 150 182" aria-hidden="true"></svg></section>
   <h1 id="title"></h1>
   <div id="now"></div>
   <div id="totals"></div>
@@ -87,7 +86,6 @@
 </main>
 <svg id="ridge" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ahead"></path><path id="hill"></path></svg>
 <div id="tip"></div>
-<div id="road"></div>
 <div id="credit">Route © OpenStreetMap contributors. Photos: USGS. Elevation: Terrain Tiles on AWS.</div>
 <script src="/figure.js"></script>
 <script src="/rider.js"></script>
@@ -150,10 +148,14 @@ function stayAwake(on) {
   if (on === v.paused) on ? v.play().catch(() => {}) : v.pause();
 }
 
-function showRide(w) {
-  document.body.className = `${w.kind} live`;
+function showLive(w) {
+  const r = w.route;
+  if (r) Route.show(r, $("map"));
+  // Many TVs can't draw 3D. They show the figure instead, and so does every screen until the map is ready.
+  document.body.className = `${w.kind} live${r ? " route" : ""}${r && ["ok", "tile-error"].includes(Route.status) ? " map" : ""}`;
   const n = w.now, dash = "–", paused = has(w.saves_in);
-  $("kind").textContent = w.kind === "bike" ? "Bike ride" : "Treadmill walk";
+  $("kind").textContent = r ? `${w.kind === "bike" ? "Riding" : "Walking"} ${trail(r)}` : w.kind === "bike" ? "Bike ride" : "Treadmill walk";
+  $("road").textContent = r ? ahead(r) : "";
   const words = paused ? `Paused. Saving in ${clock(Math.max(w.saves_in, 0))}.` : w.coach;
   $("say").textContent = words || clock(w.moving_s);
   $("say").className = !words ? w.moving_s >= 3600 ? "clock hours" : "clock" : words.length > 45 ? "long" : "";
@@ -170,46 +172,25 @@ function showRide(w) {
     last.firstChild.insertAdjacentHTML("afterbegin", '<svg id="heart" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 22C5 16 0 11.500 0 6.500 0 2.500 3 0 6.300 0 8.700 0 10.900 1.300 12 3.400 13.100 1.300 15.300 0 17.700 0 21 0 24 2.500 24 6.500 24 11.500 19 16 12 22Z"/></svg>');
   }
   Mover.show($("mover"), w.kind, paused ? { heart_rate: n.heart_rate } : n);
-  drawRidge(w.ridge, w.kind);
-}
-
-function showLive(w) {
-  if (!w.route) return showRide(w);
-  document.body.className = w.kind;
-  $("title").textContent = "";
-  const n = w.now, unit = metric ? "km/h" : "mph", dash = "–";
-  const items = w.kind === "bike"
-    ? [[has(n.power_w) ? Math.round(n.power_w) : dash, "watts"],
-       [has(n.cadence_rpm) ? Math.round(n.cadence_rpm) : dash, "rpm"]]
-    : [[has(n.speed_kmh) ? speed(n.speed_kmh) : dash, unit],
-       [has(n.incline_pct) ? `${Math.round(n.incline_pct)}%` : dash, "incline"]];
-  if (has(n.heart_rate)) items.push([Math.round(n.heart_rate), "bpm"]);
-  items.unshift([clock(w.moving_s), "time"]);
-  // Four numbers, or an hour on the clock, need smaller type to fit.
-  $("now").className = items.length > 3 || w.moving_s >= 3600 ? "four" : "";
-  fill($("now"), items, big);
-  const t = totals(w);
-  fill($("totals"), t, plain);
-  $("note").textContent = has(w.saves_in) ? `Paused, saving in ${clock(Math.max(w.saves_in, 0))}` : w.coach || "";
-  Route.show(w.route, $("map"));
-  // Many TVs can't draw 3D. They keep the big numbers, with the route's hills below.
-  document.body.className += ["no-webgl", "failed"].includes(Route.status) ? " route flat" : " route";
-  drawRoute(w.route);
+  r ? drawRoute(r) : drawRidge(w.ridge, w.kind);
 }
 
 const far = m => metric ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} miles`;
-function drawRoute(r) {
+const trail = r => r.name.split(": ")[r.id === "blue-ridge" ? 0 : 1];
+function ahead(r) {
   const left = r.length_m - r.position_m, g = Math.round(r.grade_pct);
-  const slope = g >= 1 ? `, ${g}% uphill` : g <= -1 ? `, ${-g}% downhill` : ", flat";
-  $("road").textContent = r.finished && left <= 0 ? `You made it! ${r.name}` : `${r.name.split(": ")[r.id === "blue-ridge" ? 0 : 1]}, ${far(left)} to go${slope}`;
-  if (!Route.route || Route.route.id !== r.id) return;
+  if (r.finished && left <= 0) return "You made it to the end!";
+  return `${far(left)} to go, ${g >= 1 ? `${g}% uphill` : g <= -1 ? `${-g}% downhill` : "flat"}`;
+}
+function drawRoute(r) {
+  if (!Route.route || Route.route.id !== r.id) { $("ahead").setAttribute("d", ""); $("hill").setAttribute("d", ""); $("tip").hidden = true; return; }
   const pts = Route.route.points, high = Math.max(...pts.map(p => p[2])), low = Math.min(...pts.map(p => p[2]));
   const y = h => 92 - (h - low) / (high - low) * 78, x = r.position_m / r.length_m * 1000;
   const some = pts.map((p, i) => [i / (pts.length - 1) * 1000, y(p[2])]).filter((_, i) => i % 3 === 0 || i === pts.length - 1);
   $("ahead").setAttribute("d", `M0,100 L${some.map(p => p.join()).join(" L")} L1000,100 Z`);
   const past = [...some.filter(p => p[0] < x), [x, y(r.elevation_m)]];
   $("hill").setAttribute("d", `M0,100 L${past.map(p => p.join()).join(" L")} L${x},100 Z`);
-  $("tip").hidden = false; $("tip").style.left = `${x / 10}vw`; $("tip").style.top = `${83 + y(r.elevation_m) * .17}vh`;
+  $("tip").hidden = false; $("tip").style.left = `${x / 10}vw`; $("tip").style.top = `${87 + y(r.elevation_m) * .13}vh`;
 }
 
 function showStrength(s) {
@@ -248,7 +229,7 @@ async function tick() {
     version = s.page;
     metric = s.units === "km";
     s.live ? showLive(s.live) : s.strength ? showStrength(s.strength) : showRest(s.last, s.week, s.coach);
-    if (!s.live || s.live.route) Mover.hide();
+    if (!s.live) Mover.hide();
     stayAwake(!!(s.live || s.strength));
     failures = 0;
   } catch {
