@@ -4,6 +4,7 @@ Run from the root. Never display the contents of a finding. Manual review still
 matters, especially for plausible values copied into code or documentation.
 """
 from pathlib import PurePosixPath
+import hashlib
 import re
 import subprocess
 import sys
@@ -19,6 +20,8 @@ PINNED = {
     'src/workout_tracker/routes/acadia.json': '0d8133ecf0e924e4f712270b371b0d841a4ae37e',
     'src/workout_tracker/routes/blue-ridge.json': 'ab3bc268b6b3c45756cd0a26d07441d552401187',
     'src/workout_tracker/routes/grand-canyon.json': '2d2cc082926bc3945ad83301eb8ab176f3ec66ff',
+    # Ten seconds of plain black, made with ffmpeg. No camera, no sound.
+    'src/workout_tracker/static/still.mp4': '604531eb19045d2b531a77c9234b9239665d3a78',
     'src/workout_tracker/static/maplibre-gl.js': 'eb76da6a7e782d558e7f88b20c4e8c9ed2f75233',
     'src/workout_tracker/static/maplibre-gl.css': 'aa4f4650fdf926d084d170399123c2de9244bf53',
 }
@@ -31,8 +34,13 @@ PUBLIC = {
     'pulse/night-phone/app/src/main/assets/notices/flutter_roche_accu_chek_ble-MIT.txt',
     'pulse/night-phone/app/src/main/assets/notices/renpho-escs20m-MIT.txt',
     'pulse/morning.html', 'pulse/review.html',
+    *(f'integrations/aidaemon-meals/{name}' for name in
+      ('README.md', 'Cargo.toml', 'src/main.rs', 'install.py', 'verify.py')),
     *(f'src/workout_tracker/static/{name}.html' for name in ('history','routes','strength','tv')),
 }
+AIR11 = 'pulse/night-phone/app/src/main/java/dev/loor/night/Air11.java'
+GROUP = 'a5f6ed3cab1c9d28a1e9a3697cf26421' \
+        '0e2ace36b90395860a6fcbd06bb7babc'
 SENSITIVE = re.compile(
     rb'-----BEGIN [A-Z ]*PRIVATE KEY-----|/Users/[a-zA-Z0-9_.-]+/|\b(?:[a-fA-F0-9]{64}|[A-Za-z0-9+/]{160,}={0,2})\b'
     rb'|\b(?:gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[a-zA-Z0-9_]{30,}|sk-[a-zA-Z0-9_-]{32,})'
@@ -94,6 +102,10 @@ def inspect(history=None):
                 # Public classifier checksum documented for reproducibility.
                 data=data.replace(b'10c95ea3eb9a7bb4cb8bddf6feb02325'
                                   b'0381008177ac162ce169694d05c317de', b'')
+            if paths=={AIR11}:
+                # The public 2048-bit group of RFC 5054, and only that number.
+                data=re.sub(rb'"([0-9A-F]{512})"', lambda m: b'""'
+                            if hashlib.sha256(m[1]).hexdigest()==GROUP else m[0], data)
             if SENSITIVE.search(data):
                 findings.update(paths)
     return sorted(findings)

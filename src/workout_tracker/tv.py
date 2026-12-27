@@ -13,6 +13,7 @@ import time
 
 import pychromecast
 from androidtvremote2 import AndroidTVRemote
+from pychromecast import dial
 from pychromecast.controllers.dashcast import APP_NAMESPACE, DashCastController
 
 from . import config
@@ -22,7 +23,9 @@ VIEWER = "84912283"  # DashCast, a free Cast app that shows a web page
 HOME_SCREENS = {"com.google.android.tvlauncher", "com.google.android.apps.tv.launcherx",
                 "com.google.android.leanbacklauncher",
                 "com.google.android.backdrop"}  # the last one is the screensaver
+CAST = "com.google.android.apps.mediashell"  # what the TV calls the app in front while it shows a Cast page
 RETRY_AFTER = 20     # seconds between looks at a TV that was in use
+LAUNCH_WAIT = 45     # seconds; a TV that was asleep can need more than the library's 10
 CLOSE_AFTER = 180    # seconds the summary stays up after a workout
 
 
@@ -49,6 +52,7 @@ def _wait(condition, seconds):
 class Tv:
     def __init__(self, name, port, seen, flag=None):
         self.flag = flag  # a file that remembers, across restarts, that we opened the page
+        self.address = flag and flag.with_name("tv-address")  # where the TV was last found
         self.name, self.port, self.seen = name, port, seen  # seen: address -> last page request
         self._opened, self.busy_with = bool(flag and flag.exists()), ""
 
@@ -64,16 +68,42 @@ class Tv:
         elif self.flag:
             self.flag.unlink(missing_ok=True)
 
+    def _remembered(self):
+        """The TV at its last address, if it is still the one there. Some TVs at times announce only an IPv6
+        address, which the Cast library ignores, though they still answer at their usual one."""
+        try:
+            host = self.address.read_text().strip() if self.address else ""
+        except OSError:
+            return None
+        found = dial.get_device_info(host, timeout=5) if host else None
+        if not found or found.friendly_name != self.name:
+            return None
+        return pychromecast.get_chromecast_from_host((host, 8009, found.uuid, found.model_name, found.friendly_name), timeout=10)
+
     def _find(self):
-        casts, browser = pychromecast.get_listed_chromecasts(friendly_names=[self.name], discovery_timeout=10)
-        if not casts:
-            browser.stop_discovery()
-            return None, None
-        casts[0].wait(timeout=10)
-        return casts[0], browser
+        cast, browser = self._remembered(), None
+        if cast is None:
+            casts, browser = pychromecast.get_listed_chromecasts(friendly_names=[self.name], discovery_timeout=10)
+            if not casts:
+                browser.stop_discovery()
+                return None, None
+            cast = casts[0]
+        try:
+            cast.wait(timeout=10)
+        except Exception:
+            self._leave(cast, browser)
+            raise
+        if self.address:
+            self.address.write_text(cast.cast_info.host)
+        return cast, browser
 
     def showing(self, host):
         return time.time() - self.seen.get(host, 0) < 10
+
+    async def in_front(self, host):
+        """A TV that just woke can load the page and still show its home screen. If it won't say, assume it's fine."""
+        on, app = await self.status(host)
+        return on is None or bool(on) and app in (CAST, None)
 
     async def status(self, host):
         r = remote(host)
@@ -101,7 +131,7 @@ class Tv:
             return False
         try:
             host = cast.cast_info.host
-            if self.showing(host):
+            if self.showing(host) and await self.in_front(host):
                 return True
             if not force:
                 for wait in (0, settle) if settle else (0,):
@@ -115,6 +145,9 @@ class Tv:
             await asyncio.to_thread(self._open, cast, host)
             self.opened = self.showing(host)
             self.busy_with = ""
+            if self.opened and not await self.in_front(host):  # tried again later, unless the TV is in use by then
+                log.info("TV: page loaded behind the home screen")
+                return False
             log.info("TV: page %s", "open" if self.opened else "did not load")
             return self.opened
         finally:
@@ -127,7 +160,7 @@ class Tv:
             time.sleep(2)
         viewer = DashCastController()
         cast.register_handler(viewer)
-        cast.start_app(VIEWER)
+        cast.start_app(VIEWER, timeout=LAUNCH_WAIT)
         if not _wait(lambda: cast.app_id == VIEWER and APP_NAMESPACE in (cast.status.namespaces or []), 25):
             return
         time.sleep(2)  # it says it's ready slightly before it is
@@ -155,7 +188,8 @@ class Tv:
     @staticmethod
     def _leave(cast, browser):
         cast.disconnect(timeout=5)
-        browser.stop_discovery()
+        if browser:
+            browser.stop_discovery()
 
 
 class AutoShow:

@@ -42,19 +42,44 @@
   .route.flat #now { --big: min(31vh, 17.4vw); justify-content: space-between; gap: 2vw; } .route.flat #now.four { --big: min(23vh, 12.6vw); }
   .route.flat #now span { font-size: 7.5vh; margin-top: 1.4vh; color: var(--soft); }
   .route.flat #road { bottom: 27vh; font-size: 7vh; text-shadow: none; } .route.flat #note { top: 48vh; }
+  /* A ride or walk: one thing to read at the top, three small numbers that never move below it. */
+  #awake { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: -2; }
+  #cover { position: fixed; inset: 0; z-index: -1; background: var(--field); }
+  #ride { display: none; }
+  .live #ride { display: grid; height: 100%; grid-template-rows: auto 1fr auto 17vh; }
+  #kind { font-size: max(6.5vh, 18px); font-weight: 500; line-height: 1.1; }
+  .live #title, .live #now, .live #totals, .live #note { display: none; }
+  #say { align-self: center; max-width: 63vw; font-weight: 700; line-height: 1.08; letter-spacing: -.02em; font-size: min(12.5vh, 6.6vw); text-wrap: balance; }
+  #say.long { font-size: min(9.6vh, 5vw); }
+  #say.clock { max-width: none; font-size: min(40vh, 24vw); line-height: .9; } #say.clock.hours { font-size: min(27vh, 16vw); }
+  #mover { position: absolute; inset: 5vh 4vw auto auto; width: 27vw; height: 50vh; }
+  #mover * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  #mover .limb { stroke: var(--ink); stroke-width: 11; } #mover .torso { stroke-width: 15; } #mover .arm { stroke-width: 8; }
+  #mover .far { stroke: color-mix(in srgb, var(--ink) 45%, var(--field)); }
+  #mover .head { fill: var(--ink); }
+  #mover .machine { stroke: color-mix(in srgb, var(--soft) 55%, var(--field)); stroke-width: 6; } #mover .thin { stroke-width: 4; }
+  #heart { position: static; display: inline-block; width: .62em; height: .62em; margin-right: .18em; fill: currentColor; }
+  #three { display: grid; grid-template-columns: 1fr 1.15fr .85fr; gap: 3vw; align-items: end; }
+  #three b { display: block; font-size: min(15vh, 8.2vw); line-height: 1; letter-spacing: -.01em; white-space: nowrap; }
+  #three span { display: block; margin-top: .8vh; font-size: max(5.2vh, 16px); color: var(--soft); white-space: nowrap; }
+  #three .heart b { color: #ffa08c; }
+  .live #ridge { height: 13vh; } .live #hill { fill: color-mix(in srgb, var(--soft) 26%, var(--field)); } .live #tip { display: none; }
   #lift { display: none; } .strength #lift { display: flex; height: 100%; gap: 4vw; align-items: center; }
   #lift div { flex: 1.35; } #lift svg { position: static; flex: 1; height: 82vh; }
   #lift h1 { font-size: min(15vh, 7vw); } #lift b { display: block; font-size: min(36vh, 20vw); line-height: 1; letter-spacing: -.02em; }
   #lift p { font-size: min(8vh, 4.2vw); line-height: 1.2; } #lift p + p { margin-top: 2.5vh; color: var(--soft); font-size: min(6vh, 3.3vw); }
   @media (max-aspect-ratio: 1/1) {
     #now, #now.four { flex-wrap: wrap; justify-content: flex-start; gap: 3vh 8vw; --big: 24vw; }
+    #mover { display: none; } #say { max-width: none; }
     #now span, #totals { font-size: 6.5vw; } #note { font-size: 5vw; } h1 { font-size: 12vw; }
   }
 </style>
 <body class="bike rest">
+<video id="awake" src="/still.mp4" muted loop playsinline hidden aria-hidden="true"></video><div id="cover"></div>
 <div id="map"></div>
 <main>
   <section id="lift"><div><h1 id="move"></h1><b id="goal"></b><p id="what"></p><p id="cue"></p></div><svg id="fig" aria-hidden="true"></svg></section>
+  <section id="ride"><div id="kind"></div><div id="say" role="status"></div><div id="three"></div><svg id="mover" viewBox="30 8 150 182" aria-hidden="true"></svg></section>
   <h1 id="title"></h1>
   <div id="now"></div>
   <div id="totals"></div>
@@ -65,6 +90,7 @@
 <div id="road"></div>
 <div id="credit">Route © OpenStreetMap contributors. Photos: USGS. Elevation: Terrain Tiles on AWS.</div>
 <script src="/figure.js"></script>
+<script src="/rider.js"></script>
 <script src="/route.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -117,7 +143,38 @@ function totals(w) {
   return out;
 }
 
+// Many TVs start their screensaver over a still page. A blank, silent video behind it keeps them on during a workout.
+function stayAwake(on) {
+  const v = $("awake");
+  v.hidden = !on;
+  if (on === v.paused) on ? v.play().catch(() => {}) : v.pause();
+}
+
+function showRide(w) {
+  document.body.className = `${w.kind} live`;
+  const n = w.now, dash = "–", paused = has(w.saves_in);
+  $("kind").textContent = w.kind === "bike" ? "Bike ride" : "Treadmill walk";
+  const words = paused ? `Paused. Saving in ${clock(Math.max(w.saves_in, 0))}.` : w.coach;
+  $("say").textContent = words || clock(w.moving_s);
+  $("say").className = !words ? w.moving_s >= 3600 ? "clock hours" : "clock" : words.length > 45 ? "long" : "";
+  const effort = w.kind === "bike" ? [has(n.power_w) ? Math.round(n.power_w) : dash, "watts"]
+    : [has(n.speed_kmh) ? speed(n.speed_kmh) : dash, `${metric ? "km/h" : "mph"}${n.incline_pct ? `, ${Math.round(n.incline_pct)}% incline` : ""}`];
+  const [far, unit] = distance(w.distance_m).split(" ");
+  // The clock moves to the first place while there is something to read. The other two stay where they are.
+  const items = [words ? [clock(w.moving_s), "time"] : effort, [far, unit]];
+  if (has(n.heart_rate)) items.push([Math.round(n.heart_rate), "heart rate"]);
+  fill($("three"), items, big);
+  if (items[2]) {
+    const last = $("three").lastChild;
+    last.className = "heart";
+    last.firstChild.insertAdjacentHTML("afterbegin", '<svg id="heart" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 22C5 16 0 11.500 0 6.500 0 2.500 3 0 6.300 0 8.700 0 10.900 1.300 12 3.400 13.100 1.300 15.300 0 17.700 0 21 0 24 2.500 24 6.500 24 11.500 19 16 12 22Z"/></svg>');
+  }
+  Mover.show($("mover"), w.kind, paused ? { heart_rate: n.heart_rate } : n);
+  drawRidge(w.ridge, w.kind);
+}
+
 function showLive(w) {
+  if (!w.route) return showRide(w);
   document.body.className = w.kind;
   $("title").textContent = "";
   const n = w.now, unit = metric ? "km/h" : "mph", dash = "–";
@@ -133,8 +190,7 @@ function showLive(w) {
   fill($("now"), items, big);
   const t = totals(w);
   fill($("totals"), t, plain);
-  $("note").textContent = has(w.saves_in) ? `Paused, saving in ${clock(Math.max(w.saves_in, 0))}` : "";
-  if (!w.route) return drawRidge(w.ridge, w.kind);
+  $("note").textContent = has(w.saves_in) ? `Paused, saving in ${clock(Math.max(w.saves_in, 0))}` : w.coach || "";
   Route.show(w.route, $("map"));
   // Many TVs can't draw 3D. They keep the big numbers, with the route's hills below.
   document.body.className += ["no-webgl", "failed"].includes(Route.status) ? " route flat" : " route";
@@ -170,10 +226,10 @@ function showStrength(s) {
   figure($("fig"), e.id);
 }
 
-function showRest(w, week) {
+function showRest(w, week, coach) {
   document.body.className = `${w ? w.kind : "bike"} rest`;
   $("now").replaceChildren();
-  $("title").textContent = "Start moving to record";
+  $("title").textContent = coach || "Start moving to record";
   if (!w) { $("totals").replaceChildren(); $("note").textContent = ""; drawRidge([], "bike"); return; }
   const day = new Date(w.started_at * 1000).toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" });
   const t = [`Last ${w.kind === "bike" ? "ride" : "walk"}: ${clock(w.moving_s)}`, ...totals(w)];
@@ -191,7 +247,9 @@ async function tick() {
     if (version && s.page !== version) return location.reload();  // the tracker was updated
     version = s.page;
     metric = s.units === "km";
-    s.live ? showLive(s.live) : s.strength ? showStrength(s.strength) : showRest(s.last, s.week);
+    s.live ? showLive(s.live) : s.strength ? showStrength(s.strength) : showRest(s.last, s.week, s.coach);
+    if (!s.live || s.live.route) Mover.hide();
+    stayAwake(!!(s.live || s.strength));
     failures = 0;
   } catch {
     if (++failures >= 4) $("note").textContent = "Lost connection to the tracker. Check that the Mac is on.";

@@ -1,0 +1,15 @@
+[package]
+name = "aidaemon-bodybase-meals"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+aidaemon-core = { path = "../../../aidaemon/crates/aidaemon-core" }
+aidaemon-providers = { path = "../../../aidaemon/crates/aidaemon-providers", features = ["chatgpt-login"] }
+aidaemon-secrets = { path = "../../../aidaemon/crates/aidaemon-secrets", default-features = false }
+tokio = { version = "1", features = ["full"] }
+toml = "1.2"
+serde_json = "1"
+anyhow = "1"
+[profile.dev]
+debug = 0
+incremental = false
