@@ -63,7 +63,8 @@ jobs:
         with:
           name: community-unsigned
           path: unsigned
-      - run: sdkmanager "build-tools;36.0.0"
+      - run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
       - name: Sign community apps and verify signer and checksums
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

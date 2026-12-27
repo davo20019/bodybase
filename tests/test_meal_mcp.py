@@ -29,7 +29,7 @@ cli.main()
 class Client:
     def __init__(self, home, enable=True):
         self.p = subprocess.Popen([sys.executable,'-c',SERVER,str(home),*(['--meal-analysis'] if enable else [])],stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+            stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
         self.lines = queue.Queue()
         self.events = queue.Queue()
         self.index = 0

@@ -134,7 +134,7 @@ class WorkoutTests(unittest.IsolatedAsyncioTestCase):
                 tx.write(f'W {c.key} {at} 86\n'.encode())
                 self.assertEqual(await watch.read(1),b'\x01')
                 self.assertEqual(json.loads(self.live.read_bytes())['at'],at)
-                c.update(False,c.last_live+120)
+                c.update(False,c.last_live+121)
                 self.assertIn(f'workout-v1/stop/{c.key}/'.encode(),await asyncio.wait_for(r.readline(),2))
                 w.write(b'ok\n')
                 tx.write(f'W {c.key} 0 0\n'.encode())

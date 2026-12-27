@@ -95,8 +95,8 @@ def test_legacy_db_and_overlapping_sessions(tmp_path):
     db=sqlite3.connect(path)
     db.executescript("""CREATE TABLE workouts(id,kind,started_at,ended_at);
         CREATE TABLE samples(workout_id,t,heart_rate);
-        INSERT INTO workouts VALUES(1,'bike',0,100),(2,'bike',199,300);""")
-    db.executemany('INSERT INTO samples VALUES (1,?,?)',[(t,130 if t<=100 else 110) for t in range(90,226)])
+        INSERT INTO workouts VALUES(1,'bike',1700000000,1700000100),(2,'bike',1700000199,1700000300);""")
+    db.executemany('INSERT INTO samples VALUES (1,?,?)',[(1700000000+t,130 if t<=100 else 110) for t in range(90,226)])
     db.commit()
     db.close()
     before=path.read_bytes()

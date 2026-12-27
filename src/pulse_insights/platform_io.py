@@ -105,9 +105,12 @@ def private_file(path):
     token = sec.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
     allowed = {sec.ConvertSidToStringSid(sec.GetTokenInformation(token, sec.TokenUser)[0]),
                'S-1-5-18', 'S-1-5-32-544'}  # SYSTEM, Administrators
-    acl = sec.GetFileSecurity(str(path), sec.DACL_SECURITY_INFORMATION).GetSecurityDescriptorDacl()
-    if acl is None:
+    info = sec.GetFileSecurity(str(path), sec.DACL_SECURITY_INFORMATION | sec.OWNER_SECURITY_INFORMATION)
+    acl = info.GetSecurityDescriptorDacl()
+    if acl is None or sec.ConvertSidToStringSid(info.GetSecurityDescriptorOwner()) not in allowed:
         return False
+    # Python's private folders grant access to OWNER RIGHTS, meaning the owner checked above.
+    allowed.add('S-1-3-4')
     for i in range(acl.GetAceCount()):
         header, _, sid = acl.GetAce(i)
         if header[0] != sec.ACCESS_DENIED_ACE_TYPE and sec.ConvertSidToStringSid(sid) not in allowed:
