@@ -104,3 +104,53 @@ def test_watch_pulse_is_used_only_while_fresh(tmp_path):
     s._reading(BIKE, T0 + 9, r)
     assert not s._resting()
     assert [x["heart_rate"] for x in store.samples(1)] == [111, None]
+
+
+def test_watch_pulse_over_wifi_needs_no_bluetooth(tmp_path):
+    import json
+    from conftest import T0, replay
+    from workout_tracker.config import Config
+    from workout_tracker.service import Service
+    from workout_tracker.sessions import Session
+    from workout_tracker.store import Store
+    s = Service(Config([BIKE]), tmp_path / "w.db")
+    s.pulse_file = tmp_path / "live-pulse.json"
+    store = Store(s.db_path)
+    s.sessions = {BIKE.name: Session(BIKE, store, T0)}
+    r = next(r for _, r in replay(BIKE) if r["cadence_rpm"]) | {"heart_rate": 70}  # the hand sensors
+
+    def second(t, at=None, bpm=None, kind="live-pulse-v1"):
+        if at:
+            s.pulse_file.write_text(json.dumps({"kind": kind, "at": int(at * 1000), "bpm": bpm}))
+        s._wifi_heart_rate(t)
+        s._reading(BIKE, t, r)
+
+    second(T0, T0, 100)           # not working out yet, so not looked at
+    second(T0 + 1, T0 + 1, 101)
+    second(T0 + 7)                # the watch went quiet
+    second(T0 + 8, T0 + 2, 102)   # too old
+    second(T0 + 9, T0 + 9, 103, "something else")
+    second(T0 + 10, T0 + 10, 0)
+    s.pulse_file.write_text("{")
+    second(T0 + 11)
+    second(T0 + 12, T0 + 12, 104)
+    assert [x["heart_rate"] for x in store.samples(1)] == [70, 101, 70, 70, 70, 70, 70, 104]
+
+
+def test_newest_watch_pulse_wins_and_a_pause_ignores_it(tmp_path):
+    import json
+    from types import SimpleNamespace
+    from conftest import T0
+    from workout_tracker.config import Config
+    from workout_tracker.service import Service
+    s = Service(Config([BIKE]), tmp_path / "w.db")
+    s.pulse_file = tmp_path / "live-pulse.json"
+    s.sessions = {"x": SimpleNamespace(active=True)}
+    s.pulse_file.write_text(json.dumps({"kind": "live-pulse-v1", "at": T0 * 1000, "bpm": 100}))
+    s._heart_rate(None, T0 + 1, {"heart_rate": 111})  # Bluetooth, a second newer
+    s._wifi_heart_rate(T0 + 1)
+    assert s.pulse == (T0 + 1, 111)
+    s.pause()
+    s.pulse_file.write_text(json.dumps({"kind": "live-pulse-v1", "at": (T0 + 2) * 1000, "bpm": 100}))
+    s._wifi_heart_rate(T0 + 2)
+    assert s.pulse == (0, None)

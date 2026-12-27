@@ -63,6 +63,7 @@ Support depends on the model, firmware, permissions and data shared by each sour
 | RENPHO R-Q002 bike | Speed, cadence, resistance, power, distance and energy | Tested with this model. The tracker reads notifications and never controls the bike. |
 | Treadmill with FitShow FS-BT-C1 | Speed, incline, distance, energy and available pulse | Step count is inferred from an undocumented field. The tracker never controls the belt. |
 | Other Bluetooth FTMS equipment | Supported fields reported by the machine | Compatibility varies. Scan before configuring. |
+| Workout Pulse on a Galaxy Watch, over Wi-Fi | Workout pulse and follow-up samples, with nothing to tap | Set up **Automatic workout heart rate** in the [Pulse guide](pulse/README.md#automatic-workout-heart-rate). It starts and stops with each workout. |
 | Bluetooth heart rate watch or strap | Workout pulse and available follow-up samples | Set `heart_rate` to the advertised name. Keep sharing for 125 seconds after exercise. |
 | Galaxy Watch8 with Workout Pulse | Overnight pulse, motion, light, wrist contact, supported beat intervals and skin temperature | Spot oxygen and finger-contact ECG are separate, manual recordings. |
 | Android phone with Pulse Night | Sound scores, optional replay audio and supported Samsung Health or Health Connect data | The microphone starts manually. Available sleep, HRV, oxygen, breathing and temperature detail varies. |

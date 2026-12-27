@@ -4,7 +4,7 @@ import logging
 import time
 from types import SimpleNamespace
 
-from . import backup, strength, web
+from . import backup, strength, watch, web
 from .ble import Monitor
 from .config import Machine, data_dir
 from .sessions import Session
@@ -29,6 +29,7 @@ class Service:
         self.auto_show = self.loop = None
         self.monitors = [Monitor(m, self._reading, self.is_paused) for m in config.machines]
         self.watch, self.pulse = None, (0, None)
+        self.pulse_file, self.wifi_at = watch.LIVE, 0
         if config.heart_rate:
             self.watch = Monitor(Machine("heart_rate", config.heart_rate), self._heart_rate, self._resting)
 
@@ -51,6 +52,19 @@ class Service:
             return
         self.pulse = t, reading["heart_rate"]
         self.followup.sample(t, self.pulse[1])
+
+    def _wifi_heart_rate(self, now):
+        """The watch can also send its pulse over Wi-Fi, by itself. Used only during a workout and just after."""
+        if self._resting():
+            return
+        got = watch.live_pulse(self.pulse_file)
+        if got and got[0] > self.wifi_at and -2 <= now - got[0] <= WATCH_FRESH:
+            self.wifi_at = got[0]
+            if got[0] > self.pulse[0]:
+                self._heart_rate(None, got[0], {"heart_rate": got[1]})
+
+    def on_wifi(self):
+        return time.time() - self.wifi_at <= WATCH_FRESH
 
     def _reading(self, machine, t, reading):
         at, bpm = self.pulse
@@ -119,6 +133,7 @@ class Service:
                 else:
                     s.tick(time.time())
             now = time.time()
+            self._wifi_heart_rate(now)
             lifting = strength.active_id(self.db_path, now)
             if lifting:
                 self.followup.reset()

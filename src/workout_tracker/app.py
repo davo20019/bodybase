@@ -58,7 +58,7 @@ class App(rumps.App):
             if started:
                 current = f"{report.ICON[m.machine.kind]} {report.clock(time.time() - started)}"
         if self.service.watch:
-            status = self.service.watch.status
+            status = "connected over Wi-Fi" if self.service.on_wifi() else self.service.watch.status
             self.watch.title = f"❤️ Heart rate: {'waiting for a workout' if status == 'paused' else status}"
         if not self.service.monitors:
             current = "⚠️"

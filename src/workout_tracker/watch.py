@@ -15,6 +15,20 @@ from .config import data_dir
 FOLDER = Path.home() / "Library/Application Support/Workout Pulse/sessions"
 HEART, ACCELEROMETER, LIGHT, OFF_BODY = 21, 1, 5, 34  # Android sensor types
 VERSION = 1  # of the cached summaries
+LIVE = FOLDER.parent / "live-pulse.json"  # the newest heart rate the watch sent over Wi-Fi during a workout
+
+
+def live_pulse(path=LIVE):
+    """(time measured, beats per minute), or None. The file stays after a workout, so check the time."""
+    try:
+        with open(path, "rb") as f:
+            r = json.loads(f.read(1000))
+        at, bpm = r["at"], r["bpm"]
+        if r["kind"] == "live-pulse-v1" and type(at) is int and type(bpm) is int and 20 <= bpm <= 250:
+            return at / 1000, bpm
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        pass
+    return None
 
 
 def _folder(session, base):
