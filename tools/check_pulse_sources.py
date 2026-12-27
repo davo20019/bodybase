@@ -26,6 +26,8 @@ PINNED = {
     'src/workout_tracker/static/maplibre-gl.css': 'aa4f4650fdf926d084d170399123c2de9244bf53',
 }
 PUBLIC = {
+    'CONTRIBUTING.md', 'SECURITY.md', '.github/pull_request_template.md',
+    '.github/ISSUE_TEMPLATE/bug_report.md', '.github/ISSUE_TEMPLATE/feature_request.md',
     ".github/workflows/release.yml", "CHANGELOG.md",
     ".github/workflows/ci.yml", ".github/dependabot.yml",
     '.gitignore', 'LICENSE', 'pyproject.toml', 'README.md', 'pulse/README.md',

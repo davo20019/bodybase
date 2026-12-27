@@ -1,16 +1,16 @@
 # Bodybase
 
-Bodybase is an open-source, self-hosted toolkit for tracking workouts, sleep and home measurements. A Mac records bike rides and treadmill walks automatically. Optional watch and phone apps add overnight recordings, sound events and home measurements. The Mac calculates trends locally. You can review them yourself or connect an AI assistant through a MCP server that can read your data and show a short message during a workout.
+Bodybase is an open-source, self-hosted toolkit for tracking workouts, sleep and home measurements. Your computer records bike rides and treadmill walks automatically. Optional watch and phone apps add overnight recordings, sound events and home measurements. It calculates trends locally. You can review them yourself or connect an AI assistant through an MCP server that can read your data and show a short message during a workout.
 
-[Quick start](#quick-start-on-macos) · [Devices](#devices-and-data-sources) · [Night recording](#record-a-night) · [Metrics](#read-the-results) · [MCP](#connect-an-ai-assistant) · [Privacy](#privacy-and-storage)
+[macOS](#quick-start-on-macos) · [Linux and Windows](#linux-and-windows) · [Releases](#releases-and-updates) · [Devices](#devices-and-data-sources) · [Night recording](#record-a-night) · [Metrics](#read-the-results) · [MCP](#connect-an-ai-assistant) · [Privacy](#privacy-and-storage)
 
 ## Choose a starting point
 
 | I want to… | Start here |
 | --- | --- |
-| Track a bike or treadmill | Install **Workout Tracker** on the Mac. A phone and watch are optional. |
-| Record sleep and review a timeline | Build **Workout Pulse** for Wear OS and use **Pulse Night** on the Mac. Add the Android companion for sound events and Samsung imports. |
-| Sync a cuff, meter or scale | Pair **Pulse Night** on Android with the Mac, then open **Health data**. |
+| Track a bike or treadmill | Install **Workout Tracker** on your computer. A phone and watch are optional. |
+| Record sleep and review a timeline | Build **Workout Pulse** for Wear OS and use **Pulse Night** on your computer. Add the Android companion for sound events and Samsung imports. |
+| Sync a cuff, meter or scale | Pair **Pulse Night** on Android with your computer, then open **Health data**. |
 | Analyze existing data with an AI client | Start the local [Bodybase MCP server](#connect-an-ai-assistant). No API key or AI service is required for the dashboard. |
 
 The project is called Bodybase. The menu bar app, command and workout data directory retain the **Workout Tracker** name for compatibility.
@@ -52,11 +52,50 @@ Start moving and look for the active session in the menu bar. The tracker saves 
 
 - **Other fitness apps** may need exclusive Bluetooth access. Choose **Pause tracking** to disconnect. Tracking resumes after three hours or when you select **Resume tracking**.
 - **Removing the app** with `packaging/uninstall.sh` leaves your workouts and settings in place.
-- **Other platforms** can try `workout-tracker run`. The menu bar app and Pulse Night launcher require macOS. The Linux workout service has limited testing.
+
+## Linux and Windows
+
+The terminal service, web dashboard, private night viewer, phone and watch receivers and MCP server have experimental cross-platform support. The menu bar app, Swift launcher, login agents and macOS notifications remain Mac-only. Device Bluetooth behavior, sleep policies and automatic startup need verification on each system.
+
+Use the source ZIP or a checkout. On Linux install Python 3.13 with venv support and BlueZ for local Bluetooth. From the repository root run
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[ai,pulse,tv]'
+workout-tracker list
+```
+
+On Windows use Python 3.13 or later for private directory permissions. Use an NTFS folder in your user account. In PowerShell run
+
+```powershell
+$env:PYTHONUTF8 = "1"
+py -3.13 -m venv .venv
+$env:Path = "$PWD\.venv\Scripts;$env:Path"
+python -m pip install -e ".[ai,pulse,tv]"
+workout-tracker list
+```
+
+Use these default locations for configuration and data. Keep them on a private local filesystem.
+
+| Host | Tracker folder containing config.toml | Pulse archive |
+| --- | --- | --- |
+| Linux | `~/.local/share/workout-tracker` | `~/.local/share/workout-pulse` |
+| Windows | `%LOCALAPPDATA%\Bodybase\Workout Tracker` | `%LOCALAPPDATA%\Bodybase\Workout Pulse` |
+
+On Linux an absolute `XDG_DATA_HOME` replaces `~/.local/share`. For custom locations set `WORKOUT_TRACKER_HOME` and `BODYBASE_PULSE_HOME` consistently for every process. Keep the data roots outside the checkout.
+
+Run `workout-tracker scan`, [configure the machine](#configure-a-machine) in the tracker folder above and run `workout-tracker run`. For overnight tracking [pair your devices](#set-up-once), then run `python pulse/host.py` in a separate activated terminal. Run `python pulse/review.py` to open the private browser view. Keep the host awake during collection. If testing only the browser, skip the tracker, Bluetooth and pairing steps.
+
+## Releases and updates
+
+[Releases](https://github.com/davo20019/bodybase/releases) use a shared version and list the corresponding phone and watch builds. Choose the portable source ZIP for a complete setup. The Python wheel alone omits the Pulse scripts. Verify SHA256SUMS before installation. See [the changelog](CHANGELOG.md), [contributing and release checks](CONTRIBUTING.md) and [security guidance](SECURITY.md).
+
+Run `workout-tracker updates` for a one-time check. Use `workout-tracker updates --automatic on` to enable daily checks on the next tracker launch or `--automatic off` to disable them. The tracker requests public release metadata from GitHub without including your data. A newer version appears in the terminal or Mac menu. Installation stays manual.
 
 ## Devices and data sources
 
-Support depends on the model, firmware, permissions and data shared by each source. The Android apps are developer builds. See the [build and pairing prerequisites](pulse/BUILD.md) for the separately licensed Samsung SDKs, local assets and signing requirements.
+Support depends on the model, firmware, permissions and data shared by each source. Community Android builds use standard platform features. Private SDK builds add direct Samsung features. See the [build and pairing prerequisites](pulse/BUILD.md) for the separately licensed Samsung SDKs, local assets and signing requirements.
 
 | Source | What Bodybase records | Limits and setup |
 | --- | --- | --- |
@@ -94,7 +133,7 @@ Route maps load imagery from USGS and AWS. Those services can see the browser’
 ### Set up once
 
 1. Follow the [companion build guide](pulse/BUILD.md). The watch and phone projects use JDK 17 and Android SDK 36. The Mac launcher is optional.
-2. For a watch, run **Install Workout Pulse.command** in `pulse/` and choose Wi-Fi pairing. This provisions the receiver and saves its local address. Wireless debugging is only needed for setup and updates.
+2. For a watch, place the signed `WorkoutPulse.apk` in `pulse/`, install Android platform tools, then run `python install_watch.py` there and choose Wi-Fi pairing. This provisions the receiver and saves its local address. Wireless debugging is only needed for setup and updates.
 3. Install the signed phone app. From `pulse/` run `python host.py --address YOUR_LAN_IPV4 --pair-phone` on your computer. Open the generated PNG locally. It contains the address and public TLS certificate. Keep the separate eight-digit code private. It expires after 20 minutes.
 4. Start `python host.py` to run both receivers on the configured address. Skip this if they are already running. In Pulse Night choose **Scan receiver QR**, scan your computer’s image, check the address and enter the code. The app’s **Mac** label refers to your paired computer on all platforms. Existing installations keep their pairing.
 
@@ -207,7 +246,7 @@ The watch retains unacknowledged batches. The phone can queue readings locally u
 | [src/workout_tracker](src/workout_tracker) | Workout recording, local web dashboard, home readings and MCP |
 | [src/pulse_insights](src/pulse_insights) | Shared overnight and post-workout calculations |
 | [pulse/wear](pulse/wear) · [pulse/night-phone](pulse/night-phone) | Wear OS and Android applications |
-| [pulse](pulse) · [pulse/desktop](pulse/desktop) | Mac receivers, report generator, dashboard and native launcher |
+| [pulse](pulse) · [pulse/desktop](pulse/desktop) | Host receivers, report generator, dashboard and native launcher |
 
 Run the following from the repository root with the virtual environment active.
 

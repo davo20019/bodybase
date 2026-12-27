@@ -43,7 +43,7 @@ def install(target):
     if 'Success' not in result:
         raise RuntimeError(result)
     print('Installed. Bluetooth live pulse is available on the watch.')
-    if input('Pair Wi-Fi and recording with this Mac? [Y/n] ').strip().lower()!='n':
+    if input('Pair Wi-Fi and recording with this computer? [Y/n] ').strip().lower()!='n':
         pair_wifi(target)
     if input("Allow this app to keep running with the screen off? Uses more power. [y/N] ").strip().lower()=='y':
         print(watch('shell','cmd','deviceidle','whitelist','+'+APP))
@@ -56,18 +56,18 @@ def pair_wifi(target):
         host=sock.getsockname()[0]
     _,cert,token=credentials(HOME)
     provision(target,host,cert,token)
-    print('Open Receive on Mac.command and use Wi-Fi on the watch.')
+    print('Run python host.py if the receivers are not already running. Use Wi-Fi on the watch.')
 
 
 def main():
     if not APK.exists() or not shutil.which("adb"):
         raise RuntimeError("WorkoutPulse.apk or Android platform tools missing.")
-    print('Workout Pulse    /    Mac to watch installation\n')
+    print('Workout Pulse    /    Computer to watch installation\n')
     print('Connect both to the same trusted home Wi-Fi. Leave the Pixel paired normally.')
     print('Watch → Settings → About watch → Software information → tap Software version 5 times.')
     print('In Settings → Developer options, enable ADB debugging and Wireless debugging.')
     print('Choose Pair new device. Keep that screen open. Enter the pairing code only here.')
-    pair = input('Pairing IP:port (Return if already paired with this Mac): ').strip()
+    pair = input('Pairing IP:port (Return if already paired with this computer): ').strip()
     host = None
     if pair:
         pair = address(pair)
