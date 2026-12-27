@@ -5,7 +5,8 @@ import android.util.Base64;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import org.json.JSONObject;
+import java.util.List;
+import org.json.*;
 
 final class MealQueue {
     private static File dir(Context c){return new File(c.getNoBackupFilesDir(),"meals");}
@@ -16,11 +17,13 @@ final class MealQueue {
     static boolean contains(Context c,String id){return new File(dir(c),id+".json").exists();}
     static boolean owns(Context c, File f){return dir(c).equals(f.getParentFile());}
 
-    static void enqueue(Context c,String id,long at,String note,byte[] jpeg)throws Exception{
+    static void enqueue(Context c,String id,long at,String note,List<byte[]> jpegs)throws Exception{
         File parent=dir(c);
         if(!parent.isDirectory()&&!parent.mkdirs())throw new IOException();
-        String msg=new JSONObject().put("kind","meal-v1").put("id",id)
-            .put("at",at).put("note",note).put("jpeg",Base64.encodeToString(jpeg,Base64.NO_WRAP)).toString();
+        JSONArray photos=new JSONArray();
+        for(byte[] jpeg:jpegs)photos.put(Base64.encodeToString(jpeg,Base64.NO_WRAP));
+        String msg=new JSONObject().put("kind","meal-v2").put("id",id)
+            .put("at",at).put("note",note).put("jpegs",photos).toString();
         File tmp=File.createTempFile("upload-",".tmp",parent);
         try{
             try(FileOutputStream stream=new FileOutputStream(tmp)){

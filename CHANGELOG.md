@@ -7,4 +7,5 @@
 - Add experimental Linux and Windows hosting with platform-specific data folders and a combined receiver command.
 - Pair phones by scanning a local QR and entering a separate code. Existing pairings remain stored on the phone.
 - Build community apps without licensed Samsung libraries. Import the sound model on the phone when needed.
+- Log a meal with up to four photos and typed or spoken notes. Speech is turned into text on the phone. Notes from this version are shared with the meal agent you connect; older notes stay private. Keep the labels of usual foods for one-tap logging.
 - Add optional daily release notifications, synthetic tests and a draft release process with signed APKs and checksums.

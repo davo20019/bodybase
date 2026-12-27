@@ -115,6 +115,27 @@ def test_agent_handoff(tmp_path):
         one.close()
         two.close()
 
+
+def test_several_photos_with_note(tmp_path):
+    client=Client(tmp_path)
+    try:
+        jpegs=[]
+        for color in ('red','blue'):
+            img=io.BytesIO()
+            Image.new('RGB',(64,64),color).save(img,'JPEG')
+            jpegs.append(base64.b64encode(img.getvalue()).decode())
+        for kind,note,types in (('meal-v2','half left, "extra" cheese',['image','image','text']),('meal-v2','',['image','image'])):
+            key=str(uuid.uuid4())
+            meal_store.store(tmp_path,dict(id=key,kind=kind,at=1670000000000,note=note,jpegs=jpegs))
+            token=client.call('claim_meal',meal_id=key)['structuredContent']['token']
+            content=client.call('get_meal_photo',meal_id=key,token=token)['content']
+            assert [c['type'] for c in content]==types
+            if note:
+                assert json.loads(content[-1]['text'])==dict(owner_note=note)
+    finally:
+        client.close()
+
+
 MEAL_TOOLS = {'list_pending_meals','claim_meal','get_meal_photo','release_meal','save_meal_analysis'}
 
 

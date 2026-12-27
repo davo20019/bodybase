@@ -25,7 +25,7 @@ def save(root, data):
     if isinstance(data,dict) and data.get('kind')=='cpap-v1':
         import cpap
         return cpap.store(root,data)
-    if isinstance(data,dict) and data.get('kind')=='meal-v1':
+    if isinstance(data,dict) and data.get('kind') in meal_store.KINDS:
         return meal_store.store(root,data)
     if isinstance(data,dict) and data.get('kind')=='breathing-v1':
         from breath_compare import store_check

@@ -47,7 +47,7 @@
   <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.mealcamera" android:exported="false" android:grantUriPermissions="true">
     <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/meal_paths"/>
   </provider>
-  <activity android:name=".MealActivity" android:label="BodyReadout · Meal" android:exported="true" android:windowSoftInputMode="adjustResize">
+  <activity android:name=".MealActivity" android:label="BodyReadout · Meal" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize">
     <intent-filter>
       <action android:name="android.intent.action.SEND"/>
       <category android:name="android.intent.category.DEFAULT"/>

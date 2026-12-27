@@ -16,7 +16,18 @@ const MealView=(()=>{
  function draw(m){
    current=m
    const n=m.nutrition
-   el('mealPhoto').src='meal-photo/'+m.id
+   const show=i=>{
+     el('mealPhoto').src='meal-photo/'+m.id+'/'+i
+     el('mealPhoto').alt=m.photos>1?'Your meal, photo '+(i+1)+' of '+m.photos:'Your meal'
+     ;[...el('mealThumbs').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+   }
+   el('mealThumbs').hidden=!(m.photos>1)
+   el('mealThumbs').replaceChildren(...Array.from({length:m.photos>1?m.photos:0},(_,i)=>{
+     const b=document.createElement('button'),img=document.createElement('img')
+     b.type='button';b.setAttribute('aria-label','Show photo '+(i+1));img.alt='';img.src='meal-photo/'+m.id+'/'+i
+     b.append(img);b.onclick=()=>show(i);return b
+   }))
+   show(0)
    el('mealTime').textContent=stamp(m.at)
    el('mealFood').textContent=n?.food||({pending:'Waiting for an agent',claimed:'Claimed for analysis'}[m.status]||'Meal')
    el('mealPortion').textContent=n?.portion?'Portion · '+n.portion:''

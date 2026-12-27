@@ -85,7 +85,7 @@ class MealTests(unittest.TestCase):
             self.assertEqual(len(queue.pending(self.home)),1)
             token=queue.claim(self.home,key)['token']
         with self.assertRaises(queue.Conflict):
-            queue.photo(self.home,key,old)
+            queue.materials(self.home,key,old)
         queue.review(self.home,dict(id=key,nutrition=self.food))
         with self.assertRaises(queue.Conflict):
             queue.complete(self.home,key,token,'test','model',self.food)
@@ -95,7 +95,7 @@ class MealTests(unittest.TestCase):
         save(self.home,self.doc)
         key=self.doc['id']
         with self.assertRaises(queue.Conflict):
-            queue.photo(self.home,key,'no token')
+            queue.materials(self.home,key,'no token')
         with self.assertRaises(ValueError):
             queue.claim(self.home,'../glucose')
         token=queue.claim(self.home,key)['token']
@@ -105,6 +105,51 @@ class MealTests(unittest.TestCase):
         self.assertEqual(history(self.home)['meals'][0]['status'],'estimated')
         with self.assertRaises(queue.Conflict):
             queue.claim(self.home,key)
+
+    def several(self, *colors, note='2 slices, whole drink'):
+        jpegs=[]
+        for color in colors:
+            b=io.BytesIO()
+            Image.new('RGB',(160,160),color).save(b,format='JPEG')
+            jpegs.append(base64.b64encode(b.getvalue()).decode())
+        doc=dict(self.doc,kind='meal-v2',jpegs=jpegs,note=note)
+        del doc['jpeg']
+        return doc
+
+    def test_several_photos_and_shared_note(self):
+        doc=self.several('red','green','blue')
+        save(self.home,doc)
+        save(self.home,doc)
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()),['meal.json','photo-2.jpg','photo-3.jpg','photo.jpg'])
+        photos,note=queue.materials(self.home,doc['id'],queue.claim(self.home,doc['id'])['token'])
+        self.assertEqual(note,doc['note'])
+        tones=[Image.open(io.BytesIO(p)).getpixel((9,9)) for p in photos]
+        self.assertEqual([t.index(max(t)) for t in tones],[0,1,2])
+        self.assertEqual(history(self.home,private=True)['meals'][0]['photos'],3)
+        self.assertNotIn(doc['note'],json.dumps(history(self.home)))
+        with self.assertRaises(ValueError):
+            save(self.home,self.several('red','green'))
+
+    def test_reject_bad_photo_sets(self):
+        good=self.several('red')
+        for jpegs in ([],good['jpegs']*5,good['jpegs']+['AA=='],good['jpegs'][0],[None]):
+            with self.assertRaises(ValueError):
+                save(self.home,dict(good,jpegs=jpegs))
+        for extra in (dict(jpeg=good['jpegs'][0]),dict(note='x'*1001)):
+            with self.assertRaises(ValueError):
+                save(self.home,dict(good,**extra))
+        self.assertFalse(self.dest.exists())
+
+    def test_missing_photo_is_not_offered(self):
+        doc=self.several('red','green')
+        save(self.home,doc)
+        (self.dest/'photo-2.jpg').unlink()
+        self.assertEqual(queue.pending(self.home),[])
+
+    def test_older_note_stays_private(self):
+        save(self.home,self.doc)
+        photos,note=queue.materials(self.home,self.doc['id'],queue.claim(self.home,self.doc['id'])['token'])
+        self.assertEqual((len(photos),note),(1,''))
 
     def put(self, minutes, when, value):
         save(self.home,dict(kind='glucose-v1',at=self.at+minutes*MINUTE,mg_dl=value,

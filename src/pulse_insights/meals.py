@@ -57,7 +57,7 @@ def match(meals, readings):
 
 
 def history(home, limit=60, *, private=False):
-    from .meal_store import active
+    from .meal_store import active, photo_count
     from bodyreadout.glucose import readings
     rows = []
     for path in (home/'meals').glob('*'):
@@ -81,7 +81,7 @@ def history(home, limit=60, *, private=False):
             row = dict(at=at, local_time=datetime.fromtimestamp(at/1000).astimezone().isoformat(),
                        status=status, nutrition=result)
             if private:
-                row.update(id=path.name, note=data['note'], provenance=provenance)
+                row.update(id=path.name, note=data['note'], provenance=provenance, photos=photo_count(data))
             rows.append(row)
         except (OSError, ValueError, TypeError, KeyError):
             continue

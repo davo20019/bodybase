@@ -192,7 +192,9 @@ def server(home=HOME):
                     return self.reply(meals.history(home, private=True))
                 if self.path.startswith(prefix+'meal-photo/'):
                     try:
-                        path=meals.folder(home,self.path[len(prefix+'meal-photo/'):])/'photo.jpg'
+                        key,_,index=self.path[len(prefix+'meal-photo/'):].partition('/')
+                        if index not in ('','0','1','2','3'):raise ValueError
+                        path=meals.folder(home,key)/meal_store.photo_name(int(index or 0))
                         if path.is_symlink():raise ValueError
                         return self.reply(path.read_bytes(),jpeg=True)
                     except (OSError,ValueError):return self.reply({},404)

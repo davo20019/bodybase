@@ -2,15 +2,20 @@ from pathlib import Path
 import base64,sys,tempfile,subprocess,time,os,json,uuid,shutil,queue,threading
 from pulse_insights import meal_store,meals
 import io, argparse
-from PIL import Image
+from PIL import Image,ImageDraw
 here=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser()
 mode=parser.add_mutually_exclusive_group(required=True)
 mode.add_argument('--off',action='store_true')
 mode.add_argument('--live-provider',type=Path,help='Explicitly send a generated image using this AIDaemon configuration')
 args=parser.parse_args()
-photo=io.BytesIO()
-Image.new('RGB',(128,128),'gray').save(photo,format='JPEG')
+def picture(lines=(),color='gray'):
+ page=Image.new('RGB',(900,700),color)
+ for i,line in enumerate(lines): ImageDraw.Draw(page).text((40,40+i*90),line,fill='black',font_size=60)
+ out=io.BytesIO()
+ page.save(out,format='JPEG')
+ return base64.b64encode(out.getvalue()).decode()
+label=picture(['Nutrition Facts','1 serving per bottle','Calories 160','Total Fat 3 g','Carbohydrate 5 g','Fiber 1 g','Protein 30 g'],'white')
 with tempfile.TemporaryDirectory() as tmp:
  t=Path(tmp)
  agent=t/'test-agent'
@@ -26,7 +31,8 @@ ai.CHECK,ai.GATHER,meal_mcp.CHECK_SECONDS=.2,.3,.2
 cli.main()
 ''')
  server.chmod(0o700)
- doc=dict(kind='meal-v1',id=str(uuid.uuid4()),at=int(time.time()*1000),note='private-test-note',jpeg=base64.b64encode(photo.getvalue()).decode())
+ doc=dict(kind='meal-v2',id=str(uuid.uuid4()),at=int(time.time()*1000),
+          note='Two bottles of this protein drink and nothing else. private-test-note',jpegs=[label,picture()])
  p=subprocess.Popen([agent,a,server],cwd=t,stdout=subprocess.PIPE,stdin=subprocess.PIPE,stderr=subprocess.PIPE,env=dict(os.environ,BODYREADOUT_HOME=tmp,BODYREADOUT_HEALTH_HOME=tmp),text=True)
  lines=queue.Queue()
  threading.Thread(target=lambda:[lines.put(json.loads(x)) for x in p.stdout],daemon=True).start()
@@ -69,6 +75,8 @@ cli.main()
   assert {e['params']['uri'] for e in events}=={'bodyreadout://arrivals','bodyreadout://meals/pending'}
   result=json.loads((path/'analysis.json').read_text())
   assert result['agent']=='AIDaemon' and 'private-test-note' not in str(result)
+  # Doubling needs both the label photo and the note.
+  assert result['nutrition']['kcal']==320 and result['nutrition']['protein_g']==60, result['nutrition']
   assert len(meals.history(t)['meals'])==1 and not meal_store.pending(t)
   print('Shared session, tools',len(tools),'both notifications, one result',result['nutrition']['food'][:45],result['model'],flush=True)
  finally:

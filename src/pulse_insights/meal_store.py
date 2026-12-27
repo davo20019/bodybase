@@ -15,6 +15,10 @@ from .meals import folder, read, NUTRIENTS
 
 LEASE_SECONDS = 600
 FIELDS = {'food', 'ingredients', 'portion', 'confidence', *NUTRIENTS}
+# meal-v1 has one photo and a note its owner was told stays private. meal-v2 has up to four
+# photos and a note that the phone says is shared with the analysis agent.
+KINDS = ('meal-v1', 'meal-v2')
+MAX_PHOTOS = 4
 CONFIDENCE = ('low','medium','high','unknown')
 
 
@@ -61,54 +65,79 @@ def write(path, data):
             tmp.unlink(missing_ok=True)
 
 
-def store(home, doc):
+def photo_name(index):
+    return 'photo.jpg' if index==0 else f'photo-{index+1}.jpg'
+
+
+def clean(raw):
+    """Decode and re-encode to discard metadata even on nonstandard clients."""
     from PIL import Image
-    if set(doc) != {'kind','id','at','note','jpeg'} or doc['kind']!='meal-v1':
+    try:
+        with Image.open(io.BytesIO(raw),formats=['JPEG']) as im:
+            if min(im.size)<32 or max(im.size)>1600:
+                raise ValueError
+            out=io.BytesIO()
+            pixels = im.convert('RGB')
+            pixels.info.clear()
+            pixels.save(out,format='JPEG',quality=91)
+            return out.getvalue()
+    except (Image.DecompressionBombError, SyntaxError, OSError) as exc:
+        raise ValueError from exc
+
+
+def store(home, doc):
+    single = doc.get('kind')=='meal-v1'
+    if doc.get('kind') not in KINDS or set(doc) != {'kind','id','at','note','jpeg' if single else 'jpegs'}:
         raise ValueError
+    images = [doc['jpeg']] if single else doc['jpegs']
     dest = folder(home,doc['id'])
     if (type(doc['at']) is not int or not 1500000000000 <= doc['at'] <= time.time()*1000+300000
-            or not isinstance(doc['note'],str) or len(doc['note'])>400
-            or not isinstance(doc['jpeg'],str) or len(doc['jpeg'])>3000000):
+            or not isinstance(doc['note'],str) or len(doc['note'])>(400 if single else 1000)
+            or not isinstance(images,list) or not 1<=len(images)<=MAX_PHOTOS
+            or any(not isinstance(i,str) or len(i)>3000000 for i in images)):
         raise ValueError
-    raw = base64.b64decode(doc['jpeg'],validate=True)
+    raws = [base64.b64decode(i,validate=True) for i in images]
+    digests = [hashlib.sha256(raw).hexdigest() for raw in raws]
     meta = dict(kind=doc['kind'], id=doc['id'], at=doc['at'], note=doc['note'],
-                digest=hashlib.sha256(raw).hexdigest())
+                **(dict(digest=digests[0]) if single else dict(digests=digests)))
     dest.parent.mkdir(mode=0o700,exist_ok=True)
     if not dest.exists():
-        # Decode and re-encode to discard metadata even on nonstandard clients.
-        try:
-            with Image.open(io.BytesIO(raw),formats=['JPEG']) as im:
-                if min(im.size)<32 or max(im.size)>1600:
-                    raise ValueError
-                clean=io.BytesIO()
-                pixels = im.convert('RGB')
-                pixels.info.clear()
-                pixels.save(clean,format='JPEG',quality=91)
-        except (Image.DecompressionBombError, SyntaxError, OSError) as exc:
-            raise ValueError from exc
+        # Every photo must be readable before any part of the meal is saved.
+        cleaned = [clean(raw) for raw in raws]
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
-            write(Path(tmp)/'photo.jpg',clean.getvalue())
+            for i, data in enumerate(cleaned):
+                write(Path(tmp)/photo_name(i),data)
             write(Path(tmp)/'meal.json',meta)
             try:
                 os.rename(tmp,dest)
             except OSError:
                 if not dest.exists():
                     raise
-    if read(dest/'meal.json') != meta or not has_photo(dest):
+    if read(dest/'meal.json') != meta:
         raise ValueError
+    metadata(dest)
     durable(dest.parent)
 
 
-def has_photo(path):
-    image = path/'photo.jpg'
+def photo_count(doc):
+    if doc['kind']=='meal-v1':
+        return 1
+    digests = doc.get('digests')
+    if not isinstance(digests,list) or not 1<=len(digests)<=MAX_PHOTOS:
+        raise ValueError
+    return len(digests)
+
+
+def has_photo(path, index):
+    image = path/photo_name(index)
     return not image.is_symlink() and image.is_file() and 0 < image.stat().st_size <= 6_000_000
 
 
 def metadata(path):
     doc = read(path/'meal.json')
-    if (not isinstance(doc,dict) or doc.get('kind') != 'meal-v1' or doc.get('id') != path.name
+    if (not isinstance(doc,dict) or doc.get('kind') not in KINDS or doc.get('id') != path.name
             or type(doc.get('at')) is not int or not 1500000000000 <= doc['at'] <= 4000000000000
-            or not has_photo(path)):
+            or not all(has_photo(path,i) for i in range(photo_count(doc)))):
         raise ValueError
     return doc
 
@@ -187,14 +216,19 @@ def release(home, key, token):
         return dict(released=True)
 
 
-def photo(home, key, token):
+def materials(home, key, token):
+    """The photos of a claimed meal, and its note when the owner was told that agents can read it."""
     with exclusive(home,key) as path:
         require_claim(path,token)
-        with open_photo(path/'photo.jpg') as f:
-            raw = f.read(6_000_001)
-        if len(raw)>6_000_000 or not raw.startswith(b'\xff\xd8') or not raw.endswith(b'\xff\xd9'):
-            raise ValueError
-        return raw
+        doc = metadata(path)
+        photos = []
+        for i in range(photo_count(doc)):
+            with open_photo(path/photo_name(i)) as f:
+                raw = f.read(6_000_001)
+            if len(raw)>6_000_000 or not raw.startswith(b'\xff\xd8') or not raw.endswith(b'\xff\xd9'):
+                raise ValueError
+            photos.append(raw)
+        return photos, doc['note'].strip() if doc['kind']=='meal-v2' else ''
 
 
 def complete(home, key, token, agent, model, nutrition):
