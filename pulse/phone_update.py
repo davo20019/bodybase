@@ -23,7 +23,7 @@ section{border-radius:22px;background:#142233;padding:4px 20px;margin-top:28px}
 <p>Finish any recordings before installing. An update would interrupt a recording.</p>
 <a href="BodyReadoutPhone.apk" download>Download update</a>
 <p>Open the download and choose <b>Update</b>. Your Mac pairing and sync choices carry over.</p>
-<section><p><b>What’s new</b></p>
+<section><p><b>What is new</b></p>
 <p>A new look, in light and dark. It opens on your latest readings. Log a meal with up to four photos, speak your notes, and keep the labels of foods you have often.</p></section>"""
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
