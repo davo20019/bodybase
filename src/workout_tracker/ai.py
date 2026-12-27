@@ -15,7 +15,7 @@ from pulse_insights.workouts import default_db, workouts
 from mcp import MCPError, types
 from mcp.server import MCPServer
 
-from . import arrivals, config, health, glucose, live, night, pressure, routes, strength, watch, weight
+from . import arrivals, config, health, glucose, latest, live, night, pressure, routes, strength, watch, weight
 
 GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbell sessions and, if set up, sleep.
 For training call training_summary first. For overnight patterns use pulse_nights and pulse_trends. Use workout_recovery for post-exercise pulse changes. Use the numbers given and say when data is missing; never fill gaps with guesses.
@@ -191,6 +191,24 @@ _subscribed = None  # this server talks to one assistant over stdio, so there is
 def arrived() -> str:
     """Which kinds of data exist, a version that changes when one changes, and when its newest record was measured. No values."""
     return json.dumps(arrivals.current())
+
+
+@server.resource("bodybase://latest/blood_sugar", name="latest_blood_sugar", mime_type="text/plain")
+def latest_blood_sugar() -> str:
+    """The newest blood sugar reading in one sentence. Empty if there is none."""
+    return latest.blood_sugar()
+
+
+@server.resource("bodybase://latest/blood_pressure", name="latest_blood_pressure", mime_type="text/plain")
+def latest_blood_pressure() -> str:
+    """The newest blood pressure reading in one sentence. Empty if there is none."""
+    return latest.blood_pressure()
+
+
+@server.resource("bodybase://latest/weight", name="latest_weight", mime_type="text/plain")
+def latest_weight() -> str:
+    """The newest weigh-in in one sentence. Empty if there is none."""
+    return latest.body_weight()
 
 
 def _ours(uri):

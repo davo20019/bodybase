@@ -200,7 +200,7 @@ claude mcp add --scope user workouts -- "$PWD/.venv/bin/workout-tracker" mcp
 
 `pulse_nights` and `pulse_trends` read the Mac’s generated summary index. Refresh the report if their results are stale. `sleep_and_recovery` reads separately imported sleep and recovery records. The optional [Health Connect to Webhook](https://github.com/mcnaveen/health-connect-webhook) integration uses `workout-tracker sleep-setup`. Keep the printed token private.
 
-Clients that support subscriptions can listen to `bodybase://arrivals`. Notifications contain no health values. The client can request details separately.
+Clients that support subscriptions can listen to `bodybase://arrivals`. Notifications contain no health values. The client can request details separately. For a short message, `bodybase://latest/blood_sugar`, `bodybase://latest/blood_pressure` and `bodybase://latest/weight` each give the newest reading as one sentence.
 
 <details>
 <summary>AIDaemon configuration</summary>
