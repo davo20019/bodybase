@@ -41,7 +41,7 @@ class ECGTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             wr.already_stored(self.home,b'Q ../bad '+b'a'*64)
         archive.store(self.home,self.blob)
-        with patch('wifi_receiver.os.fsync',side_effect=OSError):
+        with patch('wifi_receiver.sync_dir',side_effect=OSError):
             with self.assertRaises(OSError):
                 wr.already_stored(self.home,self.query)
 
