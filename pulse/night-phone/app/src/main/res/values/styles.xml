@@ -1,18 +1,20 @@
 <resources>
- <style name="NightTheme" parent="android:style/Theme.Material.NoActionBar">
-  <item name="android:windowBackground">#09121E</item>
-  <item name="android:colorAccent">#8FEAD3</item>
-  <item name="android:colorPrimary">#142336</item>
-  <item name="android:colorBackground">#09121E</item>
-  <item name="android:windowSplashScreenBackground">#09121E</item>
+ <style name="NightTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+  <item name="android:windowBackground">@color/page</item>
+  <item name="android:colorBackground">@color/page</item>
+  <item name="android:colorAccent">@color/accent</item>
+  <item name="android:colorPrimary">@color/card</item>
+  <item name="android:fontFamily">@font/atkinson</item>
+  <item name="android:windowSplashScreenBackground">@color/page</item>
   <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo</item>
-  <item name="android:windowLightStatusBar">false</item>
-  <item name="android:windowLightNavigationBar">false</item>
+  <item name="android:windowLightStatusBar">true</item>
+  <item name="android:windowLightNavigationBar">true</item>
   <item name="android:alertDialogTheme">@style/NightDialog</item>
  </style>
- <style name="NightDialog" parent="android:style/Theme.Material.Dialog.Alert">
-  <item name="android:colorAccent">#8FEAD3</item>
-  <item name="android:colorBackground">#162539</item>
+ <style name="NightDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+  <item name="android:colorAccent">@color/accent</item>
+  <item name="android:colorBackground">@color/card</item>
+  <item name="android:fontFamily">@font/atkinson</item>
   <item name="android:windowBackground">@drawable/dialog</item>
   <item name="android:windowMinWidthMinor">92%</item>
  </style>

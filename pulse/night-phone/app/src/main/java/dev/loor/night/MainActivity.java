@@ -21,8 +21,13 @@ public final class MainActivity extends Activity {
         refresh();
     }
     private boolean paired,pairing,styled,red;
-    private TextView status,desc,remote,action,connection,consent,healthHint,previewDetail,session,help;
-    private NightUi.Row sugar,meter,cuff,scale,replay,expiry,watchRow,series,skin,breathing,auto,extrasRow,share;
+    private TextView desc,remote,action,connection,consent,healthHint,previewDetail,session,help;
+    private TextView clockLabel,delivery,deliver,pair;
+    private dev.loor.brand.Digits clock;
+    private LinearLayout connect,questions;
+    private Reading sugarNow,pressureNow,weightNow;
+    private NightUi.Row whose,timing;
+    private NightUi.Row meter,cuff,scale,replay,expiry,watchRow,series,skin,breathing,auto,extrasRow,share;
     private TextView retry;
     private Switch together;
     private EditText pin;
@@ -33,7 +38,7 @@ public final class MainActivity extends Activity {
         if(result!=RESULT_OK||data==null)return;
         if(id==901&&!paired){
             receiver=data.getStringExtra("receiver");
-            scan.setText("Receiver "+receiver.split("\n")[1]+" · Scan again");
+            scan.setText("Code scanned. Tap to scan again");
             pin.setError(null);
         }else if(id==902&&data.getData()!=null){
             new Thread(()->{
@@ -48,10 +53,10 @@ public final class MainActivity extends Activity {
     }
 
     private final Handler h=new Handler(Looper.getMainLooper());
-    private final String[] choices={"Scores only","Snoring clips","Full night"};
-    private final String[] hints={"Save event times and scores without audio.","Keep possible snores with about 5 seconds on either side.","Save all available sound, about 920 MB in 8 hours."};
-    private final String[] titles={"Tonight","Health data","Settings"};
-    private final int[] icons={R.drawable.ic_moon,R.drawable.ic_health,R.drawable.ic_sliders};
+    private final String[] choices={"No audio","Snoring clips","Full night"};
+    private final String[] hints={"Only note when snoring may have happened.","Keep a few seconds around each possible snore.","Keep all the sound, about 920 MB for 8 hours."};
+    private final String[] titles={"Today","Sleep","Settings"};
+    private final int[] icons={R.drawable.ic_health,R.drawable.ic_moon,R.drawable.ic_sliders};
     private final int api=Build.VERSION.SDK_INT;
     private void visible(View v,boolean on){v.setVisibility(on?View.VISIBLE:View.GONE);}
     private void page(int n){
@@ -59,12 +64,12 @@ public final class MainActivity extends Activity {
         for(int i=0;i<3;i++){
             boolean on=i==n;
             visible(screens[i],on);tabs[i].setSelected(on);
-            int color=on?MINT:SOFT;
+            int color=on?INK:SOFT;
             ImageView badge=(ImageView)tabs[i].getChildAt(0);
-            badge.setColorFilter(color);badge.setBackground(u.round(on?0xff1a393e:0,24));
+            badge.setColorFilter(color);badge.setBackground(u.round(on?TINT:0,24));
             ((TextView)tabs[i].getChildAt(1)).setTextColor(color);
         }
-        visible(footer,n==0);refresh();
+        visible(footer,n==1);refresh();
     }
     private LinearLayout screen(int n){
         ScrollView scroll=new ScrollView(this);screens[n]=scroll;
@@ -85,37 +90,29 @@ public final class MainActivity extends Activity {
         if(paired){Push.sync(this);CuffService.restore(this);}
         MeterService.restore(this);
         ScaleService.restore(this);
+        // Readings are on this screen, so keep it out of screenshots and the recent apps list.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         LinearLayout root=u.stack(false);u.insets(root);
         LinearLayout header=u.stack(true);u.pad(header,20,10);
-        header.addView(u.image(R.drawable.logo,MINT,28));
+        header.addView(logo());
         TextView title=u.text("BodyReadout",20,INK,true);title.setLetterSpacing(-.02f);
-        TextView version=u.text("v"+BuildConfig.VERSION_NAME,12,MINT,true);
-        version.setContentDescription("Version "+BuildConfig.VERSION_NAME);
-        version.setBackground(u.round(0xff19363d,9));u.pad(version,7,3);
-        var config=getResources().getConfiguration();
-        boolean stacked=config.screenWidthDp<340*config.fontScale;
-        LinearLayout brand=u.stack(!stacked);
-        var word=u.size(0,-2);word.weight=1;word.leftMargin=u.dp(9);header.addView(brand,word);
-        brand.addView(title);
-        var badgeLayout=u.size(-2,-2);
-        if(stacked)badgeLayout.topMargin=u.dp(3);else badgeLayout.leftMargin=u.dp(8);
-        brand.addView(version,badgeLayout);
-        connection=u.text("",13,SOFT,true);connection.setCompoundDrawablePadding(u.dp(6));
-        connection.setCompoundDrawables(u.icon(R.drawable.ic_laptop,MINT,18),null,null,null);
+        var word=u.size(0,-2);word.weight=1;word.leftMargin=u.dp(10);header.addView(title,word);
+        connection=u.text("",NightUi.SMALL,SOFT,true);connection.setCompoundDrawablePadding(u.dp(6));
+        connection.setCompoundDrawables(u.icon(R.drawable.ic_laptop,SOFT,20),null,null,null);
         header.addView(connection);root.addView(header,u.full(0));
         pages=u.stack(false);root.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
         footer=u.stack(false);footer.setPadding(u.dp(20),u.dp(6),u.dp(20),u.dp(14));root.addView(footer,u.full(0));
-        tonight(screen(0));health(inset(screen(1)));settings(inset(screen(2)));
+        today(inset(screen(0)));tonight(inset(screen(1)));settings(inset(screen(2)));
         View line=new View(this);line.setBackgroundColor(LINE);root.addView(line,u.size(-1,1));
-        nav=u.stack(true);nav.setBackgroundColor(0xff0e1a29);u.pad(nav,5,4);
+        nav=u.stack(true);nav.setBackgroundColor(CARD);u.pad(nav,5,4);
         for(int i=0;i<3;i++){
             final int index=i;var tab=u.stack(false);tabs[i]=tab;tab.setGravity(Gravity.CENTER);u.pad(tab,0,4);
-            ImageView glyph=u.image(icons[i],MINT,22);u.pad(glyph,17,5);tab.addView(glyph,u.size(u.dp(58),u.dp(33)));
-            centered(tab,titles[i],12,SOFT,true,3);
+            ImageView glyph=u.image(icons[i],SOFT,24);u.pad(glyph,17,5);tab.addView(glyph,u.size(u.dp(58),u.dp(33)));
+            centered(tab,titles[i],14,SOFT,true,4);
             u.ripple(tab,0,14);tab.setFocusable(true);tab.setOnClickListener(v->{if(current==index)screens[index].smoothScrollTo(0,0);else page(index);});
             nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
         }
-        root.addView(nav,u.full(0));setContentView(root);page(b==null?(getIntent().getBooleanExtra("health",false)?1:0):b.getInt("tab",0));
+        root.addView(nav,u.full(0));setContentView(root);page(b==null?0:b.getInt("tab",0));
         if(api>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(current!=0)page(0);else finish();});
     }
@@ -125,143 +122,184 @@ public final class MainActivity extends Activity {
     @Override public void onSaveInstanceState(Bundle out){
         out.putInt("tab",current);super.onSaveInstanceState(out);
     }
-    private void tonight(LinearLayout home){
-        var config=getResources().getConfiguration();
-        int height=config.screenHeightDp;
-        int artHeight=Math.min(248,Math.min((int)(config.screenWidthDp*.58f),(int)(height*.28f)));
-        if(height<760||config.fontScale>1.18f)artHeight=Math.min(artHeight,Math.max(80,(int)(height*.18f)));
-        if(height<510||(height<740&&config.fontScale>1.25f))artHeight=0;
-        NightSky sky=new NightSky(this);
-        if(artHeight>0)home.addView(sky,u.size(-1,u.dp(artHeight)));
-        LinearLayout main=inset(home);
-        status=centered(main,"",height<700?24:29,INK,true,10);status.setLetterSpacing(-.024f);
-        desc=centered(main,"",15,SOFT,false,7);desc.setLineSpacing(u.dp(2),1);
-        scan=u.button("Scan receiver QR",R.drawable.ic_link,false);
+    private ImageView logo(){
+        var v=new ImageView(this);v.setImageResource(R.drawable.logo);v.setLayoutParams(u.size(u.dp(32),u.dp(32)));
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return v;
+    }
+    /** One line of the display: what it is and when, then the number. */
+    private final class Reading {
+        final String name;final TextView when,unit;final dev.loor.brand.Digits digits;final LinearLayout row;
+        Reading(LinearLayout glass,String name,Class<?> screen){
+            this.name=name;
+            if(glass.getChildCount()>0){View line=new View(MainActivity.this);line.setBackgroundColor(GLASS_EDGE);glass.addView(line,u.size(-1,u.dp(1)));}
+            row=u.stack(true);u.pad(row,16,14);row.setMinimumHeight(u.dp(84));
+            var words=u.stack(false);words.addView(u.text(name,NightUi.BODY,GLASS_INK,true));
+            when=u.text("",NightUi.SMALL,GLASS_INK,false);words.addView(when,u.full(4));
+            row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+            var number=u.stack(false);number.setGravity(Gravity.END);
+            digits=u.digits(46,SEGMENT);number.addView(digits,u.size(-2,-2));
+            unit=u.text("",14,GLASS_INK,true);unit.setGravity(Gravity.END);number.addView(unit,u.full(5));
+            var lp=u.size(-2,-2);lp.leftMargin=u.dp(10);row.addView(number,lp);
+            u.ripple(row,0,2);row.setOnClickListener(v->startActivity(new Intent(MainActivity.this,screen)));glass.addView(row,u.full(0));
+        }
+        void show(Latest.Reading r,String empty,String units){
+            digits.set(r==null?empty:r.value());
+            u.set(when,r==null?"No reading yet":Latest.when(MainActivity.this,r.at()));u.set(unit,units);
+            row.setContentDescription(name+". "+(r==null?"No reading yet":r.value().replace("/"," over ")+" "+units+". "+when.getText()));
+        }
+    }
+    private void today(LinearLayout body){
+        connect=u.stack(false);body.addView(connect,u.full(0));
+        u.heading(connect,"Connect your Mac",true);
+        u.note(connect,"Your readings are kept on your own computer. The phone steps in the BodyReadout guide show a code on your Mac.",8);
+        scan=u.button("Scan the code on your Mac",false);
         scan.setOnClickListener(v->startActivityForResult(new Intent(this,PairScan.class),901));
-        main.addView(scan,u.full(12));
-        pin=new EditText(this);pin.setHint("8-digit pairing code");pin.setHintTextColor(SOFT);pin.setSingleLine(true);
-        pin.setInputType(18);pin.setGravity(Gravity.CENTER);pin.setTextColor(INK);pin.setTextSize(19);
+        connect.addView(scan,u.full(16));
+        pin=new EditText(this);pin.setHint("Then type the 8-digit code");pin.setHintTextColor(SOFT);pin.setSingleLine(true);
+        pin.setInputType(18);pin.setTypeface(u.face(false));pin.setGravity(Gravity.CENTER);pin.setTextColor(INK);pin.setTextSize(NightUi.SECTION);
         pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
-        pin.setBackground(u.round(CARD,16));u.pad(pin,12,18);main.addView(pin,u.full(24));
-        controls=u.group(main,artHeight==0?12:23);
-        watchRow=u.row(controls,R.drawable.ic_watch,BLUE,"Watch recording","Sync start and stop",null);
+        pin.setBackground(u.round(CARD,18));u.pad(pin,12,16);connect.addView(pin,u.full(12));
+        pair=u.button("Connect",true);pair.setOnClickListener(v->pair());connect.addView(pair,u.full(12));
+
+        u.heading(body,"Your latest readings",true);
+        var glass=u.glass(body,14);
+        sugarNow=new Reading(glass,"Blood sugar",GlucoseActivity.class);
+        pressureNow=new Reading(glass,"Blood pressure",CuffActivity.class);
+        weightNow=new Reading(glass,"Weight",ScaleActivity.class);
+        delivery=u.note(body,"",12);
+        deliver=u.button("Send to Mac now",false);
+        deliver.setOnClickListener(v->{PressureSync.retry(this);Toast.makeText(this,"Trying again",Toast.LENGTH_SHORT).show();});
+        body.addView(deliver,u.full(10));
+
+        questions=u.group(body,18);
+        whose=u.row(questions,R.drawable.ic_scale,WARN,"New weigh-in","Was this you?",
+            v->startActivity(new Intent(this,ScaleActivity.class).putExtra("review",true)));
+        timing=u.row(questions,R.drawable.ic_glucose,WARN,"Blood sugar test","Was it before or after food?",
+            v->startActivity(new Intent(this,MeterActivity.class).putExtra("inbox",true)));
+
+        u.heading(body,"Add something",false);
+        var meal=u.button("Log a meal",true);meal.setOnClickListener(v->startActivity(new Intent(this,MealActivity.class)));
+        body.addView(meal,u.full(12));
+        var type=u.button("Type a blood sugar",false);type.setOnClickListener(v->startActivity(new Intent(this,GlucoseActivity.class)));
+        body.addView(type,u.full(10));
+        var breathe=u.button("Check your breathing",false);breathe.setOnClickListener(v->{
+            if(!paired){Toast.makeText(this,"Connect your Mac first",Toast.LENGTH_LONG).show();screens[0].smoothScrollTo(0,0);return;}
+            if(Listen.running){Toast.makeText(this,"Stop listening first",Toast.LENGTH_LONG).show();return;}
+            startActivity(new Intent(this,BreathActivity.class));
+        });
+        body.addView(breathe,u.full(10));
+    }
+    private void updateToday(){
+        visible(connect,!paired);scan.setEnabled(!pairing);pair.setEnabled(!pairing);u.set(pair,pairing?"Connecting…":"Connect");
+        sugarNow.show(Latest.get(this,"glucose"),"---","mg/dL");
+        pressureNow.show(Latest.get(this,"pressure"),"---/--","mmHg");
+        weightNow.show(Latest.weight(this),"---.-",Latest.pounds(this)?"lb":"kg");
+        int n=PressureSync.waiting(this);
+        u.set(delivery,n>0?(n==1?"1 entry is":n+" entries are")+" saved on this phone, waiting for your Mac.":
+            paired?"Everything here is saved on your Mac.":"New readings stay on this phone until your Mac is connected.");
+        delivery.setTextColor(n>0&&paired?WARN:SOFT);visible(deliver,n>0&&paired);
+        boolean ask=ScaleStore.get(this).review()!=null;int open=MeterStore.get(this).missing();
+        whose.show(ask);timing.show(open>0);visible(questions,ask||open>0);
+        timing.state(open>1?open+" tests":"",WARN);
+    }
+    private void tonight(LinearLayout main){
+        u.heading(main,"Sleep",true);
+        u.note(main,"Put your phone by the bed and plug it in. It listens for possible snoring and tells your Mac when it happened.",8);
+        var glass=u.glass(main,18);u.pad(glass,18,20);glass.setGravity(Gravity.CENTER_HORIZONTAL);
+        // Beside a bed in the dark, light the digits rather than the whole panel.
+        boolean dim=NightUi.dark();int lit=dim?GLASS:SEGMENT,words=dim?INK:GLASS_INK;
+        if(dim)glass.setBackground(u.round(CARD,16));
+        clock=u.digits(72,lit);glass.addView(clock,u.size(-2,-2));
+        clockLabel=centered(glass,"",NightUi.BODY,words,true,14);
+        desc=centered(glass,"",NightUi.SMALL,words,false,5);
+        controls=u.group(main,18);
+        watchRow=u.row(controls,R.drawable.ic_watch,ACCENT,"Record with my watch","Start and stop it from here",null);
         together=new Switch(this);together.setContentDescription("Start and stop the watch with the phone");
         together.setChecked(getSharedPreferences("controls",0).getBoolean("together",false));
-        together.setThumbTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{MINT,0xffb4c4d7}));
-        together.setTrackTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{0xff35786f,0xff495970}));
         watchRow.addView(together);u.ripple(watchRow,0,12);watchRow.setOnClickListener(v->together.toggle());
         together.setOnCheckedChangeListener((v,on)->{
             getSharedPreferences("controls",0).edit().putBoolean("together",on).apply();refresh();
         });
-        replay=u.row(controls,R.drawable.ic_waves,LILAC,"Mac audio","",v->u.choose("Mac audio",choices,hints,audio.mode,i->remember(i,audio.days)));
-        expiry=u.row(controls,R.drawable.ic_clock,SUN,"Delete after","",v->u.choose("Keep audio for",new String[]{"1 day","7 days","30 days"},null,
+        replay=u.row(controls,R.drawable.ic_waves,ACCENT,"Keep sound","",v->u.choose("Keep sound on your Mac?",choices,hints,audio.mode,i->remember(i,audio.days)));
+        expiry=u.row(controls,R.drawable.ic_clock,ACCENT,"Delete sound after","",v->u.choose("Delete sound after",new String[]{"1 day","7 days","30 days"},null,
             audio.days==1?0:audio.days==7?1:2,i->remember(audio.mode,new int[]{1,7,30}[i])));
-        remote=centered(main,"",14,BLUE,false,12);
-        session=centered(main,"",14,SOFT,false,12);
-        help=centered(main,"",13,SOFT,false,16);
-        action=u.button("",0,true);action.setOnClickListener(v->tap());
+        remote=u.note(main,"",14);
+        session=u.note(main,"",12);
+        help=u.note(main,"",14);
+        action=u.button("",true);action.setOnClickListener(v->{if(paired)tap();else page(0);});
         footer.addView(action,u.full(0));
-        consent=centered(footer,"",13,SOFT,false,11);
+        consent=centered(footer,"",NightUi.SMALL,SOFT,false,11);
     }
-    private void health(LinearLayout body){
-        u.heading(body,"Health data",true);
-
-        u.heading(body,"Measurements",false);
-        LinearLayout measurements=u.group(body,11);
-        u.row(measurements,R.drawable.ic_breath,MINT,"Breathing check","Camera, optional mic and watch",v->{
-            if(!paired){page(0);return;}
-            if(Listen.running){Toast.makeText(this,"Stop listening first",Toast.LENGTH_LONG).show();return;}
-            startActivity(new Intent(this,BreathActivity.class));
-        });
-        u.row(measurements,R.drawable.ic_meal,MINT,"Meal photo","Camera or gallery  ·  Save to Mac",
-            v->startActivity(new Intent(this,MealActivity.class)));
-        sugar=u.row(measurements,R.drawable.ic_glucose,SUN,"Blood sugar","Manual entry  ·  mg/dL",
-            v->startActivity(new Intent(this,GlucoseActivity.class)));
-        meter=u.row(measurements,R.drawable.ic_link,BLUE,"Accu-Chek Guide","Automatic blood sugar import",
-            v->startActivity(new Intent(this,MeterActivity.class)));
-        cuff=u.row(measurements,R.drawable.ic_health,MINT,"Blood pressure","A&D UA-651BLE",v->{
-            if(!paired){page(0);return;}
-            startActivity(new Intent(this,CuffActivity.class));
-        });
-        scale=u.row(measurements,R.drawable.ic_scale,LILAC,"Weight","RENPHO ES-CS20M",
-            v->startActivity(new Intent(this,ScaleActivity.class)));
-        u.row(measurements,R.drawable.ic_breath,BLUE,"ResMed CPAP","Air11  ·  Direct Bluetooth",
-            v->startActivity(new Intent(this,AirActivity.class)));
-        healthHint=u.note(body,"",12);
-        if(api<34){healthHint.setText("Samsung imports require Android 14 or later.");return;}
-        imports=u.stack(false);body.addView(imports,u.full(0));
-        u.heading(imports,"Samsung Health",false);
-        LinearLayout sdk=u.group(imports,11);
-        series=u.row(sdk,R.drawable.ic_oxygen,BLUE,"Blood oxygen","",v->SamsungSeries.OXYGEN.choose(this));
-        skin=u.row(sdk,R.drawable.ic_temperature,SUN,"Skin temperature","",v->SamsungSeries.SKIN.choose(this));
-        u.heading(body,"Health Connect",false);
-        LinearLayout hc=u.group(body,11);
-        var preview=u.row(hc,R.drawable.ic_list,LILAC,"Preview blood oxygen","Choose a night",v->startActivity(new Intent(this,OxygenActivity.class)));
-        previewDetail=preview.detail;
-        breathing=u.row(hc,R.drawable.ic_breath,MINT,"Breathing rate","",v->breathAccess());
-        extrasRow=u.row(hc,R.drawable.ic_sliders,SOFT,"Other readings","Sleep stages, HRV and more",v->extras());
-        retry=u.button("Check now",R.drawable.ic_refresh,false);
-        retry.setOnClickListener(v->{
-            if(OxygenJob.ready(this)){
-                OxygenJob.prefs(this).edit().putString("state","Check requested · Waiting for Wi-Fi").apply();
-                OxygenJob.request(this);refresh();
-            }else if(OxygenJob.enabled(this))permissionStep();else toggleSync();
-        });
-        body.addView(retry,u.full(19));
-        u.note(body,"Samsung Health can share detailed intervals here even when Health Connect only has a summary.",15);
+    private void device(Class<?> screen,boolean needsMac){
+        if(needsMac&&!paired){Toast.makeText(this,"Connect your Mac first",Toast.LENGTH_LONG).show();page(0);return;}
+        startActivity(new Intent(this,screen));
+    }
+    private Switch toggle(NightUi.Row row,String description,boolean on,java.util.function.Consumer<Boolean> change){
+        Switch v=new Switch(this);v.setContentDescription(description);v.setChecked(on);
+        row.addView(v);u.ripple(row,0,12);row.setOnClickListener(x->v.toggle());
+        v.setOnCheckedChangeListener((x,now)->change.accept(now));return v;
     }
     private void settings(LinearLayout body){
         u.heading(body,"Settings",true);
-        macSettings=u.group(body,19);
-        u.row(macSettings,R.drawable.ic_laptop,MINT,"Mac connection","",null);
+        macSettings=u.group(body,16);
+        u.row(macSettings,R.drawable.ic_laptop,ACCENT,"Your Mac","",null);
+
+        u.heading(body,"Your devices",false);
+        var devices=u.group(body,12);
+        cuff=u.row(devices,R.drawable.ic_health,ACCENT,"Blood pressure cuff","A&D UA-651BLE",v->device(CuffActivity.class,true));
+        meter=u.row(devices,R.drawable.ic_glucose,ACCENT,"Blood sugar meter","Accu-Chek Guide",v->device(MeterActivity.class,false));
+        scale=u.row(devices,R.drawable.ic_scale,ACCENT,"Scale","RENPHO ES-CS20M",v->device(ScaleActivity.class,false));
+        u.row(devices,R.drawable.ic_breath,ACCENT,"CPAP machine","ResMed AirSense 11, experimental",v->device(AirActivity.class,false));
+
+        u.heading(body,"From Samsung Health",false);
+        healthHint=u.note(body,"",8);
         if(api>=34){
-            auto=u.row(macSettings,R.drawable.ic_refresh,BLUE,"Automatic sync","",v->toggleSync());
-            share=u.row(macSettings,R.drawable.ic_link,LILAC,"Samsung sharing","Manage Health Connect permissions",v->sharing());
-        }
-        u.heading(body,"Workouts",false);
-        var workouts=u.group(body,11);
-        var pulse=u.row(workouts,R.drawable.ic_watch,MINT,"Automatic heart rate","Use home Wi-Fi when BodyReadout detects a workout",null);
-        Switch relay=new Switch(this);
-        relay.setContentDescription("Automatic workout heart rate");
-        relay.setChecked(WorkoutRelay.enabled(this));
-        pulse.addView(relay);u.ripple(pulse,0,12);
-        pulse.setOnClickListener(v->relay.toggle());
-        relay.setOnCheckedChangeListener((v,on)->{
-            getSharedPreferences("controls",0).edit().putBoolean("workoutRelay",on).apply();
-            WorkoutRelay.refresh(this);
-        });
-        u.note(body,"The phone relays signed workout requests. The watch sends pulse directly to your Mac. Night recording takes priority.",14);
-        u.heading(body,"Smart Night",false);
-        var morning=u.group(body,11);
-        var hint=u.row(morning,R.drawable.ic_watch,MINT,"Morning phone use","Help the watch recognize quiet mornings",null);
-        Switch assist=new Switch(this);
-        assist.setContentDescription("Use morning phone activity to help stop Night");
-        assist.setChecked(MorningApp.enabled(this));
-        hint.addView(assist);u.ripple(hint,0,12);
-        hint.setOnClickListener(v->assist.toggle());
-        assist.setOnCheckedChangeListener((v,on)->MorningApp.enable(this,on));
-        u.note(body,"From 6 to 9 AM, six minutes with the Pixel unlocked and its screen on can send a wake-up hint via your Mac. The watch also checks for movement. No screen contents or app names are collected. Listening stays manual.",14);
-        u.heading(body,"Recording & privacy",false);
-        var info=u.group(body,11);
-        u.row(info,R.drawable.ic_shield,MINT,"Audio is optional","Your phone remembers Mac audio and Delete after. Confirm each session before saving audio.",null);
-        u.row(info,R.drawable.ic_waves,LILAC,"Audio storage","Audio stays in memory on the phone and is encrypted in transit and on your Mac. Wi-Fi interruptions can leave gaps.",null);
-        u.row(info,R.drawable.ic_clock,BLUE,"Automatic stop","Listening ends after 12 hours, or at 15% or less if your phone isn’t charging.",null);
-        u.note(body,"Keep the phone plugged in by your bed. Room sounds and other people can affect results. These estimates cannot detect apnea.",18);
-        u.note(body,"BodyReadout   ·   Version "+BuildConfig.VERSION_NAME+"   ·   Build "+BuildConfig.VERSION_CODE,20);
+            var sync=u.group(body,12);
+            auto=u.row(sync,R.drawable.ic_refresh,ACCENT,"Bring in new nights","",v->toggleSync());
+            breathing=u.row(sync,R.drawable.ic_breath,ACCENT,"Breathing rate","",v->breathAccess());
+            extrasRow=u.row(sync,R.drawable.ic_list,ACCENT,"Other readings","Sleep stages, heart rate variability and more",v->extras());
+            share=u.row(sync,R.drawable.ic_shield,ACCENT,"What Samsung Health shares","Opens Health Connect permissions",v->sharing());
+            previewDetail=u.row(sync,R.drawable.ic_oxygen,ACCENT,"Look at one night’s oxygen","",v->startActivity(new Intent(this,OxygenActivity.class))).detail;
+            imports=u.stack(false);body.addView(imports,u.full(0));
+            LinearLayout sdk=u.group(imports,12);
+            series=u.row(sdk,R.drawable.ic_oxygen,ACCENT,"Detailed blood oxygen","",v->SamsungSeries.OXYGEN.choose(this));
+            skin=u.row(sdk,R.drawable.ic_temperature,ACCENT,"Skin temperature","",v->SamsungSeries.SKIN.choose(this));
+            retry=u.button("Check now",false);
+            retry.setOnClickListener(v->{
+                if(OxygenJob.ready(this)){
+                    OxygenJob.prefs(this).edit().putString("state","Check requested · Waiting for Wi-Fi").apply();
+                    OxygenJob.request(this);refresh();
+                }else if(OxygenJob.enabled(this))permissionStep();else toggleSync();
+            });
+            body.addView(retry,u.full(14));
+        }else healthHint.setText("Needs Android 14 or later.");
+
+        u.heading(body,"Automatic help",false);
+        var help=u.group(body,12);
+        toggle(u.row(help,R.drawable.ic_watch,ACCENT,"Heart rate during workouts","Your watch starts when BodyReadout sees a workout. Needs home Wi-Fi.",null),
+            "Automatic workout heart rate",WorkoutRelay.enabled(this),on->{
+                getSharedPreferences("controls",0).edit().putBoolean("workoutRelay",on).apply();WorkoutRelay.refresh(this);
+            });
+        toggle(u.row(help,R.drawable.ic_clock,ACCENT,"Notice when I’m up","Using your phone for six minutes between 6 and 9 AM can end the watch’s night recording.",null),
+            "Use morning phone activity to help stop Night",MorningApp.enabled(this),on->MorningApp.enable(this,on));
+        u.note(body,"Only that the phone is in use is shared with your Mac. Never what is on the screen or which apps you open.",12);
+
+        u.heading(body,"Sound and privacy",false);
+        u.note(body,"Keeping sound is your choice, and you confirm it each time. Sound is encrypted on the way to your Mac and on it. Listening stops after 12 hours, or at 15% battery when not charging.",10);
+        u.note(body,"Other people and room noise can affect results. BodyReadout is not a medical device and cannot detect sleep apnea.",12);
+        u.note(body,"Version "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")",20);
     }
     private String concise(String s){
         return s.replaceAll("(\\d{4})-(\\d{2})-(\\d{2}) · ", "$2/$3 · ").replace("Mac saved ","Saved ").replace(" · ","  ·  ");
     }
     private void updateHealth(boolean active){
-        int waiting=GlucoseSync.pending(this).length;
-        sugar.state(waiting==0?"Add":waiting+" queued",waiting==0?MINT:SUN);
         int missing=MeterStore.get(this).missing();
-        meter.state(missing>0?"Add timing":!MeterService.state.isEmpty()?"On":MeterService.prefs(this).contains("address")?"Paused":"Set up",missing>0?SUN:BLUE);
+        meter.state(missing>0?"Needs you":!MeterService.state.isEmpty()?"On":MeterService.prefs(this).contains("address")?"Paused":"Set up",missing>0?WARN:ACCENT);
         boolean enabledCuff=PressureSync.prefs(this).getBoolean("enabled",false);
-        cuff.state(!paired?"Pair Mac":!CuffService.state.isEmpty()?(enabledCuff?"On":"Pairing"):PressureSync.prefs(this).contains("address")?"Paused":"Set up",MINT);
+        cuff.state(!paired?"Set up":!CuffService.state.isEmpty()?(enabledCuff?"On":"Connecting"):PressureSync.prefs(this).contains("address")?"Paused":"Set up",ACCENT);
         cuff.lock(active);
         boolean review=ScaleStore.get(this).review()!=null;
-        scale.state(review?"Review":!ScaleService.state.isEmpty()?"On":ScaleService.prefs(this).contains("address")?"Paused":"Set up",review?SUN:LILAC);
+        scale.state(review?"Review":!ScaleService.state.isEmpty()?"On":ScaleService.prefs(this).contains("address")?"Paused":"Set up",review?WARN:ACCENT);
         if(api<34)return;
         SharedPreferences sync=OxygenJob.prefs(this);
         boolean enabled=OxygenJob.enabled(this), ready=OxygenJob.ready(this);
@@ -271,59 +309,62 @@ public final class MainActivity extends Activity {
         String state=OxygenJob.status(this);
         String[] checks=state.split("\n",2);
         boolean dated=checks[0].matches("^\\d{2}:\\d{2}.*");
-        u.set(healthHint,!paired?"Pair your Mac on Tonight to sync readings.":active?"Stop listening to change import settings.":ready&&dated?"Health Connect  ·  Checked at "+checks[0].substring(0,5):"Health Connect  ·  "+state);
-        series.state(oxygen?(ready?"Auto":"Paused"):sync.contains("seriesState")?"Manual":"Set up",oxygen&&!ready?SUN:MINT);
-        skin.state(thermal?(ready?"Auto":"Paused"):sync.contains("skinState")?"Manual":"Set up",thermal&&!ready?SUN:MINT);
+        u.set(healthHint,!paired?"Connect your Mac on the Today screen first.":active?"Stop listening to change these.":ready&&dated?"Last checked at "+checks[0].substring(0,5)+".":state);
+        series.state(oxygen?(ready?"Auto":"Paused"):sync.contains("seriesState")?"Manual":"Set up",oxygen&&!ready?WARN:ACCENT);
+        skin.state(thermal?(ready?"Auto":"Paused"):sync.contains("skinState")?"Manual":"Set up",thermal&&!ready?WARN:ACCENT);
         series.subtitle(concise(sync.getString("seriesState","Overnight intervals and ranges")));
         skin.subtitle(concise(sync.getString("skinState","Overnight intervals in °C")));
         boolean requested=sync.getBoolean("respiration",false);
-        breathing.state(breath?"Auto":requested?"Paused":"Set up",!breath&&requested?SUN:MINT);
-        breathing.subtitle(breath?sync.getString("rrState","Waiting for Health Connect"):requested?"Check read access and automatic sync":"Read breaths per minute");
-        u.set(previewDetail,dated&&paired?checks[0].substring(5).replaceFirst("^[ ·]+","")+(checks.length==2?"\n"+checks[1]:""):"Choose a night to see shared readings");
-        auto.state(enabled?(ready?"On":"Paused"):"Off",enabled&&!ready?SUN:MINT);
-        auto.subtitle(enabled?"Recent nights over Wi-Fi":"Turn on to import recent nights");
+        breathing.state(breath?"Auto":requested?"Paused":"Set up",!breath&&requested?WARN:ACCENT);
+        breathing.subtitle(breath?sync.getString("rrState","Waiting for Health Connect"):requested?"Check permissions":"Breaths per minute while asleep");
+        u.set(previewDetail,dated&&paired?checks[0].substring(5).replaceFirst("^[ ·]+","")+(checks.length==2?"\n"+checks[1]:""):"See the numbers before sending them");
+        auto.state(enabled?(ready?"On":"Paused"):"Off",enabled&&!ready?WARN:ACCENT);
+        auto.subtitle(enabled?"Checks recent nights over Wi-Fi":"Turn on to copy recent nights to your Mac");
         for(NightUi.Row row:new NightUi.Row[]{series,skin,breathing,auto,share,extrasRow})row.lock(active);
         boolean pending=state.startsWith("Check requested")&&ready;
-        u.set(retry,!enabled?"Enable automatic sync":!ready?"Review permissions":pending?"Waiting for Wi-Fi…":"Check now");
+        u.set(retry,!enabled?"Turn on":!ready?"Review permissions":pending?"Waiting for Wi-Fi…":"Check now");
         retry.setEnabled(!active&&!pending);retry.setAlpha(retry.isEnabled()?1:.55f);
     }
     private void refresh(){
         boolean active=Listen.running;
         int mode=active?Listen.audioMode:audio.mode;
         int days=active?Listen.retention:audio.days;
-        visible(scan,!paired);scan.setEnabled(!pairing);visible(pin,!paired);visible(controls,paired);
-        u.set(connection,paired?"Mac paired":"Pairing");
-        visible(connection,getResources().getConfiguration().screenWidthDp>=310*getResources().getConfiguration().fontScale);
-        ((NightUi.Row)macSettings.getChildAt(0)).subtitle(paired?"Paired  ·  Use your home Wi-Fi":"Enter the pairing code on Tonight");
-        if(current!=0){updateHealth(active);return;}
-        replay.state(choices[mode],MINT);expiry.show(mode!=0);expiry.state(days+(days==1?" day":" days"),MINT);
+        visible(controls,paired);
+        u.set(connection,paired?"Mac connected":"Not connected");
+        visible(connection,getResources().getConfiguration().screenWidthDp>=330*getResources().getConfiguration().fontScale);
+        ((NightUi.Row)macSettings.getChildAt(0)).subtitle(paired?"Connected. Readings travel over your home Wi-Fi.":"Not connected yet. Start on the Today screen.");
+        if(current==0){updateToday();return;}
+        if(current==2){updateHealth(active);return;}
+        replay.state(choices[mode],ACCENT);expiry.show(mode!=0);expiry.state(days+(days==1?" day":" days"),ACCENT);
         together.setEnabled(!active);watchRow.lock(active);replay.lock(active);expiry.lock(active);
         boolean watch=together.isChecked();
-        watchRow.subtitle(watch?"Linked to listening":"Smart Night runs separately");
+        watchRow.subtitle(watch?"Starts and stops with your phone":"Your watch keeps its own schedule");
         boolean finishing=active&&Listen.finishing;
         boolean recent=Listen.good+Listen.missing>0;
-        String headline="Ready for tonight";
-        String detail=mode==0?"Sound scores only. No audio saved.":mode==1?"Snoring clips will be saved on your Mac.":"All available audio will be saved on your Mac.";
-        if(!paired){headline="Pair your Mac";detail="Scan the QR on your computer, then enter its separate code.";}
+        String headline="Ready for tonight",digits=android.text.format.DateFormat.format(
+            android.text.format.DateFormat.is24HourFormat(this)?"H:mm":"h:mm",new java.util.Date()).toString();
+        String detail=mode==0?"No sound will be kept.":mode==1?"Snoring clips will be kept on your Mac.":"All sound will be kept on your Mac.";
+        if(!paired){headline="Not connected yet";detail="Connect your Mac to record a night.";}
         else if(active){
             long sec=Math.max(0,(SystemClock.elapsedRealtime()-Listen.since)/1000);
-            headline=finishing?"Finishing sync":String.format(java.util.Locale.US,"%02d:%02d:%02d",sec/3600,sec/60%60,sec%60);
-            detail=Listen.message;
+            digits=String.format(java.util.Locale.US,"%d:%02d:%02d",sec/3600,sec/60%60,sec%60);
+            headline=finishing?"Finishing":"Listening";
+            detail=Listen.message.equals("Listening")?"You can turn the screen off.":Listen.message;
         }else if(!Listen.message.equals("Ready to start")){
-            if(recent){headline="Session ended";if(!Listen.message.equals("Listening stopped"))detail=Listen.message;}
+            if(recent){headline="Night finished";if(!Listen.message.equals("Listening stopped"))detail=Listen.message;}
             else if(!Listen.message.equals("Listening stopped"))headline=Listen.message;
         }
-        u.set(status,headline);u.set(desc,detail);
-        String call=!paired?(pairing?"Pairing…":"Pair with Mac"):finishing?"Finishing…":active?(watch?"Stop night":"Stop listening"):(watch?"Start night":"Start listening");
+        clock.set(digits);clock.setContentDescription(digits);u.set(clockLabel,headline);u.set(desc,detail);
+        String call=!paired?"Connect your Mac":finishing?"Finishing…":active?(watch?"Stop night":"Stop listening"):(watch?"Start night":"Start listening");
         if(!styled||red!=active||!android.text.TextUtils.equals(call,action.getContentDescription())){
             styled=true;red=active;
-            u.ripple(action,active?0xffffae9f:MINT,18);
+            u.ripple(action,active?STOP:ACCENT,30);action.setTextColor(active?ON_STOP:ON_ACCENT);
             android.text.SpannableString label=new android.text.SpannableString("   "+call);
-            label.setSpan(new android.text.style.ImageSpan(u.icon(!paired?R.drawable.ic_link:active?R.drawable.ic_stop:R.drawable.ic_mic,BG,21),android.text.style.ImageSpan.ALIGN_CENTER),0,1,0);
+            label.setSpan(new android.text.style.ImageSpan(u.icon(!paired?R.drawable.ic_link:active?R.drawable.ic_stop:R.drawable.ic_mic,active?ON_STOP:ON_ACCENT,22),android.text.style.ImageSpan.ALIGN_CENTER),0,1,0);
             action.setText(label);action.setContentDescription(call);
         }
-        action.setEnabled(!pairing&&!finishing);
-        u.set(consent,paired?(active?"12-hour limit · Stops at 15% unless charging.":"Start only with everyone’s consent."):"Your pairing stays on this phone.");
+        action.setEnabled(!finishing);
+        u.set(consent,paired?(active?"Stops by itself after 12 hours.":"Make sure everyone in the room is OK with it."):"");
         String remoteState=WatchControl.status;
         u.set(remote,remoteState);visible(remote,paired&&!remoteState.isEmpty());
         String progress="";
@@ -331,11 +372,11 @@ public final class MainActivity extends Activity {
             String[] pending=Push.out(this).list((d,n)->n.endsWith(".json"));
             int count=pending==null?0:pending.length;
             ReplayUpload upload=Listen.upload;
-            progress=Listen.good+" sound windows  ·  "+Listen.missing+" unavailable\n"+
-                (count>0?count+" queued  ·  ":"")+"Scores  ·  "+Push.status+(upload==null?"":"\n"+upload.status());
+            progress="Sound checked "+Listen.good+" times"+(Listen.missing>0?", missed "+Listen.missing:"")+".\n"+
+                (count>0?count+" results waiting. ":"")+Push.status+(upload==null?"":"\n"+upload.status());
         }
         u.set(session,progress);visible(session,!progress.isEmpty());
-        u.set(help,!paired?"":!active&&mode==0?"Plug in your phone and place it by the bed.":!active?hints[mode]:"");
+        u.set(help,!paired||active||mode==0?"":hints[mode]);
         visible(help,help.length()>0);
     }
     void launch(ListenPolicy selected){
@@ -359,15 +400,16 @@ public final class MainActivity extends Activity {
             catch(RuntimeException ignore){Toast.makeText(this,"Open Health Connect in Samsung Health settings",Toast.LENGTH_LONG).show();}
         }
     }
+    private void pair(){
+        if(receiver==null){Toast.makeText(this,"Scan the code on your Mac first",Toast.LENGTH_LONG).show();return;}
+        String code=pin.getText().toString().trim();if(!code.matches("[0-9]{8}")){pin.setError("Type all eight digits");return;}
+        pairing=true;refresh();
+        new Thread(()->{
+            try{Push.pair(this,code,receiver);runOnUiThread(()->{pairing=false;paired=true;WorkoutRelay.refresh(this);PressureSync.retry(this);pin.setText("");refresh();});}
+            catch(Exception ex){runOnUiThread(()->{pairing=false;refresh();pin.setError("Check the code, and that both are on your home Wi-Fi");});}
+        }).start();
+    }
     void tap(){
-        if(!paired){
-            if(receiver==null){pin.setError("Scan your computer’s QR first");return;}
-            String code=pin.getText().toString().trim();if(!code.matches("[0-9]{8}")){pin.setError("Enter eight digits");return;}pairing=true;refresh();
-            new Thread(()->{
-                try{Push.pair(this,code,receiver);runOnUiThread(()->{pairing=false;paired=true;WorkoutRelay.refresh(this);PressureSync.retry(this);pin.setText("");action.setEnabled(true);refresh();});}
-                catch(Exception ex){runOnUiThread(()->{pairing=false;refresh();pin.setError("Check code and home Wi-Fi");});}
-            }).start();return;
-        }
         if(Listen.running){startService(new Intent(this,Listen.class).setAction("stop"));return;}
         if(!SoundModel.available(this)){
             new AlertDialog.Builder(this).setTitle("Add the sound classifier")
@@ -460,7 +502,7 @@ public final class MainActivity extends Activity {
         if(n==5 && g.length>0 && g[0]==0)tap();
         else Listen.message="Allow microphone to start";
     }
-    Runnable tick=new Runnable(){public void run(){if(paired)refresh();h.postDelayed(this,800);}};
+    Runnable tick=new Runnable(){public void run(){if(paired||current==0)refresh();h.postDelayed(this,800);}};
     public void onResume(){super.onResume();WorkoutRelay.refresh(this);audio=ListenPolicy.load(getSharedPreferences("controls",0));h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
     public void onPause(){h.removeCallbacks(tick);super.onPause();}
 }

@@ -11,6 +11,8 @@ if (!publicBuild && System.getenv('BODYREADOUT_SENSOR_AAR') && !hasSamsung) {
 android {
     buildFeatures { buildConfig true }
     sourceSets.main.java.srcDir(hasSamsung ? 'src/samsung/java' : 'src/community/java')
+    sourceSets.main.java.srcDir('../brand/java')
+    sourceSets.main.res.srcDir('../brand/res')
 
     namespace 'dev.loor.pulse'
     compileSdk 36
@@ -19,8 +21,8 @@ android {
         applicationId 'dev.loor.pulse'
         minSdk 33
         targetSdk 36
-        versionCode 22
-        versionName '2.7.2'
+        versionCode 23
+        versionName '2.8.0'
     }
     buildTypes { release { if (!publicBuild && project.hasProperty("localSigning")) signingConfig signingConfigs.debug } }
     compileOptions {

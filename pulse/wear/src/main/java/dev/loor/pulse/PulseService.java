@@ -243,7 +243,7 @@ public final class PulseService extends Service implements SensorEventListener {
         PendingIntent show = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), flags);
         PendingIntent stop = PendingIntent.getService(this, 1,
             new Intent(this, PulseService.class).setAction("STOP"), flags);
-        return new Notification.Builder(this, scheduled?"smart_night":"sessions").setSmallIcon(R.drawable.pulse)
+        return new Notification.Builder(this, scheduled?"smart_night":"sessions").setSmallIcon(R.drawable.status_mark)
             .setContentTitle("BodyReadout").setContentText(state).setContentIntent(show)
             .setOnlyAlertOnce(true).setOngoing(true)
             .addAction(new Notification.Action.Builder(null, "Stop", stop).build()).build();

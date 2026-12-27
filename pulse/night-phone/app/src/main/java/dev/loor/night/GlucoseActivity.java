@@ -1,7 +1,6 @@
 package dev.loor.night;
 
 import android.app.*;
-import android.graphics.Typeface;
 import android.os.*;
 import android.text.InputType;
 import android.view.*;
@@ -35,16 +34,14 @@ public final class GlucoseActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=u.stack(false);body.setPadding(u.dp(20),u.dp(5),u.dp(20),u.dp(16));
         scroll.addView(body);
-        TextView back=u.text("‹   Health data",16,MINT,true);
-        back.setMinHeight(u.dp(48));back.setGravity(Gravity.CENTER_VERTICAL);
-        back.setOnClickListener(v->finish());body.addView(back,u.full(0));
+        u.back(body);
         u.heading(body,"Blood sugar",true);
         u.note(body,"Enter a whole number from 10 to 600.",6);
-        LinearLayout field=u.stack(true);field.setBackground(u.round(CARD,18));u.pad(field,18,8);
-        body.addView(field,u.full(17));
-        number=new EditText(this);number.setTextColor(INK);number.setTextSize(32);
-        number.setHint("Reading");number.setHintTextColor(SOFT);number.setSingleLine(true);
-        number.setBackground(null);number.setMinHeight(u.dp(54));number.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout field=u.stack(true);u.pad(field,18,8);
+        u.glass(body,17).addView(field,u.full(0));
+        number=new EditText(this);number.setTextColor(GLASS_INK);number.setTextSize(40);
+        number.setHint("---");number.setHintTextColor(GLASS_INK);number.setSingleLine(true);
+        number.setBackground(null);number.setMinHeight(u.dp(54));number.setTypeface(u.face(true));
         number.setContentDescription("Blood sugar in milligrams per deciliter");
         number.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         // Numeric keyboard without a digits-only filter. Reject a pasted decimal
@@ -53,12 +50,12 @@ public final class GlucoseActivity extends Activity {
         number.setImeOptions(EditorInfo.IME_ACTION_DONE|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         number.setOnEditorActionListener((v,action,event)->{if(action!=EditorInfo.IME_ACTION_DONE)return false;hideKeyboard();return true;});
         field.addView(number,new LinearLayout.LayoutParams(0,-2,1));
-        field.addView(u.text("mg/dL",17,SUN,true));
+        field.addView(u.text("mg/dL",NightUi.BODY,GLASS_INK,true));
         field.setOnClickListener(v->{number.requestFocus();getSystemService(InputMethodManager.class).showSoftInput(number,0);});
 
         u.heading(body,"When was it taken?",false);
         LinearLayout picks=u.stack(true);body.addView(picks,u.full(10));
-        date=u.button("",0,false);time=u.button("",0,false);
+        date=u.button("",false);time=u.button("",false);
         var left=new LinearLayout.LayoutParams(0,-2,1.15f);left.rightMargin=u.dp(8);
         picks.addView(date,left);picks.addView(time,new LinearLayout.LayoutParams(0,-2,1));
         date.setOnClickListener(v->{
@@ -76,26 +73,26 @@ public final class GlucoseActivity extends Activity {
             },stamp.get(Calendar.HOUR_OF_DAY),stamp.get(Calendar.MINUTE),android.text.format.DateFormat.is24HourFormat(this)).show();
         });
 
-        u.heading(body,"Timing",false);
+        u.heading(body,"Before or after food?",false);
         timings=new RadioGroup(this);timings.setOrientation(LinearLayout.VERTICAL);
         timings.setBackground(u.round(CARD,18));timings.setClipToOutline(true);
         body.addView(timings,u.full(10));
         for(Glucose.Timing t:Glucose.Timing.values()){
             RadioButton option=new RadioButton(this);
-            option.setId(t.ordinal()+1);option.setText(t.label);option.setTextSize(16);option.setTextColor(INK);
-            option.setMinimumHeight(u.dp(48));u.pad(option,14,6);u.ripple(option,0,10);
+            option.setId(t.ordinal()+1);option.setText(t.label);option.setTextSize(NightUi.BODY);option.setTextColor(INK);
+            option.setMinimumHeight(u.dp(52));u.pad(option,14,6);u.ripple(option,0,10);
             timings.addView(option,new RadioGroup.LayoutParams(-1,-2));
         }
         timings.setOnCheckedChangeListener((group,id)->{hideKeyboard();error.setVisibility(View.GONE);if(id!=View.NO_ID)status();});
         delivery=u.note(body,"",16);delivery.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        retry=u.button("Retry Mac sync",R.drawable.ic_refresh,false);
+        retry=u.button("Send to Mac now",false);
         retry.setOnClickListener(v->{PressureSync.retry(this);Toast.makeText(this,"Retry requested",Toast.LENGTH_SHORT).show();});
         body.addView(retry,u.full(10));
         LinearLayout footer=u.stack(false);u.pad(footer,20,12);root.addView(footer,u.full(0));
-        error=u.text("",14,SUN,true);error.setVisibility(View.GONE);
+        error=u.text("",14,WARN,true);error.setVisibility(View.GONE);
         error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE);
         footer.addView(error,u.full(0));
-        review=u.button("Review reading",0,true);review.setOnClickListener(v->confirm());footer.addView(review,u.full(6));
+        review=u.button("Check and save",true);review.setOnClickListener(v->confirm());footer.addView(review,u.full(6));
         if(b!=null){
             stamp.setTimeInMillis(b.getLong("at"));editedTime=b.getBoolean("editedTime");
             number.setText(b.getString("value",""));timings.check(b.getInt("timing",-1));
@@ -129,7 +126,7 @@ public final class GlucoseActivity extends Activity {
         if(input.isEmpty()){fail("Enter your reading in mg/dL.");return;}
         try{Glucose.parse(input);}
         catch(IllegalArgumentException e){fail("Use a whole number from 10 to 600 mg/dL.");return;}
-        if(id==View.NO_ID){fail("Choose a timing option, including Not sure if needed.");return;}
+        if(id==View.NO_ID){fail("Choose one of the options above. Not sure is fine too.");return;}
         if(!editedTime){stamp.setTimeInMillis(System.currentTimeMillis());displayTime();}
         if(stamp.getTimeInMillis()<=0){fail("Choose a date after January 1, 1970.");return;}
         final Glucose reading=new Glucose(stamp.getTimeInMillis(),input,Glucose.Timing.values()[id-1]);
@@ -147,7 +144,7 @@ public final class GlucoseActivity extends Activity {
         u.set(delivery,"Saving on phone…");
         GlucoseSync.enqueue(this,reading,id->{
             if(isFinishing()||isDestroyed())return;
-            writing=false;review.setEnabled(true);u.set(review,"Review reading");
+            writing=false;review.setEnabled(true);u.set(review,"Check and save");
             if(id==null){fail("Could not save on this phone. Check storage and try again.");return;}
             submitted=id;number.setText("");timings.clearCheck();editedTime=false;
             stamp.setTimeInMillis(System.currentTimeMillis());displayTime();
@@ -162,9 +159,9 @@ public final class GlucoseActivity extends Activity {
         boolean paired=getSharedPreferences("mac",0).contains("token");
         boolean drafting=number.length()>0||timings.getCheckedRadioButtonId()!=View.NO_ID||editedTime;
         boolean saved=!drafting&&GlucoseSync.confirmed(this,submitted);
-        String note=saved?"Last reading · Saved on Mac":n>0&&!drafting?"Saved on phone · Waiting for Mac":"Review your reading before saving.";
-        if(n>0)note+="\n"+n+" pending"+(paired?" · Retries over Wi-Fi":" · Pair your Mac on Tonight");
-        u.set(delivery,note);delivery.setTextColor(saved?MINT:n>0?SUN:SOFT);
+        String note=saved?"Last reading · Saved on Mac":n>0&&!drafting?"Saved on phone · Waiting for your Mac":"You’ll see it once more before it is saved.";
+        if(n>0)note+="\n"+n+" pending"+(paired?" · Retries over Wi-Fi":" · Connect your Mac on Today");
+        u.set(delivery,note);delivery.setTextColor(saved?INK:n>0?WARN:SOFT);
         retry.setVisibility(n>0&&paired?View.VISIBLE:View.GONE);
     }
     @Override protected void onSaveInstanceState(Bundle out){

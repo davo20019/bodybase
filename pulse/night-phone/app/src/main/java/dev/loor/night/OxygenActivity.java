@@ -30,7 +30,7 @@ public final class OxygenActivity extends Activity {
     private LinearLayout panel;
     private int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
     private TextView button(String title,int icon,boolean solid){
-        TextView b=u.button(title,icon,solid);
+        TextView b=u.button(title,solid);
         panel.addView(b,u.full(12));return b;
     }
     @Override public void onCreate(Bundle state){
@@ -38,9 +38,9 @@ public final class OxygenActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         u=new NightUi(this);LinearLayout root=u.stack(false);u.insets(root);
         LinearLayout title=u.stack(true);
-        var back=u.image(R.drawable.ic_back,MINT,24);
+        var back=u.image(R.drawable.ic_back,ACCENT,24);
         u.pad(back,12,12);u.ripple(back,0,22);
-        back.setContentDescription("Back to health data");back.setOnClickListener(v->finish());
+        back.setContentDescription("Back");back.setOnClickListener(v->finish());
         title.addView(back,u.size(dp(48),dp(48)));
         title.addView(u.text("Blood oxygen",21,INK,true));u.pad(title,6,4);
         root.addView(title,u.full(0));
@@ -61,7 +61,7 @@ public final class OxygenActivity extends Activity {
             public long getItemId(int i){return i;}
             public View getView(int i,View recycled,ViewGroup parent){
                 TextView v=recycled==null?new TextView(OxygenActivity.this):(TextView)recycled;
-                Point r=rows.get(i);v.setTextSize(14);v.setTextColor(0xffc4e8fa);
+                Point r=rows.get(i);v.setTextSize(NightUi.SMALL);v.setTextColor(INK);v.setTypeface(u.face(false));
                 v.setPadding(0,dp(11),0,dp(11));
                 v.setText(fmt.format(Instant.ofEpochMilli(r.ms))+"    "+java.math.BigDecimal.valueOf(r.pct).stripTrailingZeros().toPlainString()+"%");
                 return v;

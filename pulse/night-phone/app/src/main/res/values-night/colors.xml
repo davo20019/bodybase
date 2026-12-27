@@ -1,0 +1,17 @@
+<resources>
+ <color name="page">#1B2831</color>
+ <color name="card">#273740</color>
+ <color name="line">#435660</color>
+ <color name="ink">#E8EFF1</color>
+ <color name="soft">#AFBFC6</color>
+ <color name="accent">#9CC4F7</color>
+ <color name="on_accent">#10202C</color>
+ <color name="tint">#33495A</color>
+ <color name="warn">#F2C078</color>
+ <color name="stop">#FFB4A8</color>
+ <color name="on_stop">#3A0F0A</color>
+ <color name="glass">#A5D0D5</color>
+ <color name="glass_edge">#5B8A91</color>
+ <color name="segment">#0D2428</color>
+ <color name="glass_ink">#173439</color>
+</resources>

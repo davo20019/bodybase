@@ -23,7 +23,7 @@ public final class MeterActivity extends Activity {
         public void run(){render();main.postDelayed(this,1200);}
     };
     private TextView button(LinearLayout parent,String label,boolean primary,Runnable action){
-        var b=u.button(label,0,primary);parent.addView(b,u.full(12));b.setOnClickListener(v->action.run());return b;
+        var b=u.button(label,primary);parent.addView(b,u.full(12));b.setOnClickListener(v->action.run());return b;
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
@@ -31,25 +31,24 @@ public final class MeterActivity extends Activity {
         u=new NightUi(this);
         var scroll=new ScrollView(this);u.insets(scroll);
         var body=u.stack(false);scroll.addView(body);u.pad(body,20,10);
-        var back=u.text("‹   Health data",16,MINT,true);
-        back.setMinHeight(u.dp(48));back.setGravity(Gravity.CENTER_VERTICAL);
-        back.setOnClickListener(v->finish());body.addView(back,u.full(0));
-        u.heading(body,"Accu-Chek Guide",true);
+        u.back(body);
+        u.heading(body,"Blood sugar meter",true);
+        u.note(body,"For the Accu-Chek Guide",6);
         var card=u.group(body,18);u.pad(card,18,18);
-        state=u.text("",18,MINT,true);card.addView(state,u.full(0));
+        state=u.text("",NightUi.BODY+1,INK,true);card.addView(state,u.full(0));
         delivery=u.note(card,"",8);
-        retry=button(card,"Retry Mac sync",false,()->PressureSync.retry(this));
-        missing=button(body,"Add timing",false,this::inbox);
+        retry=button(card,"Send to Mac now",false,()->PressureSync.retry(this));
+        missing=button(body,"Before or after food?",false,this::inbox);
         guide=u.note(body,"",19);
-        issue=u.note(body,"",9);issue.setTextColor(SUN);
-        choose=button(body,"Choose paired meter",true,this::setup);
+        issue=u.note(body,"",9);issue.setTextColor(WARN);
+        choose=button(body,"Choose my meter",true,this::setup);
         bluetooth=button(body,"Bluetooth settings",false,()->startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
-        alerts=button(body,"Enable timing notifications",false,()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        alerts=button(body,"Turn on reminders",false,()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
         u.heading(body,"How it works",false);
-        u.note(body,"The first sync imports saved tests. After that, BodyReadout asks for new tests when your meter connects. Keep Bluetooth on and the Pixel nearby.",9);
+        u.note(body,"Tests already on the meter come over first. After that, new ones arrive by themselves with Bluetooth on and your phone nearby.",9);
         u.note(body,"Check that the meter and phone show the same local time. BodyReadout never changes the meter clock or deletes tests.",12);
-        u.note(body,"Unmarked tests sync immediately. Add timing here or from the notification whenever you like.",12);
+        u.note(body,"You can say later whether a test was before or after food.",12);
         setContentView(scroll);
         if(b==null&&getIntent().getBooleanExtra("inbox",false))inbox();
     }
@@ -59,19 +58,19 @@ public final class MeterActivity extends Activity {
         var db=MeterStore.get(this);
         int pending=db.pending(),open=db.missing();
         boolean on=enabled(),paired=getSharedPreferences("mac",0).contains("token");
-        String status=!on?p.contains("address")?"Listening paused":"Set up your meter":
-            !MeterService.allowed(this)?"Nearby devices required":MeterService.state.isEmpty()?"Listener paused":MeterService.state;
+        String status=!on?p.contains("address")?"Paused":"Set up your meter":
+            !MeterService.allowed(this)?"Nearby devices required":MeterService.state.isEmpty()?"Paused":MeterService.state;
         u.set(state,status);
-        String sync=pending>0?pending+" waiting for Mac · Saved on phone":db.delivered()?"Previous imports · Saved on Mac":"No meter readings received yet";
-        if(!paired)sync+="\nPair your Mac from Tonight to sync.";
+        String sync=pending>0?pending+" waiting for your Mac · Saved on phone":db.delivered()?"Previous imports · Saved on Mac":"No meter readings received yet";
+        if(!paired)sync+="\nConnect your Mac on the Today screen to send readings.";
         if(p.contains("checked"))sync+="\nLast check · "+MealPrompt.time(p.getLong("checked",0));
         if(p.getInt("skipped",0)>0)sync+="\nSkipped "+p.getInt("skipped",0)+" control or invalid tests";
         u.set(delivery,sync);
         retry.setVisibility(pending>0&&paired?View.VISIBLE:View.GONE);
-        missing.setVisibility(open==0?View.GONE:View.VISIBLE);u.set(missing,"Add timing  ·  "+open+" unmarked");
-        u.set(choose,on&&!MeterService.state.isEmpty()?"Pause automatic import":"Choose paired meter");
+        missing.setVisibility(open==0?View.GONE:View.VISIBLE);u.set(missing,"Before or after food? ("+open+")");
+        u.set(choose,on&&!MeterService.state.isEmpty()?"Pause automatic import":"Choose my meter");
         u.set(guide,on?"Automatic import uses only the selected meter. You can close BodyReadout.":
-            "Pair once in Android Bluetooth settings using the PIN on the meter. Then choose your Accu-Chek Guide below.");
+            "First open Bluetooth settings and pair the meter, using the PIN on it. Then come back and choose it.");
         bluetooth.setVisibility(on?View.GONE:View.VISIBLE);
         NotificationManager nm=getSystemService(NotificationManager.class);
         var channel=nm.getNotificationChannel("guide_meal");

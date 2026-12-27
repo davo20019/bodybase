@@ -15,8 +15,10 @@ final class MeterStore extends SQLiteOpenHelper {
         if(instance==null)instance=new MeterStore(c.getApplicationContext());
         return instance;
     }
+    private final Context app;
     private MeterStore(Context c){
         super(c,new java.io.File(c.getNoBackupFilesDir(),"guide.db").getAbsolutePath(),null,1);
+        app=c;
     }
     @Override public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE devices(address TEXT PRIMARY KEY,seq INTEGER NOT NULL)");
@@ -50,6 +52,7 @@ final class MeterStore extends SQLiteOpenHelper {
                     new Object[]{address,completed.last()});
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
+        for(var e:completed.entries())Latest.note(app,"glucose",e.at(),Integer.toString(e.value()));
     }
 
     record Item(long id,long at,int value,String mark) {

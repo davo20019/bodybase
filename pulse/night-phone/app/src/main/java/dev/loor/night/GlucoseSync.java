@@ -42,6 +42,7 @@ final class GlucoseSync {
                     prefs(c).edit().putString("latest",id).remove("confirmed").commit();
                 }
                 ok=true;
+                Latest.note(c,"glucose",reading.at,Integer.toString(reading.value));
             }catch(IOException ignored){
                 // Never print a reading or include it in an error message.
             }finally{if(tmp!=null)tmp.delete();}

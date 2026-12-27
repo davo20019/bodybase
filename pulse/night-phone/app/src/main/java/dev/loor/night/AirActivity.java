@@ -28,7 +28,7 @@ public final class AirActivity extends Activity {
     private final Set<String> found=new HashSet<>();
     private final Runnable refresh=new Runnable(){public void run(){render();h.postDelayed(this,650);}};
     private TextView button(LinearLayout body,String title,boolean primary,Runnable run){
-        TextView v=u.button(title,0,primary);v.setOnClickListener(x->run.run());
+        TextView v=u.button(title,primary);v.setOnClickListener(x->run.run());
         body.addView(v,u.full(10));return v;
     }
     @Override public void onCreate(Bundle b){
@@ -37,12 +37,11 @@ public final class AirActivity extends Activity {
         u=new NightUi(this);
         ScrollView scroll=new ScrollView(this);u.insets(scroll);
         var body=u.stack(false);scroll.addView(body);u.pad(body,20,12);
-        var back=u.text("‹   Health data",16,MINT,true);back.setMinHeight(u.dp(48));back.setGravity(Gravity.CENTER_VERTICAL);
-        back.setOnClickListener(v->finish());body.addView(back,u.full(0));
+        u.back(body);
         u.heading(body,"ResMed CPAP",true);
-        u.note(body,"Air11  ·  Direct Bluetooth  ·  Experimental",4);
+        u.note(body,"For the ResMed AirSense 11. Experimental.",4);
         var card=u.group(body,18);u.pad(card,18,16);
-        state=u.text("",18,MINT,true);card.addView(state,u.full(0));
+        state=u.text("",NightUi.BODY+1,INK,true);card.addView(state,u.full(0));
         delivery=u.note(card,"",8);
         pin=new EditText(this);pin.setHint("4-digit code on machine");pin.setTextColor(INK);pin.setHintTextColor(SOFT);
         pin.setSaveEnabled(false);pin.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
@@ -68,10 +67,10 @@ public final class AirActivity extends Activity {
         summaryNote=u.note(body,"",8);
         automatic=button(body,"Automatic nights",false,this::configureNights);
         autoHelp=u.note(body,"10 PM – 9 AM local time · Keep your phone nearby and plugged in. Saving starts when pressure and two-way airflow are detected and pauses when the machine goes idle. Mask contact is not measured. Stop skips tonight. Summary sync at 9:05 AM and 1:15 PM. The microphone stays separate.",8);
-        scan=button(body,"Check nearby devices",true,this::scan);
+        scan=button(body,"Look for my machine",true,this::scan);
         devices=u.stack(false);body.addView(devices,u.full(0));
         u.heading(body,"Start with a scan",false);
-        u.note(body,"Keep the Pixel near your powered, idle machine. Scanning does not pair. A new pairing can displace myAir. Leave your existing pairing in place for the visibility check.",8);
+        u.note(body,"Keep the phone near your powered, idle machine. Scanning does not pair. A new pairing can displace myAir. Leave your existing pairing in place for the visibility check.",8);
         u.heading(body,"Live readings and summaries",false);
         u.note(body,"Pairing starts a 60-second data check. For a longer recording, start a live session after the check. Keep the phone nearby. Stops on disconnect, 25 seconds without data or after 12 hours.",8);
         u.note(body,"BodyReadout never starts or stops therapy. Reads recent machine AHI and leak percentiles. No therapy settings change. Missing samples stay missing. This feature is for research only.",10);
@@ -91,9 +90,9 @@ public final class AirActivity extends Activity {
         String detail=running||local.isEmpty()?AirService.state:local;
         u.set(state,detail.isEmpty()?(saved?"Paired · Ready to check":"Ready to scan"):detail);
         int queued=AirStore.pending(this).length;
-        String note=queued>0?queued+" waiting for Mac":p.contains("ack")?"Latest upload · Saved on Mac":"No data saved yet";
+        String note=queued>0?queued+" waiting for your Mac":p.contains("ack")?"Latest upload · Saved on Mac":"No data saved yet";
         if(!running&&free&&queued==0&&p.contains("ack"))note="Saved on Mac · Open Journal";
-        if(!getSharedPreferences("mac",0).contains("token"))note="Pair your Mac from Tonight to sync.";
+        if(!getSharedPreferences("mac",0).contains("token"))note="Connect your Mac on the Today screen to send readings.";
         if(p.getBoolean("storageError",false))note="Storage problem · Some samples were lost";
         u.set(delivery,note);
         visible(scan,free&&!saved);visible(test,free&&saved);visible(record,free&&saved&&p.getBoolean("tested",false));
@@ -103,7 +102,7 @@ public final class AirActivity extends Activity {
         String status=p.getString("summaryStatus","Sync near your Air11 to read AHI and leak.");
         if(status.equals("Summary received")&&p.contains("summaryFile")){
             status+=p.getString("summaryFile","").equals(p.getString("summaryAck",""))?
-                " · Saved on Mac · Open Journal":" · Waiting for Mac";
+                " · Saved on Mac · Open Journal":" · Waiting for your Mac";
         }
         u.set(summaryNote,status);
         visible(automatic,checked);visible(autoHelp,checked);
@@ -138,8 +137,8 @@ public final class AirActivity extends Activity {
             if(adapter==null||!adapter.isEnabled()){local="Turn on Bluetooth";return;}
             // Already-bonded devices may not advertise while myAir is connected.
             for(var d:getSystemService(BluetoothManager.class).getConnectedDevices(BluetoothProfile.GATT))
-                if(matches(d.getName()))found(d,"Connected on Pixel");
-            for(var d:adapter.getBondedDevices())if(matches(d.getName()))found(d,"Paired on Pixel");
+                if(matches(d.getName()))found(d,"Connected on phone");
+            for(var d:adapter.getBondedDevices())if(matches(d.getName()))found(d,"Paired on phone");
             scanner=adapter.getBluetoothLeScanner();
             callback=new ScanCallback(){
                 @Override public void onScanResult(int type,ScanResult result){

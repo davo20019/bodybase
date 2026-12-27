@@ -13,19 +13,18 @@ def serve():
     host=(HOME/'address').read_text().strip()
     prefix='/'+key
     landing=b"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BodyReadout 1.25</title><style>
+<title>BodyReadout 1.26</title><style>
 body{font:16px/1.5 system-ui;background:#09121e;color:#b5c7db;margin:6vh auto;padding:0 22px;max-width:440px}
 h1,b{color:#f0f6fa}h1{font-size:34px;letter-spacing:-.04em;margin:8px 0}small{color:#91edd5;letter-spacing:.14em}
 a{display:block;text-align:center;color:#09121e;background:#91edd5;padding:16px;border-radius:18px;text-decoration:none;font-weight:650;margin:24px 0 12px}
 section{border-radius:22px;background:#142233;padding:4px 20px;margin-top:28px}
 </style>
-<small>BODYREADOUT &nbsp; / &nbsp; PIXEL</small><h1>BodyReadout 1.25</h1>
+<small>BODYREADOUT &nbsp; / &nbsp; PIXEL</small><h1>BodyReadout 1.26</h1>
 <p>Finish any recordings before installing. An update would interrupt a recording.</p>
 <a href="BodyReadoutPhone.apk" download>Download update</a>
 <p>Open the download and choose <b>Update</b>. Your Mac pairing and sync choices carry over.</p>
-<section><p><b>Automatic workout heart rate</b></p>
-<p>Open BodyReadout once. Settings &rarr; Workouts shows Automatic heart rate. Keep the Pixel and watch near home Wi-Fi. The phone maintains a quiet connection notification.</p>
-<p>With BodyReadout 2.7.0 or later on the watch, start your workout normally. No BLE sharing or approval tap is needed. Night recording takes priority.</p></section>"""
+<section><p><b>What’s new</b></p>
+<p>A new look, in light and dark. It opens on your latest readings. Log a meal with up to four photos, speak your notes, and keep the labels of foods you have often.</p></section>"""
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def do_GET(self,head=False):

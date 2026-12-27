@@ -91,7 +91,7 @@ The standalone JVM checks compile `tests/AirChecks.java` and `tests/AirSummaryCh
 
 ### Air11 daily summaries
 
-After a successful Bluetooth check, choose **Health data → ResMed CPAP → Sync nightly summary** with the paired machine nearby and idle. Automatic nights also checks during morning standby and schedules reads at 9:05 AM and 1:15 PM local time. Background reads require the existing alarm and Bluetooth permissions. Live recording takes priority. Leave the phone near the machine for the scheduled checks. If a check is missed, use manual sync or wait for the next check. Each request looks back three days.
+After a successful Bluetooth check, choose **Settings → CPAP machine → Sync nightly summary** with the paired machine nearby and idle. Automatic nights also checks during morning standby and schedules reads at 9:05 AM and 1:15 PM local time. Background reads require the existing alarm and Bluetooth permissions. Live recording takes priority. Leave the phone near the machine for the scheduled checks. If a check is missed, use manual sync or wait for the next check. Each request looks back three days.
 
 The phone reads only the [Summary records](https://github.com/m-kozlowski/airbreak-plus/blob/master/docs/as11/rpc_spools.md#summary-records) and checks fragment continuity and the terminal digest. Only validated daily totals, time boundaries, timezone offset, retrieval time, AHI and leak percentiles enter the private outbox. The Mac acknowledges an atomic save under `BodyReadout Health/cpap-summaries/<at>.json`. The latest snapshot for each day appears in Journal and the existing MCP night report. The morning timeline shows the matching day when it contains the watch session. Earlier snapshots remain private. Manual notes remain independent.
 

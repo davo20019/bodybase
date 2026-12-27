@@ -10,7 +10,7 @@ BodyReadout is an open-source, self-hosted health tracker for workouts, sleep an
 | --- | --- |
 | Track a bike or treadmill | Install **BodyReadout** on your computer. A phone and watch are optional. |
 | Record sleep and review a timeline | Build **BodyReadout for Wear OS** and use **BodyReadout Dashboard** on your computer. Add the Android companion for sound events and Samsung imports. |
-| Sync a cuff, meter or scale | Pair **BodyReadout for Android** with your computer, then open **Health data**. |
+| Sync a cuff, meter or scale | Pair **BodyReadout for Android** with your computer, then open **Settings**. |
 | Analyze existing data with an AI client | Start the local [BodyReadout MCP server](#connect-an-ai-assistant). No API key or AI service is required for the dashboard. |
 
 On the Mac, **BodyReadout** is the menu bar tracker and **BodyReadout Dashboard** shows your nights and health data. The phone and watch apps are both called BodyReadout. The project was previously named Bodybase, with apps called Workout Tracker, Pulse Night and Workout Pulse. The Android package IDs and the pairing protocol keep their original identifiers so existing phones and watches stay paired.
@@ -135,16 +135,16 @@ Route maps load imagery from USGS and AWS. Those services can see the browser’
 1. Follow the [companion build guide](pulse/BUILD.md). The watch and phone projects use JDK 17 and Android SDK 36. The Mac launcher is optional.
 2. For a watch, place the signed `BodyReadoutWatch.apk` in `pulse/`, install Android platform tools, then run `python install_watch.py` there and choose Wi-Fi pairing. This provisions the receiver and saves its local address. Wireless debugging is only needed for setup and updates.
 3. Install the signed phone app. From `pulse/` run `python host.py --address YOUR_LAN_IPV4 --pair-phone` on your computer. Open the generated PNG locally. It contains the address and public TLS certificate. Keep the separate eight-digit code private. It expires after 20 minutes.
-4. Start `python host.py` to run both receivers on the configured address. Skip this if they are already running. In BodyReadout choose **Scan receiver QR**, scan your computer’s image, check the address and enter the code. The app’s **Mac** label refers to your paired computer on all platforms. Existing installations keep their pairing.
+4. Start `python host.py` to run both receivers on the configured address. Skip this if they are already running. In BodyReadout choose **Scan the code on your Mac**, scan your computer’s image, check the address and enter the code. The app’s **Mac** label refers to your paired computer on all platforms. Existing installations keep their pairing.
 
 The watch uses TCP port `18772` and the phone uses `18773`. Allow them only on a trusted home network. Reserve a stable address for the computer and keep it awake. You can run just one receiver with `python wifi_receiver.py` or `python phone_receiver.py`. Avoid duplicate instances.
 
 ### At bedtime
 
-- **Automatic watch recording** — In **BodyReadout on the watch → Night setup**, enable nightly recording and check for **Scheduled**. From 10 PM local time, two quiet, dark, on-wrist checks can start Night. The fallback begins at 11 PM if the watch is eligible. The watch queues data locally and normally uploads every 30 minutes and at the end.
-- **Morning stop** — From 6 AM, sustained movement can end Night. The optional **Settings → Smart Night → Morning phone use** cue combines six uninterrupted minutes of unlocked screen time with recent wrist movement. Smart Night ends by 9 AM. Quiet reading can still be mistaken for sleep.
-- **Sound and replay** — Start listening separately with everyone’s consent. **Scores only** discards audio after processing. Select **Snoring clips** or **Full night** for optional encrypted replay on the Mac. Check for gaps after a connection loss. Smart Night never starts the microphone.
-- **Health imports** — Choose the desired sources under **Health data** and review **Settings → Automatic sync**. A manual oxygen spot check and Samsung’s overnight oxygen intervals are separate sources.
+- **Automatic watch recording** — In **BodyReadout on the watch → Sleep settings**, enable nightly recording and check for **On every night**. From 10 PM local time, two quiet, dark, on-wrist checks can start Night. The fallback begins at 11 PM if the watch is eligible. The watch queues data locally and normally uploads every 30 minutes and at the end.
+- **Morning stop** — From 6 AM, sustained movement can end Night. The optional **Settings → Notice when I’m up** cue combines six uninterrupted minutes of unlocked screen time with recent wrist movement. Smart Night ends by 9 AM. Quiet reading can still be mistaken for sleep.
+- **Sound and replay** — Start listening separately with everyone’s consent. **No audio** discards audio after processing. Select **Snoring clips** or **Full night** for optional encrypted replay on the Mac. Check for gaps after a connection loss. Smart Night never starts the microphone.
+- **Health imports** — Choose the desired sources under **Settings** and review **Settings → Bring in new nights**. A manual oxygen spot check and Samsung’s overnight oxygen intervals are separate sources.
 
 See the [BodyReadout guide](pulse/README.md) for sensor permissions, pairing, manual sessions, audio retention, breathing checks and troubleshooting.
 

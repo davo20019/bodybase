@@ -53,7 +53,7 @@ public final class NightSchedule extends BroadcastReceiver {
         nm.createNotificationChannel(new NotificationChannel("night_setup","Night recording alerts",NotificationManager.IMPORTANCE_DEFAULT));
         var open=PendingIntent.getActivity(c,83,new Intent(c,NightSettings.class),PendingIntent.FLAG_IMMUTABLE);
         nm.notify(83,new Notification.Builder(c,"night_setup").setContentTitle("Check Night recording")
-            .setSmallIcon(R.drawable.pulse).setContentText(reason).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setSmallIcon(R.drawable.status_mark).setContentText(reason).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(open).build());
     }
     static void started(Context c){

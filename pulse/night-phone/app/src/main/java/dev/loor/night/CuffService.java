@@ -84,7 +84,7 @@ public final class CuffService extends Service {
             if(!adapter.isEnabled()){state="Waiting for Bluetooth";return START_STICKY;}
             if(bonded())ready(choice!=null);
             else if(choice!=null){
-                pairing=true;state="Pairing · confirm on your Pixel";
+                pairing=true;state="Pairing · confirm on your phone";
                 main.postDelayed(pairTimeout,65000);
                 if(device.getBondState()!=BluetoothDevice.BOND_BONDING&&!device.createBond())pause("Pairing failed · try again in Pr mode");
             }else pause("Pair your cuff again");

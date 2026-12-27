@@ -30,9 +30,9 @@ final class WatchControl {
                 if(action.equals("start") && !Listen.running)return;
                 Intent view=new Intent(Intent.ACTION_VIEW,Uri.parse(target)).addCategory(Intent.CATEGORY_BROWSABLE);
                 new RemoteActivityHelper(c,c.getMainExecutor()).startRemoteActivity(view,null).get(10,TimeUnit.SECONDS);
-                status=action.equals("start")?"Start sent · Check for NIGHT on watch":"Stop sent · Check watch for sync";
+                status=action.equals("start")?"Started. Your watch should say Sleep.":"Stopped. Your watch is sending its data.";
             }catch(Exception | LinkageError ex){
-                status=action.equals("start")?"Start Night on the watch · Check Wi-Fi and watch connection":"Check watch and tap Stop if still recording";
+                status=action.equals("start")?"The watch didn’t answer. On the watch, tap Record my sleep.":"The watch didn’t answer. If it is still recording, tap Stop on it.";
             }
         });
     }

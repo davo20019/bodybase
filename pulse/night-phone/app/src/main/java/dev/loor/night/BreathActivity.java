@@ -175,7 +175,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
                 long seconds=(left+999)/1000;
                 ui.u.set(ui.time,String.format(Locale.US,"%d:%02d",seconds/60,seconds%60));
                 ui.progress.setProgress((int)(1000*(LENGTH-left)/LENGTH));
-                String hint=sent?(now-origin<12500?"Check for the watch countdown":"Recording on Pixel"):"Contacting your watch…";
+                String hint=sent?(now-origin<12500?"Check for the watch countdown":"Recording on phone"):"Contacting your watch…";
                 if(!clear)hint="Check the light and framing";
                 else if(useMic&&mic!=null&&mic.failed())hint="Mic stopped · camera still running";
                 ui.u.set(ui.feedback,hint);
@@ -192,7 +192,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
         Object levels=mic==null?JSONObject.NULL:mic.close();mic=null;
         done=true;release(false);
         ui.page(4,"Finished","Check complete","Camera and microphone are off.");
-        ui.info(R.drawable.ic_laptop,BLUE,"Saving Pixel signals…","The watch uploads separately.");
+        ui.info(R.drawable.ic_laptop,ACCENT,"Saving Pixel signals…","The watch uploads separately.");
         ui.caption.setText("On the Mac, open BodyReadout → Recordings → Breathing check to compare both minutes.");
         ui.actions("Done",v->finish(),"",null);
         int audioCount=levels instanceof JSONArray?((JSONArray)levels).length():-1;
@@ -203,15 +203,15 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
                     .put("base",epoch).put("camera",frames).put("mic",levels);
                 BreathSync.queue(this,key,doc);
                 main.post(()->delivery(key));
-            }catch(Exception e){main.post(()->ui.info(R.drawable.ic_info,SUN,"Pixel signals weren’t saved","Check available space on the phone before trying again."));}
+            }catch(Exception e){main.post(()->ui.info(R.drawable.ic_info,WARN,"Pixel signals weren’t saved","Check available space on the phone before trying again."));}
         });
     }
     private void delivery(String key){
         if(isDestroyed()||isFinishing())return;
         if(BreathSync.file(this,key).exists()){
-            ui.info(R.drawable.ic_laptop,BLUE,"Waiting for Mac","Saved on this phone. Sync will retry on home Wi-Fi. You can close this screen.");
+            ui.info(R.drawable.ic_laptop,ACCENT,"Waiting for your Mac","Saved on this phone. Sync will retry on home Wi-Fi. You can close this screen.");
             main.postDelayed(()->delivery(key),1500);
-        }else ui.info(R.drawable.ic_checked,MINT,"Pixel signals saved on Mac","The watch uploads separately. Check the comparison on the Mac.");
+        }else ui.info(R.drawable.ic_checked,ACCENT,"Pixel signals saved on Mac","The watch uploads separately. Check the comparison on the Mac.");
     }
     private void fail(String reason,String next){
         if(done)return;

@@ -27,6 +27,8 @@ public final class PressureSync extends JobService {
         File[] files=root(c).listFiles((d,name)->name.endsWith(".json"));
         return files==null?new File[0]:files;
     }
+    /** Everything saved on this phone that the Mac has not confirmed yet. */
+    static int waiting(Context c){return batch(c).length+MeterStore.get(c).pending()+ScaleStore.get(c).pending();}
     static int count(Context c){return pending(c).length;}
 
     private static File[] batch(Context c){
@@ -56,6 +58,7 @@ public final class PressureSync extends JobService {
                 Files.move(tmp.toPath(),new File(dir,UUID.randomUUID()+".json").toPath(),
                     StandardCopyOption.ATOMIC_MOVE);
                 prefs(c).edit().putBoolean("storageError",false).apply();
+                Latest.note(c,"pressure",reading.at,reading.systolic+"/"+reading.diastolic);
                 schedule(c);
                 main.removeCallbacksAndMessages(burst);
                 main.postDelayed(()->retry(c),burst,450);

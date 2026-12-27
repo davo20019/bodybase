@@ -20,6 +20,9 @@ PINNED = {
     'src/bodyreadout/routes/acadia.json': '0d8133ecf0e924e4f712270b371b0d841a4ae37e',
     'src/bodyreadout/routes/blue-ridge.json': 'ab3bc268b6b3c45756cd0a26d07441d552401187',
     'src/bodyreadout/routes/grand-canyon.json': '2d2cc082926bc3945ad83301eb8ab176f3ec66ff',
+    # Atkinson Hyperlegible Next, SIL Open Font License. See pulse/brand/FONT-LICENSE.txt.
+    'pulse/brand/res/font/atkinson_regular.ttf': 'bb54ac7fed7c5f2d060a83b5e492fd73d4dda826',
+    'pulse/brand/res/font/atkinson_semibold.ttf': '1a569752d119dbb7ab9fc30d23bd53fc2c097d40',
     # Ten seconds of plain black, made with ffmpeg. No camera, no sound.
     'src/bodyreadout/static/still.mp4': '604531eb19045d2b531a77c9234b9239665d3a78',
     'src/bodyreadout/static/maplibre-gl.js': 'eb76da6a7e782d558e7f88b20c4e8c9ed2f75233',
@@ -37,7 +40,7 @@ PUBLIC = {
     'pulse/night-phone/gradle.properties', 'src/bodyreadout/static/maplibre-gl.LICENSE.txt',
     'pulse/night-phone/app/src/main/assets/notices/flutter_roche_accu_chek_ble-MIT.txt',
     'pulse/night-phone/app/src/main/assets/notices/renpho-escs20m-MIT.txt',
-    'pulse/morning.html', 'pulse/review.html',
+    'pulse/brand/FONT-LICENSE.txt', 'pulse/morning.html', 'pulse/review.html',
     *(f'integrations/aidaemon-meals/{name}' for name in
       ('README.md', 'Cargo.toml', 'ci/Cargo.toml', 'src/main.rs', 'install.py', 'verify.py')),
     *(f'src/bodyreadout/static/{name}.html' for name in ('history','routes','strength','tv')),

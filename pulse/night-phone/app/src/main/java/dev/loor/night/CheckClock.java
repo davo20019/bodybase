@@ -3,7 +3,7 @@ package dev.loor.night;
 import java.io.IOException;
 
 /**
- * Map the Pixel's elapsed time onto the paired Mac's time for one check.
+ * Map the phone's elapsed time onto the paired Mac's time for one check.
  * The Mac creates the signed ticket between send and receive. With no
  * assumption about network symmetry, its midpoint error is bounded by
  * half the round trip (plus millisecond rounding). Excludes TLS setup.

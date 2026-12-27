@@ -10,6 +10,8 @@ if (!publicBuild && System.getenv('BODYREADOUT_DATA_AAR') && !hasSamsung) {
 android {
     buildFeatures { buildConfig true }
     sourceSets.main.java.srcDir(hasSamsung ? 'src/samsung/java' : 'src/community/java')
+    sourceSets.main.java.srcDir('../../brand/java')
+    sourceSets.main.res.srcDir('../../brand/res')
 
     namespace 'dev.loor.night'
     compileSdk 36

@@ -25,7 +25,7 @@ public final class ScaleActivity extends Activity {
         public void run(){render();main.postDelayed(this,1200);}
     };
     private TextView button(LinearLayout parent,String label,boolean primary,Runnable action){
-        var b=u.button(label,0,primary);parent.addView(b,u.full(12));b.setOnClickListener(v->action.run());return b;
+        var b=u.button(label,primary);parent.addView(b,u.full(12));b.setOnClickListener(v->action.run());return b;
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
@@ -33,32 +33,30 @@ public final class ScaleActivity extends Activity {
         u=new NightUi(this);
         var scroll=new ScrollView(this);u.insets(scroll);
         var body=u.stack(false);scroll.addView(body);u.pad(body,20,10);
-        var back=u.text("‹   Health data",16,MINT,true);
-        back.setMinHeight(u.dp(48));back.setGravity(Gravity.CENTER_VERTICAL);
-        back.setOnClickListener(v->finish());body.addView(back,u.full(0));
+        u.back(body);
         u.heading(body,"Weight",true);
         var card=u.group(body,18);u.pad(card,18,18);
-        state=u.text("",18,MINT,true);card.addView(state,u.full(0));
+        state=u.text("",NightUi.BODY+1,INK,true);card.addView(state,u.full(0));
         delivery=u.note(card,"",8);
         review=button(card,"Is this you?",true,this::confirm);
-        retry=button(card,"Retry Mac sync",false,()->PressureSync.retry(this));
+        retry=button(card,"Send to Mac now",false,()->PressureSync.retry(this));
         guide=u.note(body,"",19);
-        issue=u.note(body,"",9);issue.setTextColor(SUN);
+        issue=u.note(body,"",9);issue.setTextColor(WARN);
         choose=button(body,"Find scale",true,this::setup);
-        alerts=button(body,"Enable notifications",false,()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        alerts=button(body,"Turn on notifications",false,()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
         u.heading(body,"Body composition",false);
         signals=new CheckBox(this);
-        signals.setText("Send raw scale data to Mac");
+        signals.setText("Also send body composition data");
         signals.setTextColor(INK);signals.setTextSize(16);signals.setMinHeight(u.dp(48));
         signals.setChecked(ScaleService.prefs(this).getBoolean("signals",true));
         signals.setOnCheckedChangeListener((box,on)->ScaleService.prefs(this).edit().putBoolean("signals",on).apply());
         body.addView(signals,u.full(5));
-        u.note(body,"Includes resistance when available, battery and firmware if reported. Your Mac calculates estimates under Body composition. Turn off for weight-only uploads on future weigh-ins.",6);
-        u.note(body,"This setting controls data sharing only. The scale may still pass a small current through bare feet. Check RENPHO’s safety instructions before use.",9);
+        u.note(body,"Your Mac uses it to estimate things like body fat. It includes electrical resistance and the scale’s battery level and version. Turn it off to send only your weight.",6);
+        u.note(body,"Even when this is off, the scale may pass a small current through bare feet. Check RENPHO’s safety instructions first.",9);
         u.heading(body,"Sharing a scale",false);
-        u.note(body,"Confirm your first weigh-in and any change over 3 kg. Smaller changes, including exactly 3 kg, save automatically. Someone close to your weight could be included.",10);
-        u.note(body,"Only accepted weigh-ins go to your paired Mac. The Pixel uses the time the scale finishes measuring.",12);
+        u.note(body,"BodyReadout asks if it was you the first time, and when the weight changes by more than 3 kg. Someone close to your weight could be saved as you.",10);
+        u.note(body,"Only accepted weigh-ins go to your paired Mac. The phone uses the time the scale finishes measuring.",12);
         setContentView(scroll);
         if(b==null&&getIntent().getBooleanExtra("review",false))confirm();
     }
@@ -78,7 +76,7 @@ public final class ScaleActivity extends Activity {
         retry.setVisibility(pending>0&&paired?View.VISIBLE:View.GONE);
         review.setVisibility(question==null?View.GONE:View.VISIBLE);
         u.set(choose,on?"Pause automatic import":scanner!=null?"Stop search":"Find scale");
-        u.set(guide,on?"RENPHO ES-CS20M  ·  "+p.getString("address","")+"\nKeep Bluetooth on. Step on the scale with your Pixel nearby, even with the screen off.":
+        u.set(guide,on?"RENPHO ES-CS20M  ·  "+p.getString("address","")+"\nKeep Bluetooth on. Step on the scale with your phone nearby, even with the screen off.":
             scanner!=null?"Tap the scale with your foot to wake it. Choose your scale below.":
             "Tap Find scale, then wake your ES-CS20M with a quick tap of your foot. Close other scale apps during setup.");
         var nm=getSystemService(NotificationManager.class);

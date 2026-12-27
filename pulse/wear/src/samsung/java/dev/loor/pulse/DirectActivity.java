@@ -18,14 +18,14 @@ import static com.samsung.android.service.health.tracking.data.HealthTrackerType
 /** Explicit, foreground-only developer measurements. No automatic restart or overnight polling. */
 public final class DirectActivity extends Activity {
     static boolean busy;
-    private static final int MINT=0xff82f0cd,WHITE=0xffeef7ff,GRAY=0xffb0c3d2;
+    private static final int WHITE=Look.INK,GRAY=Look.SOFT;
+    private Look.Menu menu;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private static final ExecutorService disk=Executors.newSingleThreadExecutor();
     private final List<HealthTracker> attached=new ArrayList<>();
     private final Set<HealthTrackerType> supported=new HashSet<>();
     private HealthTrackingService service;
     private LinearLayout panel;
-    private ScrollView scroll;
     private TextView title,detail;
     private int width,run,seconds;
     private boolean resumed,connected,reading,saving;
@@ -40,33 +40,19 @@ public final class DirectActivity extends Activity {
     private Button retryButton;
     private int px(double n){return (int)Math.round(width*n);}
     private TextView text(String s,double font,int color){
-        TextView v=new TextView(this);
-        v.setTextSize(0,px(font));v.setTextColor(color);v.setGravity(Gravity.CENTER);
-        v.setText(s);v.setPadding(0,px(.012),0,px(.012));
-        panel.addView(v,new LinearLayout.LayoutParams(-1,-2));
-        return v;
+        return menu.text(s,color,(float)font,font>.08);
     }
     private Button button(String s,boolean primary,Runnable f){
-        Button b=new Button(this);b.setAllCaps(false);b.setText(s);
-        b.setPadding(0,0,0,0);b.setTextSize(0,px(.061));
-        b.setTextColor(primary?0xff071e21:MINT);
-        GradientDrawable bg=new GradientDrawable();bg.setColor(primary?MINT:0xff193538);
-        bg.setCornerRadius(width);b.setBackground(bg);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,px(.18));lp.topMargin=px(.023);
-        panel.addView(b,lp);b.setOnClickListener(v->f.run());return b;
+        return menu.button(s,primary,f);
     }
-    private void page(String label,String headline,String note){
-        panel.removeAllViews();scroll.scrollTo(0,0);
-        text(label,.048,MINT).setLetterSpacing(.08f);
-        title=text(headline,.085,WHITE);detail=text(note,.053,GRAY);
+    private void page(String headline,String note){
+        menu.clear();
+        title=text(headline,.085,WHITE);detail=text(note,.064,GRAY);
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        width=getResources().getDisplayMetrics().widthPixels;
-        scroll=new ScrollView(this);scroll.setBackgroundColor(0xff061214);
-        panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(px(.145),px(.125),px(.145),px(.18));scroll.addView(panel);setContentView(scroll);
-        page("BODYREADOUT","Oxygen","Checking watch sensors…");
+        menu=new Look.Menu(this);panel=menu.list;setContentView(menu.scroll);
+        page("Blood oxygen","Checking the sensors…");
     }
     @Override public void onResume(){
         super.onResume();resumed=true;
@@ -105,35 +91,35 @@ public final class DirectActivity extends Activity {
         if(!resumed)return;
         problem=null;saved=null;
         boolean ok=supported.contains(SPO2_ON_DEMAND);
-        page("DIRECT  ·  WATCH","Blood oxygen",ok?"Wear snugly. Rest your arm and stay still up to 30 s.":"SpO₂ unavailable");
+        page("Blood oxygen",ok?"Wear it snugly, rest your arm and stay still for up to 30 seconds.":"Not available on this watch");
         if(ok)button("Measure",true,()->ask("oxygen"));
         button("More sensors",false,this::more);
         if(supported.contains(HEART_RATE_CONTINUOUS)){
             var prefs=getSharedPreferences("night",0);
             boolean on=prefs.getBoolean("ibi",false);
-            button("Night beats · "+(on?"On":"Off"),false,()->{
+            button("Heartbeat timing at night: "+(on?"on":"off"),false,()->{
                 if(PulseService.active!=null||busy){error("Stop recording first");return;}
                 prefs.edit().putBoolean("ibi",!on).apply();
                 home();
             });
         }
-        button("Night setup",false,()->startActivity(new Intent(this,NightSettings.class)));
+        button("Sleep settings",false,()->startActivity(new Intent(this,NightSettings.class)));
         if(queued())queueButton();
         button("Samsung Health",false,()->{
             try{startActivity(new Intent("com.samsung.android.wear.shealth.intent.action.VIEW_SPO2_MAIN")
                 .setPackage("com.samsung.android.wear.shealth"));}
             catch(RuntimeException e){error("Open Samsung Health on watch");}
         });
-        text("Spot checks sync to your Mac. For wellness use only.",.049,GRAY);
+        text("Results go to your Mac. For wellness, not medical use.",.058,GRAY);
         button("Done",false,this::finish);
     }
     void more(){
-        page("OPTIONAL  ·  LAB","Raw signals","Foreground tests only. Raw samples go to your Mac.");
+        page("Raw signals","Foreground tests only. Raw samples go to your Mac.");
         if(supported.contains(HEART_RATE_CONTINUOUS))button("HR + beat intervals",true,()->ask("heart"));
         if(supported.contains(PPG_CONTINUOUS))button("Green, red + IR",false,()->ask("optical"));
         if(supported.contains(SKIN_TEMPERATURE_CONTINUOUS))button("Skin temperature",false,()->ask("skin"));
         if(supported.contains(ECG_ON_DEMAND))button("ECG waveform",false,()->ask("ecg"));
-        text("One stream at a time. Raw optical readings cannot establish an oxygen percentage. No rhythm analysis.",.049,GRAY);
+        text("One stream at a time. Raw optical readings cannot establish an oxygen percentage. No rhythm analysis.",.058,GRAY);
         button("Back",false,this::home);
     }
     boolean queued(){
@@ -180,7 +166,7 @@ public final class DirectActivity extends Activity {
             default -> PPG_CONTINUOUS;
         };
         seconds=m.equals("ecg")?29:m.equals("oxygen")?30:60;
-        page("DIRECT  ·  WATCH",m.equals("oxygen")?"Measuring…":"Recording",m.equals("ecg")?"Rest a finger on the Home button.":"Hold still");
+        page(m.equals("oxygen")?"Measuring…":"Recording",m.equals("ecg")?"Rest a finger on the Home button.":"Hold still");
         button("Cancel",false,()->{release();home();});
         try{
             HealthTracker tracker=kind==PPG_CONTINUOUS?service.getHealthTracker(kind,EnumSet.of(PpgType.GREEN,PpgType.RED,PpgType.IR)):service.getHealthTracker(kind);
@@ -282,7 +268,7 @@ public final class DirectActivity extends Activity {
         store(()->DirectStore.lab(this,epoch,meta,body));
     }
     void store(Callable<File> write){
-        saving=true;page("DIRECT  ·  WATCH",result,"Saving on watch…");
+        saving=true;page(result,"Saving on watch…");
         disk.execute(()->{
             try{
                 File file=write.call();
@@ -316,7 +302,7 @@ public final class DirectActivity extends Activity {
         }
     }
     void showSaved(){
-        page("DIRECT  ·  WATCH",result,"Saved on watch");
+        page(result,"Saved on watch");
         button("Done",true,this::finish);
         retryButton=button("Retry sync",false,this::sync);
         ui.removeCallbacks(check);ui.post(check);
@@ -344,7 +330,7 @@ public final class DirectActivity extends Activity {
     void error(String reason){
         release();problem=reason;
         if(!resumed)return;
-        page("DIRECT  ·  WATCH","Check sensor",reason);
+        page("Check sensor",reason);
         button("Back",true,()->{if(connected)home();else finish();});
         if(queued())queueButton();
     }

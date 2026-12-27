@@ -34,21 +34,18 @@ public final class CuffActivity extends Activity {
         ScrollView scroller=new ScrollView(this);
         root.addView(scroller,ui.full(0));
         LinearLayout body=ui.stack(false);ui.pad(body,20,20);scroller.addView(body);
-        TextView back=ui.text("‹   Health data",16,MINT,true);
-        back.setMinHeight(ui.dp(48));back.setGravity(Gravity.CENTER_VERTICAL);
-        back.setOnClickListener(v->{if(isTaskRoot())startActivity(new Intent(this,MainActivity.class).putExtra("health",true));finish();});
-        body.addView(back,ui.full(0));
+        ui.back(body).setOnClickListener(v->{if(isTaskRoot())startActivity(new Intent(this,MainActivity.class).putExtra("health",true));finish();});
         ui.heading(body,"Blood pressure",true);
-        ui.note(body,"A&D UA-651BLE   ·   Bluetooth",6);
+        ui.note(body,"For the A&D UA-651BLE cuff",6);
         LinearLayout card=ui.group(body,22);ui.pad(card,18,18);
-        status=ui.text("",18,MINT,true);card.addView(status,ui.full(0));
+        status=ui.text("",NightUi.BODY+1,INK,true);card.addView(status,ui.full(0));
         summary=ui.note(card,"",9);
         details=ui.note(card,"",9);
-        warning=ui.text("",14,SUN,false);card.addView(warning,ui.full(8));
+        warning=ui.text("",14,WARN,false);card.addView(warning,ui.full(8));
         guide=ui.note(body,"",20);
-        mainButton=ui.button("",0,true);body.addView(mainButton,ui.full(20));
+        mainButton=ui.button("",true);body.addView(mainButton,ui.full(20));
         mainButton.setOnClickListener(v->action());
-        resume=ui.button("Resume paired cuff",R.drawable.ic_refresh,false);
+        resume=ui.button("Resume",false);
         body.addView(resume,ui.full(10));
         resume.setOnClickListener(v->{
             if(Listen.running||!CuffService.allowed(this))return;
@@ -62,11 +59,11 @@ public final class CuffActivity extends Activity {
             CuffService.start(this,address);
         });
         candidates=ui.stack(false);body.addView(candidates,ui.full(0));
-        retry=ui.button("Retry Mac sync",R.drawable.ic_refresh,false);body.addView(retry,ui.full(12));
+        retry=ui.button("Send to Mac now",false);body.addView(retry,ui.full(12));
         retry.setOnClickListener(v->{PressureSync.retry(this);Toast.makeText(this,"Retry requested",Toast.LENGTH_SHORT).show();});
-        ui.heading(body,"How syncing works",false);
-        ui.note(body,"The Pixel sets the cuff clock after pairing and listens for saved measurements in the background. Keep Bluetooth on and your Pixel near the cuff when you finish.",8);
-        ui.note(body,"Readings wait privately on this phone until your paired Mac confirms receipt over Wi-Fi. Pausing Bluetooth does not erase or cancel queued uploads.",13);
+        ui.heading(body,"How it works",false);
+        ui.note(body,"Take your blood pressure as usual with your phone nearby and Bluetooth on. The reading arrives by itself.",8);
+        ui.note(body,"If your Mac is off, readings wait safely on this phone and go over when it is back.",13);
         setContentView(root);
     }
     private void render(){
@@ -74,14 +71,14 @@ public final class CuffActivity extends Activity {
         String state=CuffService.state;
         boolean active=!state.isEmpty(), enabled=p.getBoolean("enabled",false);
         int pending=PressureSync.count(this);
-        ui.set(status,scanning?"Searching nearby…":active?state:enabled?"Listener paused":"Set up your cuff");
-        ui.set(summary,pending>0?pending+" waiting for Mac":p.contains("delivered")?"Mac confirmed delivery":"No readings received yet");
-        ui.set(details,p.getBoolean("clockSet",false)?"Cuff clock synced":"Cuff clock sync unconfirmed");
+        ui.set(status,scanning?"Searching nearby…":active?state:enabled?"Paused":"Set up your cuff");
+        ui.set(summary,pending>0?pending+" waiting for your Mac":p.contains("delivered")?"Mac confirmed delivery":"No readings received yet");
+        ui.set(details,p.getBoolean("clockSet",false)?"The cuff’s clock is set":"The cuff’s clock is not set yet");
         String issue=p.getBoolean("storageError",false)?"Check free storage. A reading could not be saved.":
             !message.isEmpty()?message:p.getString("issue","");
         if(p.getBoolean("skipped",false))issue+=(issue.isEmpty()?"":"\n")+"A reading was skipped because the result or time was invalid.";
         ui.set(warning,issue);warning.setVisibility(issue.isEmpty()?View.GONE:View.VISIBLE);
-        ui.set(mainButton,scanning?"Stop search":active?"Pause cuff listener":"Find cuff");
+        ui.set(mainButton,scanning?"Stop search":active?"Pause":"Find cuff");
         ui.set(guide,active?"You can close BodyReadout. Only this paired cuff can send readings.":
             "Hold START on the cuff until Pr appears, then release it. Tap Find cuff, select your monitor and confirm pairing if Android asks.");
         retry.setVisibility(pending==0?View.GONE:View.VISIBLE);
@@ -134,7 +131,7 @@ public final class CuffActivity extends Activity {
         String label=device.getName();
         if(label==null||label.isBlank())label="Blood pressure cuff";
         String title=label+"  ·  "+address.substring(12);
-        TextView item=ui.button(title,0,false);candidates.addView(item,ui.full(10));
+        TextView item=ui.button(title,false);candidates.addView(item,ui.full(10));
         item.setOnClickListener(v->{
             stopSearch();
             new AlertDialog.Builder(this).setTitle("Use this UA-651BLE?")
