@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workout history</title>
 <style>
-  :root { color-scheme: dark; --field: #1d3f58; --line: #3b5b72; --bike: #d98a1f; --treadmill: #3aa892; --strength: #b06fc4;
+  :root { color-scheme: dark; --field: #1d3f58; --line: #3b5b72; --bike: #d98a1f; --treadmill: #3aa892; --strength: #b06fc4; --rower: #6db5f6; --elliptical: #fa9387;
           --ink: #fff6e6; --soft: #b9cfdc; }
   * { box-sizing: border-box; margin: 0; }
   body { background: var(--field); color: var(--ink); font: 1.0625rem/1.45 Roboto, "Helvetica Neue", system-ui, sans-serif; }
@@ -23,7 +23,9 @@
   #chart i:first-child { border-radius: 4px 4px 0 0; }
   .bike { background: var(--bike); } .treadmill { background: var(--treadmill); } .strength { background: var(--strength); }
   #dates { display: flex; justify-content: space-between; margin-top: .3rem; font-size: .875rem; color: var(--soft); }
-  #legend { display: flex; gap: 1.25rem; margin-top: .75rem; font-size: .9375rem; }
+  .rower { background: var(--rower); } .elliptical { background: var(--elliptical); }
+  #devices { float:right; color:var(--ink); }
+  #legend { display: flex; flex-wrap:wrap; gap: 1.25rem; margin-top: .75rem; font-size: .9375rem; }
   .dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: .45em; }
   details { border-bottom: 1px solid var(--line); }
   summary { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: .8rem 0; cursor: pointer; list-style: none; }
@@ -35,19 +37,21 @@
   svg { display: block; width: 100%; height: 4.5rem; } details p { font-size: .875rem; color: var(--soft); padding-bottom: .5rem; }
 </style>
 <main>
+  <a href="/devices" id="devices" hidden>Devices</a>
   <p id="week"></p>
   <h1 id="time">Loading</h1>
   <p id="sum" role="status"></p>
   <div id="graph" hidden>
     <div id="chart" role="group" aria-label="Minutes of movement per week. Choose a week to see its workouts."></div>
     <div id="dates"><span id="from"></span><span>This week</span></div>
-    <div id="legend"><span><span class="dot bike"></span>Rides</span><span><span class="dot treadmill"></span>Walks</span><span><span class="dot strength"></span>Strength</span></div>
+    <div id="legend"><span><span class="dot bike"></span>Rides</span><span><span class="dot treadmill"></span>Walks</span><span><span class="dot strength"></span>Strength</span><span><span class="dot rower"></span>Rowing</span><span><span class="dot elliptical"></span>Elliptical</span></div>
   </div>
   <h2 id="heading" hidden>Workouts</h2>
   <div id="list"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id), WEEKS = 12, has = v => v !== null && v !== undefined;
+if (["localhost","127.0.0.1"].includes(location.hostname)) $("devices").hidden=false;
 let workouts = [], metric = false, chosen = 0;  // weeks ago
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (has(text)) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -82,7 +86,7 @@ function draw() {
     b.setAttribute("aria-pressed", ago === chosen);
     b.setAttribute("aria-label", `${label(ago)}: ${words(total(ws, "moving_s"))}, ${count(ws.length, "workout")}`);
     b.title = `${label(ago)}: ${words(total(ws, "moving_s"))}`;
-    for (const kind of ["strength", "treadmill", "bike"]) {
+    for (const kind of ["strength", "elliptical", "rower", "treadmill", "bike"]) {
       const m = total(ws.filter(w => w.kind === kind), "moving_s") / 60;
       if (m) { const i = el("i", null, kind); i.style.height = `max(3px, ${m / top * 100}%)`; b.append(i); }
     }
@@ -94,9 +98,9 @@ function draw() {
 
 function item(w) {
   const d = el("details"), s = el("summary"), left = el("div"), right = el("div", null, "r"), when = new Date(w.started_at * 1000);
-  const name = el("b"); name.append(el("span", null, `dot ${w.kind}`), { bike: "Ride", treadmill: "Walk", strength: "Strength" }[w.kind]);
+  const name = el("b"); name.append(el("span", null, `dot ${w.kind}`), { bike: "Ride", treadmill: "Walk", strength: "Strength", rower: "Rowing", elliptical: "Elliptical" }[w.kind]);
   left.append(name, el("div", when.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), "soft"));
-  right.append(el("b", clock(w.moving_s)), el("div", w.kind === "strength" ? count(w.exercises.reduce((a, e) => a + e.amounts.length, 0), "set") : dist(w.distance_m), "soft"));
+  right.append(el("b", clock(w.moving_s)), el("div", w.kind === "strength" ? count(w.exercises.reduce((a, e) => a + e.amounts.length, 0), "set") : has(w.distance_m) ? dist(w.distance_m) : "", "soft"));
   s.append(left, right); d.append(s);
   d.ontoggle = () => { if (d.open && d.children.length === 1) detail(d, w); };
   return d;
@@ -105,8 +109,9 @@ function item(w) {
 async function detail(d, w) {
   const kcal = has(w.kcal_estimate) ? [Math.round(w.kcal_estimate), "Calories (estimate)"] : [has(w.machine_kcal) && Math.round(w.machine_kcal), "Calories (machine)"];
   const facts = [[has(w.avg_power_w) && `${Math.round(w.avg_power_w)} W`, "Average power"], [has(w.max_power_w) && `${Math.round(w.max_power_w)} W`, "Highest power"],
-    [has(w.avg_cadence_rpm) && `${Math.round(w.avg_cadence_rpm)} rpm`, "Average cadence"], [w.kind === "treadmill" && has(w.avg_speed_kmh) && speed(w.avg_speed_kmh), "Average speed"],
-    [w.kind === "treadmill" && has(w.max_incline_pct) && `${Math.round(w.max_incline_pct)}%`, "Highest incline"],
+    [has(w.avg_cadence_rpm) && `${Math.round(w.avg_cadence_rpm)} rpm`, "Average cadence"], [has(w.avg_rate_per_min) && `${w.avg_rate_per_min.toFixed(1)} ${w.kind === "rower" ? "strokes" : "steps"}/min`, "Average rate"],
+    [has(w.avg_speed_kmh) && speed(w.avg_speed_kmh), "Average speed"],
+    [has(w.max_incline_pct) && `${Math.round(w.max_incline_pct)}%`, "Highest incline"],
     [has(w.avg_heart_rate) && `${Math.round(w.avg_heart_rate)} bpm`, "Average heart rate"], [has(w.max_heart_rate) && `${Math.round(w.max_heart_rate)} bpm`, "Highest heart rate"], kcal];
   const dl = el("dl");
   if (w.kind === "strength") {
@@ -124,7 +129,7 @@ async function detail(d, w) {
     svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
     path.setAttribute("d", `M0,100 L${pts.map((p, i) => `${p[0] / end * 100},${100 - y[i] / top * 100}`).join(" L")} L100,100 Z`);
     path.setAttribute("fill", `var(--${w.kind})`); svg.append(path);
-    d.append(svg, el("p", w.kind === "bike" ? "Power from start to finish" : "Speed from start to finish"));
+    d.append(svg, el("p", w.kind === "bike" ? "Power from start to finish" : w.kind === "rower" ? "Stroke rate from start to finish" : "Speed from start to finish"));
   } catch { d.append(el("p", "Couldn't load the graph. Close and open this workout to try again.")); d.ontoggle = () => { if (!d.open) d.replaceWith(item(w)); }; }
 }
 
@@ -132,7 +137,7 @@ function show() {
   const ws = week(chosen), before = total(week(chosen + 1), "moving_s"), t = total(ws, "moving_s");
   $("week").textContent = label(chosen);
   $("time").textContent = ws.length ? words(t) : "No workouts";
-  $("sum").textContent = (ws.length ? `${count(ws.length, "workout")}, ${dist(total(ws, "distance_m"))}. ` : "") +
+  $("sum").textContent = (ws.length ? `${count(ws.length, "workout")}${ws.some(w=>has(w.distance_m) && w.kind!=="strength") ? ", "+dist(total(ws, "distance_m")) : ""}. ` : "") +
     (before ? `The week before: ${words(before).toLowerCase()}.` : "");
   $("list").replaceChildren(...ws.map(item));
   $("heading").hidden = !ws.length;

@@ -1,6 +1,6 @@
 # BodyReadout
 
-BodyReadout is an open-source, self-hosted health tracker for workouts, sleep and home measurements. Your computer records bike rides and treadmill walks automatically. Optional watch and phone apps add overnight recordings, sound events and home measurements. It calculates trends locally. You can review them yourself or connect an AI assistant through an MCP server that can read your data and show a short message during a workout.
+BodyReadout is an open-source, self-hosted health tracker for workouts, sleep and home measurements. Your computer automatically records workouts on compatible bikes, treadmills, rowers and ellipticals. Optional watch and phone apps add overnight recordings, sound events and home measurements. It calculates trends locally. You can review them yourself or connect an AI assistant through an MCP server that can read your data and show a short message during a workout.
 
 [macOS](#quick-start-on-macos) · [Linux and Windows](#linux-and-windows) · [Releases](#releases-and-updates) · [Devices](#devices-and-data-sources) · [Night recording](#record-a-night) · [Metrics](#read-the-results) · [MCP](#connect-an-ai-assistant) · [Privacy](#privacy-and-storage)
 
@@ -8,7 +8,7 @@ BodyReadout is an open-source, self-hosted health tracker for workouts, sleep an
 
 | I want to… | Start here |
 | --- | --- |
-| Track a bike or treadmill | Install **BodyReadout** on your computer. A phone and watch are optional. |
+| Track Bluetooth fitness equipment | Install **BodyReadout** on your computer. A phone and watch are optional. |
 | Record sleep and review a timeline | Build **BodyReadout for Wear OS** and use **BodyReadout Dashboard** on your computer. Add the Android companion for sound events and Samsung imports. |
 | Sync a cuff, meter or scale | Pair **BodyReadout for Android** with your computer, then open **Settings**. |
 | Analyze existing data with an AI client | Start the local [BodyReadout MCP server](#connect-an-ai-assistant). No API key or AI service is required for the dashboard. |
@@ -23,14 +23,32 @@ Use Python 3.11 or newer. Run these commands from the repository root. The track
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev,tv,pulse,ai]'
-bodyreadout scan
 ```
 
-Wake the machine before scanning. The scan lists Bluetooth names for compatible fitness machines and heart rate sensors. If you only need the workout CLI, use `python -m pip install -e .` instead. The menu bar build uses the `dev` and `tv` extras.
+If you only need the workout CLI, use `python -m pip install -e .` instead. The menu bar build uses the `dev` and `tv` extras.
+
+### Connect a device
+
+Run `packaging/install.sh` to build the menu bar app, install it in `~/Applications` and start it at login. For a terminal session, run `bodyreadout run` instead. Run one tracker at a time.
+
+1. On the Mac, choose **Add new device…** in the menu bar. On other tracker computers open [Devices](http://localhost:8770/devices) and choose **Add new device**. Use your configured port if you changed it. The management page is local to the tracker computer.
+   On a paired Android phone running version 1.31 or later, open **Settings → Connect new device → Add home equipment**. This uses the paired phone receiver on home Wi-Fi. The computer scans and records even when you initiate setup on Android.
+2. Wake the equipment, start Bluetooth sharing and choose **Scan for fitness equipment** on the Mac. If it doesn't advertise its type, try **Show other Bluetooth devices**. Select **Check** beside your own equipment or tap the device on Android.
+3. Choose a supported type if prompted, give it a name and click **Connect**. The tracker listens for data and shows the fields it actually receives. One Bluetooth heart rate source can be enabled at a time. It connects during machine workouts and recovery.
+
+The tracker checks for standard Bluetooth Fitness Machine or Heart Rate notifications. Some devices require a manufacturer's app or a control command and won't stream data here. Tracking never controls the machine.
+
+New selections are stored in `devices.json` in the private tracker folder. They reconnect by the computer's Bluetooth identifier. If the identifier changes, forget the device and scan again. The pencil button lets you rename or forget a device without deleting workout history. Existing `config.toml` devices keep their name matching and calibration. They can be disabled and re-enabled here. Changes in Devices take effect immediately.
+
+For a supported cuff, meter, scale or CPAP machine, choose the accessory under **Add new device** on the Mac. Open the paired Android app within five minutes to confirm and finish the Bluetooth setup. You can also start directly in Android Settings. The Mac displays the last setup status shared by the phone while the tracker is running. Existing model limitations apply.
+
+### Record away from home
+
+Open **Today → Start workout** on Android. [Gym equipment and sync](pulse/README.md#gym-equipment-and-sync) work without a nearby Mac during recording. The phone remembers a gym machine for 48 hours after each workout by default and sends completed sessions to the paired receiver over Wi-Fi.
 
 ### Configure a machine
 
-Create or edit `~/Library/Application Support/BodyReadout/config.toml`. Replace the example name with the one shown by the scan. Add a separate `[[machines]]` block for each bike or treadmill. Keep global settings **above** the first block.
+For manual setup, wake your equipment and run `bodyreadout scan`. Create or edit `~/Library/Application Support/BodyReadout/config.toml`. Replace the example name with the one shown by the scan. Add a separate `[[machines]]` block for each machine. Keep global settings **above** the first block.
 
 ```toml
 units = "mi"                       # "mi" or "km"
@@ -39,16 +57,16 @@ units = "mi"                       # "mi" or "km"
 # backup_folder = "~/BodyReadout Backups"
 
 [[machines]]
-kind = "bike"                      # "bike" or "treadmill"
+kind = "bike"                      # "bike", "treadmill", "rower" or "elliptical"
 name = "MY-BIKE"
 resistance_scale = 1.0             # adjust to match the bike display
 ```
 
 ### Start tracking
 
-Run `packaging/install.sh` to build the menu bar app, install it in `~/Applications` and start it at login. For a terminal session, run `bodyreadout run` instead. Run one tracker at a time. Restart it after editing the configuration.
+Restart the tracker after manually editing the configuration.
 
-Start moving and look for the active session in the menu bar. The tracker saves a ride after 60 seconds without pedaling or a walk after two minutes with the belt stopped. It ignores sessions with less than 20 seconds of movement. Run `bodyreadout list` to check recent sessions.
+Start moving and look for the active session in the menu bar. The tracker saves a treadmill workout after two minutes with the belt stopped and other machine workouts after 60 seconds without movement. It ignores sessions with less than 20 seconds of movement. Run `bodyreadout list` to check recent sessions.
 
 - **Other fitness apps** may need exclusive Bluetooth access. Choose **Pause tracking** to disconnect. Tracking resumes after three hours or when you select **Resume tracking**.
 - **Removing the app** with `packaging/uninstall.sh` leaves your workouts and settings in place.
@@ -85,7 +103,7 @@ Use these default locations for configuration and data. Keep them on a private l
 
 On Linux an absolute `XDG_DATA_HOME` replaces `~/.local/share`. For custom locations set `BODYREADOUT_HOME` and `BODYREADOUT_HEALTH_HOME` consistently for every process. Keep the data roots outside the checkout.
 
-Run `bodyreadout scan`, [configure the machine](#configure-a-machine) in the tracker folder above and run `bodyreadout run`. For overnight tracking [pair your devices](#set-up-once), then run `python pulse/host.py` in a separate activated terminal. Run `python pulse/review.py` to open the private browser view. Keep the host awake during collection. If testing only the browser, skip the tracker, Bluetooth and pairing steps.
+Run `bodyreadout run` and [connect your equipment](#connect-a-device) from the tracker computer. For overnight tracking [pair your devices](#set-up-once), then run `python pulse/host.py` in a separate activated terminal. Run `python pulse/review.py` to open the private browser view. Keep the host awake during collection. If testing only the browser, skip the tracker, Bluetooth and pairing steps.
 
 ## Releases and updates
 
@@ -101,7 +119,8 @@ Support depends on the model, firmware, permissions and data shared by each sour
 | --- | --- | --- |
 | RENPHO R-Q002 bike | Speed, cadence, resistance, power, distance and energy | Tested with this model. The tracker reads notifications and never controls the bike. |
 | Treadmill with FitShow FS-BT-C1 | Speed, incline, distance, energy and available pulse | Step count is inferred from an undocumented field. The tracker never controls the belt. |
-| Other Bluetooth FTMS equipment | Supported fields reported by the machine | Compatibility varies. Scan before configuring. |
+| Bluetooth FTMS bikes and treadmills | Available speed, cadence, resistance, power, incline, distance, energy and pulse | The fields vary by machine. |
+| Bluetooth FTMS rowers and ellipticals | Stroke or step rate and available speed, distance, resistance, incline, power, energy and pulse | Tested with generated packets. Rowing speed comes from pace per 500 m. Without speed, distance uses changes in the machine counter when available. |
 | BodyReadout on a Galaxy Watch, over Wi-Fi | Workout pulse and follow-up samples, with nothing to tap | Set up **Automatic workout heart rate** in the [Pulse guide](pulse/README.md#automatic-workout-heart-rate). It starts and stops with each workout. |
 | Bluetooth heart rate watch or strap | Workout pulse and available follow-up samples | Set `heart_rate` to the advertised name. Keep sharing for 125 seconds after exercise. |
 | Galaxy Watch8 with BodyReadout | Overnight pulse, motion, light, wrist contact, supported beat intervals and skin temperature | Spot oxygen and finger-contact ECG are separate, manual recordings. |
@@ -210,7 +229,7 @@ BodyReadout runs no language model and makes no calls to a provider. The agent y
 
 ### Updates
 
-Clients that support subscriptions can listen to `bodyreadout://arrivals`. Its `workout_now` is `running` or `ended`, so an assistant can start music with a workout: it changes after 20 seconds of movement, and 60 seconds (bike) or 120 seconds (treadmill) after the last. `bodyreadout://workout` changes when a workout starts, every 150 seconds and when it ends, so an assistant can coach without being asked. Notifications contain no health values. The client can request details separately. For a short message, `bodyreadout://latest/blood_sugar`, `bodyreadout://latest/blood_pressure` and `bodyreadout://latest/weight` each give the newest reading as one sentence.
+Clients that support subscriptions can listen to `bodyreadout://arrivals`. Its `workout_now` is `running` or `ended`, so an assistant can start music with a workout: it changes after 20 seconds of movement, and 60 seconds (bike, rower or elliptical) or 120 seconds (treadmill) after the last. `bodyreadout://workout` changes when a workout starts, every 150 seconds and when it ends, so an assistant can coach without being asked. Notifications contain no health values. The client can request details separately. For a short message, `bodyreadout://latest/blood_sugar`, `bodyreadout://latest/blood_pressure` and `bodyreadout://latest/weight` each give the newest reading as one sentence.
 
 <details>
 <summary>AIDaemon configuration</summary>

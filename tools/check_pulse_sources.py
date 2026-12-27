@@ -43,7 +43,7 @@ PUBLIC = {
     'pulse/brand/FONT-LICENSE.txt', 'pulse/morning.html', 'pulse/review.html',
     *(f'integrations/aidaemon-meals/{name}' for name in
       ('README.md', 'Cargo.toml', 'ci/Cargo.toml', 'src/main.rs', 'install.py', 'verify.py')),
-    *(f'src/bodyreadout/static/{name}.html' for name in ('history','routes','strength','tv')),
+    *(f'src/bodyreadout/static/{name}.html' for name in ('devices','history','routes','strength','tv')),
 }
 AIR11 = 'pulse/night-phone/app/src/main/java/dev/loor/night/Air11.java'
 GROUP = 'a5f6ed3cab1c9d28a1e9a3697cf26421' \

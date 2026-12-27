@@ -178,6 +178,9 @@ public final class MainActivity extends Activity {
         timing=u.row(questions,R.drawable.ic_glucose,WARN,"Blood sugar test","Was it before or after food?",
             v->startActivity(new Intent(this,MeterActivity.class).putExtra("inbox",true)));
 
+        var workout=u.button("Start workout",false);
+        workout.setOnClickListener(v->startActivity(new Intent(this,DevicesActivity.class).putExtra("gym",true)));
+        body.addView(workout,u.full(16));
         u.heading(body,"Add something",false);
         var meal=u.button("Log a meal",true);meal.setOnClickListener(v->startActivity(new Intent(this,MealActivity.class)));
         body.addView(meal,u.full(12));
@@ -254,6 +257,8 @@ public final class MainActivity extends Activity {
         u.row(macSettings,R.drawable.ic_laptop,ACCENT,"Your Mac","",null);
 
         u.heading(body,"Your devices",false);
+        var add=u.button("Connect new device",true);
+        add.setOnClickListener(v->device(DevicesActivity.class,false));body.addView(add,u.full(12));
         var devices=u.group(body,12);
         cuff=u.row(devices,R.drawable.ic_health,ACCENT,"Blood pressure cuff","A&D UA-651BLE",v->device(CuffActivity.class,true));
         meter=u.row(devices,R.drawable.ic_glucose,ACCENT,"Blood sugar meter","Accu-Chek Guide",v->device(MeterActivity.class,false));
@@ -511,6 +516,6 @@ public final class MainActivity extends Activity {
         else Listen.message="Allow microphone to start";
     }
     Runnable tick=new Runnable(){public void run(){if(paired||current==0)refresh();h.postDelayed(this,800);}};
-    public void onResume(){super.onResume();Latest.refresh(this);UsageJob.now(this);WorkoutRelay.refresh(this);audio=ListenPolicy.load(getSharedPreferences("controls",0));h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
+    public void onResume(){super.onResume();HomeDevices.check(this);Latest.refresh(this);UsageJob.now(this);WorkoutRelay.refresh(this);audio=ListenPolicy.load(getSharedPreferences("controls",0));h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
     public void onPause(){h.removeCallbacks(tick);super.onPause();}
 }

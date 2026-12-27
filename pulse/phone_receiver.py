@@ -1,6 +1,9 @@
 """Paired TLS receiver for scores, optional replay audio and health snapshots."""
-from pulse_insights.platform_io import sync_dir
+from pulse_insights.platform_io import private_dir, sync_dir
 import replay
+import device_bridge
+import sqlite3
+from bodyreadout import portable, config
 from pulse_insights import meal_store
 from pulse_insights.workouts import default_db
 from bodyreadout import glucose_history, phone_use
@@ -20,6 +23,13 @@ GLUCOSE_CONTEXTS = ('fasting', 'before_meal', 'after_meal', 'bedtime', None)
 
 
 def save(root, data):
+    if isinstance(data,dict) and data.get('kind') == portable.KIND:
+        db = default_db(root) if root == HOME else root / 'workouts.db'
+        if root == HOME:
+            private_dir(db.parent)
+        settings = db.parent / 'config.toml'
+        weight = config.load(settings).weight_kg if settings.is_file() else None
+        return portable.receive(db, data, weight)
     if isinstance(data,dict) and data.get('kind')=='cpap-summary-v1':
         from pulse_insights import air_summary
         air_summary.validate(data)
@@ -150,6 +160,11 @@ async def run(root=HOME,port=PORT):
                     writer.write(ticket(root,doc['watch']))
                     await writer.drain()
                     return
+                if isinstance(doc, dict) and 'devices' in doc:
+                    response = await asyncio.to_thread(device_bridge.request, doc)
+                    writer.write(json.dumps(response).encode()+b'\n')
+                    await writer.drain()
+                    return
                 if doc=={'latest':True}:
                     writer.write(json.dumps(await asyncio.to_thread(latest,root)).encode()+b'\n')
                     await writer.drain()
@@ -162,7 +177,7 @@ async def run(root=HOME,port=PORT):
                 await asyncio.to_thread(save,root,doc)
                 writer.write(b'\x02')
                 await writer.drain()
-        except (ValueError,OSError,asyncio.TimeoutError,asyncio.IncompleteReadError,asyncio.LimitOverrunError,RecursionError,TypeError): pass
+        except (ValueError,OSError,sqlite3.Error,asyncio.TimeoutError,asyncio.IncompleteReadError,asyncio.LimitOverrunError,RecursionError,TypeError): pass
         finally:writer.close()
     server=await asyncio.start_server(receive,(root/'address').read_text().strip(),port,ssl=ctx,ssl_handshake_timeout=5,limit=6000001)
     print('Listening for BodyReadout')

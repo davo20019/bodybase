@@ -175,9 +175,11 @@ def briefing(now=None):
         values = [r[column] for r in rows if r[column] is not None]
         return round(sum(values) / len(values), 1) if values else None
     columns = ("heart_rate", "power_w", "cadence_rpm", "speed_kmh", "incline_pct")
+    if w["kind"] in ("rower", "elliptical"):
+        columns += ("rate_per_min",)
     past = [p for p in history if p["kind"] == w["kind"]]
     return out | {"kind": w["kind"], "paused": now - w["last_moving"] > live.STALE, "minutes": round(w["summary"]["moving_s"] / 60, 1),
-                  "miles": round(w["summary"]["distance_m"] / 1609.344, 2), "on_the_screen_now": line(w, now),
+                  "miles": round(w["summary"]["distance_m"] / 1609.344, 2) if w["summary"]["distance_m"] is not None else None, "on_the_screen_now": line(w, now),
                   "recent_minutes": [{"minute": m, **{c: v for c in columns if (v := mean(rows, c)) is not None}} for m, rows in sorted(minutes.items())[-10:]],
                   "longest_before_minutes": round(max((p["moving_s"] for p in past), default=0) / 60, 1), "last_ones": _past(past[:5])}
 

@@ -13,18 +13,18 @@ def serve():
     host=(HOME/'address').read_text().strip()
     prefix='/'+key
     landing=b"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BodyReadout 1.30</title><style>
+<title>BodyReadout 1.31</title><style>
 body{font:16px/1.5 system-ui;background:#09121e;color:#b5c7db;margin:6vh auto;padding:0 22px;max-width:440px}
 h1,b{color:#f0f6fa}h1{font-size:34px;letter-spacing:-.04em;margin:8px 0}small{color:#91edd5;letter-spacing:.14em}
 a{display:block;text-align:center;color:#09121e;background:#91edd5;padding:16px;border-radius:18px;text-decoration:none;font-weight:650;margin:24px 0 12px}
 section{border-radius:22px;background:#142233;padding:4px 20px;margin-top:28px}
 </style>
-<small>BODYREADOUT &nbsp; / &nbsp; PIXEL</small><h1>BodyReadout 1.30</h1>
+<small>BODYREADOUT &nbsp; / &nbsp; PIXEL</small><h1>BodyReadout 1.31</h1>
 <p>Finish any recordings before installing. An update would interrupt a recording.</p>
 <a href="BodyReadoutPhone.apk" download>Download update</a>
 <p>Open the download and choose <b>Update</b>. Your Mac pairing and sync choices carry over.</p>
 <section><p><b>What is new</b></p>
-<p>Tap Blood sugar on Today to see your history, what is usual for you, and what came before each reading.</p></section>"""
+<p>Use Settings &rarr; Connect new device for home equipment. On Today, tap Start workout to record at the gym and sync later.</p></section>"""
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def do_GET(self,head=False):

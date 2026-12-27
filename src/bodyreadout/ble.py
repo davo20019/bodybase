@@ -14,6 +14,10 @@ from . import fitshow, ftms, renpho
 
 log = logging.getLogger(__name__)
 BASE = "-0000-1000-8000-00805f9b34fb"
+FTMS = "00001826" + BASE
+HR_SERVICE = "0000180d" + BASE
+ROWER_DATA = "00002ad1" + BASE
+CROSS_TRAINER_DATA = "00002ace" + BASE
 BIKE_DATA = "00002ad2" + BASE
 TREADMILL_DATA = "00002acd" + BASE
 FITSHOW_STATUS = "0000fff1" + BASE
@@ -22,7 +26,11 @@ RENPHO_STATUS = "00000004-21a4-11e8-8812-000c2920efff"
 
 # kind -> (required data characteristic, optional extras)
 SUBSCRIBE = {"bike": (BIKE_DATA, (RENPHO_STATUS,)), "treadmill": (TREADMILL_DATA, (FITSHOW_STATUS,)),
+             "rower": (ROWER_DATA, ()), "elliptical": (CROSS_TRAINER_DATA, ()),
              "heart_rate": (HEART_RATE, ())}
+
+DECODERS = {BIKE_DATA: ftms.decode_bike, TREADMILL_DATA: ftms.decode_treadmill,
+            ROWER_DATA: ftms.decode_rower, CROSS_TRAINER_DATA: ftms.decode_elliptical}
 
 STALE_AFTER = 15  # connected but silent for this long: reconnect
 RETRY_DELAY = 5
@@ -45,6 +53,8 @@ class Parser:
         self.machine = machine
         self.steps = None
         self.extra = {}
+        self.fragments = {}
+        self.fragment_at = 0
 
     def feed(self, uuid, data):
         if uuid == HEART_RATE:
@@ -55,10 +65,24 @@ class Parser:
         if uuid == RENPHO_STATUS:
             self.extra = renpho.decode(data) or self.extra
             return None
-        v = ftms.decode_bike(data) if uuid == BIKE_DATA else ftms.decode_treadmill(data)
+        try:
+            v = DECODERS[uuid](data)
+        except ValueError:
+            self.fragments.clear()
+            raise
+        # FTMS More Data precedes the fragment containing the primary measurement.
+        now = time.monotonic()
+        if now - self.fragment_at > 2:
+            self.fragments.clear()
+        if v["flags"] & 1:
+            self.fragment_at = now
+            self.fragments.update(v)
+            return None
+        v, self.fragments = self.fragments | v, {}
         raw = v.get("resistance_raw")
         extra, self.extra = self.extra, {}  # use each one once, never a stale one
         return {
+            "rate_per_min": v.get("rate_per_min"),
             "speed_kmh": v.get("speed_kmh"),
             "cadence_rpm": v.get("cadence_rpm"),
             "power_w": v.get("power_w"),
@@ -78,6 +102,8 @@ class Monitor:
     def __init__(self, machine, on_reading, is_paused):
         self.machine, self.on_reading, self.is_paused = machine, on_reading, is_paused
         self.status = "starting"
+        self.fields = set()
+        self.retired = False
         self.failing = False  # connected, but readings can't be saved
 
     def _set(self, status):
@@ -86,6 +112,9 @@ class Monitor:
             self.status = status
 
     def _deliver(self, reading):
+        if self.retired:
+            return
+        self.fields.update(k for k, v in reading.items() if v is not None and k != "vendor_raw")
         try:
             self.on_reading(self.machine, time.time(), reading)
         except Exception:
@@ -116,7 +145,8 @@ class Monitor:
         if self.status not in ("searching", "not found"):
             self._set("searching")
         device = await BleakScanner.find_device_by_filter(
-            lambda d, adv: self.machine.name in (d.name, adv.local_name), timeout=20)
+            lambda d, adv: (d.address == self.machine.address if self.machine.address
+                            else self.machine.name in (d.name, adv.local_name)), timeout=20)
         if device is None:
             self._set("not found")
             return
@@ -129,8 +159,8 @@ class Monitor:
                 nonlocal last
                 try:
                     reading = parser.feed(uuid, data)
-                except ValueError as e:
-                    log.warning("%s: %s", self.machine.name, e)
+                except ValueError:
+                    log.warning("%s: unsupported or incomplete workout notification", self.machine.name)
                     return
                 if reading:
                     last = time.monotonic()
@@ -141,10 +171,15 @@ class Monitor:
         async with BleakClient(device) as client:
             if client.services.get_characteristic(required) is None:
                 raise RuntimeError(f"not a supported {self.machine.kind}")
-            for uuid in (required, *extras):
-                if client.services.get_characteristic(uuid) is not None:
-                    await client.start_notify(uuid, handler(uuid))
-            self._set("connected")
+            await client.start_notify(required, handler(required))
+            for uuid in extras:
+                try:
+                    if client.services.get_characteristic(uuid) is not None:
+                        await client.start_notify(uuid, handler(uuid))
+                except Exception:
+                    log.warning("Optional machine data unavailable")
+            if not self.failing:
+                self._set("connected")
             last = time.monotonic()
             while client.is_connected and not self.is_paused():
                 if time.monotonic() - last > STALE_AFTER:

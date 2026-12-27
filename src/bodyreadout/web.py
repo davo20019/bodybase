@@ -1,7 +1,7 @@
 """Web pages for a TV, tablet or phone on the home network.
 
-The only things they can change are the strength log, the chosen route and, with a password, sleep data. Anyone on the same network
-can open them, so don't expose the port to the internet.
+Device management is restricted to the tracker computer. Network clients can change
+the strength log, the chosen route and, with a password, sleep data. Don't expose the port to the internet.
 """
 import hashlib
 import ipaddress
@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 
 from . import health, live, routes, strength
+from .devices import DeviceError
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ def _local_name(host):
         return name == "localhost" or name.endswith(".local")
 
 
-def make_server(db_path, config, port):
+def make_server(db_path, config, port, devices=None):
     static = resources.files(__package__) / "static"
     page, figures = (static / "tv.html").read_bytes(), (static / "figure.js").read_bytes()
     files = {"/": ("text/html; charset=utf-8", page), "/figure.js": ("text/javascript; charset=utf-8", figures),
@@ -38,6 +39,7 @@ def make_server(db_path, config, port):
                 for n in ("rider.js", "route.js", "maplibre-gl.js")},
              "/still.mp4": ("video/mp4", (static / "still.mp4").read_bytes()),
              "/maplibre-gl.css": ("text/css; charset=utf-8", (static / "maplibre-gl.css").read_bytes())}
+    device_page = (static / "devices.html").read_bytes()
     actions = {f"/strength/{k}": f for k, f in {"start": lambda db, b: strength.start(db), "undo": lambda db, b: strength.undo(db),
                "finish": lambda db, b: strength.finish(db),
                "set": lambda db, b: strength.log_set(db, int(b["n"]), int(b["amount"]), b["effort"])}.items()}
@@ -48,7 +50,35 @@ def make_server(db_path, config, port):
     seen, maps = {}, {}
 
     class Handler(BaseHTTPRequestHandler):
+        def _tracker(self):
+            host = self.headers.get("Host", "").lower()
+            port = self.server.server_port
+            return (ipaddress.ip_address(self.client_address[0]).is_loopback
+                    and host in (f"localhost:{port}", f"127.0.0.1:{port}")
+                    and self.headers.get("Origin", "http://" + host) == "http://" + host)
+
+        def _devices(self):
+            if not self._tracker() or self.headers.get("X-Workout") != "1":
+                return self._send(403, "text/plain", b"Open Devices on the tracker computer.")
+            try:
+                size = int(self.headers.get("Content-Length", 0))
+                if not 0 < size <= 2048:
+                    raise ValueError
+                data = json.loads(self.rfile.read(size))
+                if not isinstance(data, dict):
+                    raise ValueError
+                result = devices(self.path.removeprefix("/devices/"), data)
+            except DeviceError as e:
+                return self._send(409, "text/plain; charset=utf-8", str(e).encode())
+            except (KeyError, TypeError, ValueError, RecursionError):
+                return self._send(400, "text/plain", b"Invalid request. Refresh the page.")
+            return self._send(200, "application/json", json.dumps(result).encode())
+
         def do_GET(self):
+            if self.path == "/devices" and devices:
+                if not self._tracker():
+                    return self._send(403, "text/plain", b"Open Devices on the tracker computer.")
+                return self._send(200, "text/html; charset=utf-8", device_page)
             if not _local_name(self.headers.get("Host", "")):
                 return self._send(403, "text/plain", b"Open this page by its local address.")
             if file := files.get(self.path.split("?")[0]):
@@ -74,6 +104,8 @@ def make_server(db_path, config, port):
             self._send(404, "text/plain", b"Not found")
 
         def do_POST(self):
+            if self.path.startswith("/devices/") and devices:
+                return self._devices()
             if self.path == "/health":
                 return self._health()
             # Browsers won't let another website add this header, so only our own page can log sets.
@@ -121,6 +153,10 @@ def make_server(db_path, config, port):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            if self.path == "/devices":
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                                 "script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(body)
 
@@ -132,14 +168,16 @@ def make_server(db_path, config, port):
     return server
 
 
-def start(db_path, config):
+def start(db_path, config, devices=None):
     """Serve in the background. Tracking carries on if the port is taken."""
     try:
-        server = make_server(db_path, config, config.web_port)
+        server = make_server(db_path, config, config.web_port, devices)
     except OSError as e:
         log.error("TV page not available: %s", e)
         return None
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     log.info("TV page on port %s", config.web_port)
+    if devices:
+        log.info("Manage fitness devices at http://localhost:%d/devices", server.server_port)
     return server

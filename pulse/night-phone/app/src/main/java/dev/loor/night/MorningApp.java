@@ -42,6 +42,7 @@ public final class MorningApp extends Application {
     };
     @Override public void onCreate(){
         super.onCreate();
+        GymStore.recover(this);
         plan(false);
     }
     public static final class MorningAlarm extends BroadcastReceiver {

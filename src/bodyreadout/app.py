@@ -39,7 +39,9 @@ class App(rumps.App):
         self.tv_now = rumps.MenuItem("Show on TV now", callback=lambda _: service.show_on_tv())
         self.tv_auto = rumps.MenuItem("Show on TV when I start moving", callback=self.on_tv_auto)
         tv = [None, self.tv_now, self.tv_auto] if service.config.tv else []
-        self.menu = [self.bluetooth, *self.rows, *([self.watch] if service.watch else []), None, self.last,
+        self.menu = [self.bluetooth, *self.rows, self.watch, None, self.last,
+                     rumps.MenuItem("Add new device…", callback=lambda _: self.open_page("devices#add")),
+                     rumps.MenuItem("Devices…", callback=lambda _: self.open_page("devices")),
                      rumps.MenuItem("History", callback=lambda _: self.open_page("history")),
                      rumps.MenuItem("Routes", callback=lambda _: self.open_page("routes")),
                      rumps.MenuItem("Strength", callback=lambda _: self.open_page("strength")), self.backup, *tv, None, self.toggle,
@@ -60,14 +62,23 @@ class App(rumps.App):
         denied = CBManager.authorization() in (1, 2)
         self.bluetooth._menuitem.setHidden_(not denied)
         current = None
-        for row, m in zip(self.rows, self.service.monitors):
+        monitors, watch = self.service.monitors, self.service.watch
+        while len(self.rows) < len(monitors):
+            row = rumps.MenuItem(f"machine-{len(self.rows)}")
+            self.menu.insert_before("watch", row)
+            self.rows.append(row)
+        for row in self.rows[len(monitors):]:
+            row._menuitem.setHidden_(True)
+        for row, m in zip(self.rows, monitors):
+            row._menuitem.setHidden_(False)
             s = self.service.sessions.get(m.machine.name)
             started = s.started if s else None
-            row.title = f"{report.ICON[m.machine.kind]} {m.machine.kind.capitalize()}: {m.status}"
+            row.title = f"{report.ICON[m.machine.kind]} {m.label}: {m.status}"
             if started:
                 current = f"{report.ICON[m.machine.kind]} {report.clock(time.time() - started)}"
-        if self.service.watch:
-            status = "connected over Wi-Fi" if self.service.on_wifi() else self.service.watch.status
+        self.watch._menuitem.setHidden_(not watch)
+        if watch:
+            status = "connected over Wi-Fi" if self.service.on_wifi() else watch.status
             self.watch.title = f"❤️ Heart rate: {'waiting for a workout' if status == 'paused' else status}"
         if not self.service.monitors:
             current = "⚠️"

@@ -19,7 +19,7 @@ from mcp.server import MCPServer
 from . import arrivals, coach, config, health, glucose, latest, live, night, pressure, routes, strength, watch, weight
 from .phone_use import report as use_report
 
-GUIDE = """Home workout data for one person: bike rides, treadmill walks, dumbbell sessions and, if set up, sleep.
+GUIDE = """Home workout data for one person: bike rides, treadmill walks, rowing, elliptical and dumbbell sessions and, if set up, sleep.
 For training call training_summary first. For overnight patterns use pulse_nights and pulse_trends. Use workout_recovery for post-exercise pulse changes. Use the numbers given and say when data is missing; never fill gaps with guesses.
 Bike calories are estimated from power. Treadmill calories come from the machine unless marked as an estimate.
 Watch recordings are raw wrist sensors. Check recorded_seconds, missing_parts and off_wrist before reading anything
@@ -55,13 +55,16 @@ def _tidy(w):
     if w["kind"] == "strength":
         return {"id": w["id"], "kind": "strength", "started": _local(w["started_at"]),
                 "minutes": round(w["moving_s"] / 60, 1), "exercises": w["exercises"]}
-    out = {"id": w["id"], "kind": {"bike": "ride", "treadmill": "walk"}[w["kind"]], "started": _local(w["started_at"]),
-           "minutes": round(w["moving_s"] / 60, 1), "miles": round(w["distance_m"] / 1609.344, 2),
+    out = {"id": w["id"], "kind": {"bike": "ride", "treadmill": "walk"}.get(w["kind"], w["kind"]), "started": _local(w["started_at"]),
+           "minutes": round(w["moving_s"] / 60, 1), "miles": round(w["distance_m"] / 1609.344, 2) if w["distance_m"] is not None else None,
            "avg_mph": w["avg_speed_kmh"] and round(w["avg_speed_kmh"] / 1.609344, 1),
            "calories_estimate": w["kcal_estimate"] and round(w["kcal_estimate"]),
            "calories_from_machine": w["machine_kcal"] and round(w["machine_kcal"])}
     for k in ("avg_power_w", "max_power_w", "avg_cadence_rpm", "max_incline_pct", "avg_heart_rate", "max_heart_rate"):
         out[k] = w[k] and round(w[k])
+    if w.get("avg_rate_per_min") is not None:
+        key = "avg_strokes_per_min" if w["kind"] == "rower" else "avg_steps_per_min"
+        out[key] = round(w["avg_rate_per_min"], 1)
     return {k: v for k, v in out.items() if v is not None}
 
 
@@ -82,11 +85,11 @@ def training_summary(weeks: int = 8) -> dict:
                 continue
             y, n, _ = datetime.fromtimestamp(w["started_at"]).isocalendar()
             week = by_week.setdefault(datetime.fromisocalendar(y, n, 1).date().isoformat(), {})
-            kind = week.setdefault({"bike": "rides", "treadmill": "walks"}.get(w["kind"], "strength"),
+            kind = week.setdefault({"bike": "rides", "treadmill": "walks"}.get(w["kind"], w["kind"]),
                                    {"count": 0, "minutes": 0, "miles": 0})
             kind["count"] += 1
             kind["minutes"] = round(kind["minutes"] + w["moving_s"] / 60, 1)
-            kind["miles"] = round(kind["miles"] + w["distance_m"] / 1609.344, 2)
+            kind["miles"] = round(kind["miles"] + (w["distance_m"] or 0) / 1609.344, 2)
         last = {}
         for w in everything:
             last.setdefault(w["kind"], round((now - w["started_at"]) / 86400, 1))
@@ -99,19 +102,22 @@ def training_summary(weeks: int = 8) -> dict:
 
 @server.tool()
 def list_workouts(days: int = 30) -> list[dict]:
-    """Every ride, walk and strength session in the past number of days, newest first."""
+    """Every machine and strength session in the past number of days, newest first."""
     with _db() as db:
         return [_tidy(w) for w in live.history(db) if w["started_at"] > _days(days)]
 
 
 @server.tool()
 def workout_minutes(workout_id: int) -> list[dict]:
-    """One ride or walk, minute by minute: averages of speed, power, cadence, incline and heart rate."""
+    """One machine workout, minute by minute: averages of speed, power, cadence, incline and heart rate."""
     with _db() as db:
+        rate = ""
+        if any(c["name"] == "rate_per_min" for c in db.execute("PRAGMA table_info(samples)")):
+            rate = "round(avg(rate_per_min), 1) AS rate_per_min, "
         rows = db.execute(
             "SELECT CAST((s.t - w.started_at) / 60 AS INT) AS minute, round(avg(speed_kmh) / 1.609344, 1) AS mph, "
             "round(avg(power_w)) AS watts, round(avg(cadence_rpm)) AS rpm, round(avg(incline_pct), 1) AS incline_pct, "
-            "round(avg(heart_rate)) AS heart_rate FROM samples s JOIN workouts w ON w.id = s.workout_id "
+            f"{rate}round(avg(heart_rate)) AS heart_rate FROM samples s JOIN workouts w ON w.id = s.workout_id "
             "WHERE w.id = ? AND s.t <= w.ended_at GROUP BY 1 ORDER BY 1", (workout_id,)).fetchall()
         return [{k: r[k] for k in r.keys() if r[k] is not None} for r in rows]
 

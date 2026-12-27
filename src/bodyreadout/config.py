@@ -3,7 +3,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-KINDS = ("bike", "treadmill")
+KINDS = ("bike", "treadmill", "rower", "elliptical")
 TEMPLATE = """\
 # BodyReadout settings. Restart the tracker after editing.
 
@@ -32,7 +32,7 @@ TEMPLATE = """\
 
 # One block per machine. `name` is its Bluetooth name (run: bodyreadout scan).
 # [[machines]]
-# kind = "bike"            # bike or treadmill
+# kind = "bike"            # bike, treadmill, rower or elliptical
 # name = "MY-BIKE"
 # resistance_scale = 1.0   # multiply the raw value to match your display
 """
@@ -43,6 +43,7 @@ class Machine:
     kind: str
     name: str
     resistance_scale: float = 1.0
+    address: str | None = None  # selected peripheral, independent of its display name
 
 
 @dataclass(frozen=True)

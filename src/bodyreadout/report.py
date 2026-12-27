@@ -2,7 +2,7 @@
 import time
 
 KM_PER_MILE = 1.609344
-ICON = {"bike": "🚴", "treadmill": "🚶"}
+ICON = {"bike": "🚴", "treadmill": "🚶", "rower": "🚣", "elliptical": "🏃"}
 
 
 def clock(seconds):
@@ -14,8 +14,12 @@ def clock(seconds):
 def line(w):
     start = time.localtime(w['started_at'])
     when = time.strftime('%a %b',start) + f' {start.tm_mday} ' + time.strftime('%I:%M %p',start).lstrip('0')
-    parts = [f"{when}  {ICON[w['kind']]} {clock(w['moving_s'])}",
-             f"{w['distance_m'] / 1000 / KM_PER_MILE:.2f} mi"]
+    parts = [f"{when}  {ICON[w['kind']]} {clock(w['moving_s'])}"]
+    if w["distance_m"] is not None:
+        parts.append(f"{w['distance_m'] / 1000 / KM_PER_MILE:.2f} mi")
+    if w["kind"] in ("rower", "elliptical") and w["avg_rate_per_min"] is not None:
+        unit = "strokes" if w["kind"] == "rower" else "steps"
+        parts.append(f"{w['avg_rate_per_min']:.0f} {unit}/min")
     if w["avg_power_w"] is not None:
         parts.append(f"{w['avg_power_w']:.0f} W avg")
     if w["avg_cadence_rpm"] is not None:

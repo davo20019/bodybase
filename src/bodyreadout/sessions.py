@@ -2,7 +2,7 @@
 import logging
 
 log = logging.getLogger(__name__)
-END_AFTER = {"bike": 60, "treadmill": 120}  # seconds without movement
+END_AFTER = {"bike": 60, "treadmill": 120, "rower": 60, "elliptical": 60}  # seconds without movement
 MIN_MOVING = 20     # shorter than this is a bump, not a workout
 MAX_STEP = 3        # longest gap between readings that still counts as moving
 HR_SETTLE = 8       # hand sensors read low at first
@@ -12,6 +12,10 @@ def is_moving(kind, r):
     # Bikes keep reporting speed while the flywheel coasts, so trust cadence.
     if kind == "bike" and r["cadence_rpm"] is not None:
         return r["cadence_rpm"] > 0
+    if kind == "rower":
+        return (r["rate_per_min"] or 0) > 0
+    if kind == "elliptical" and r["rate_per_min"]:
+        return True
     return (r["speed_kmh"] or 0) > 0
 
 
@@ -41,7 +45,7 @@ def _kcal(kind, moving, weight_kg):
             return None
         joules = sum(dt * r["power_w"] for dt, r in moving)
         return joules / 4184 / 0.24  # typical human efficiency, about 24%
-    if not weight_kg:
+    if kind != "treadmill" or not weight_kg:
         return None
     total = 0
     for dt, r in moving:  # ACSM walking and running equations
@@ -69,9 +73,13 @@ def summarize(kind, rows, weight_kg=None):
         return max((v for _, v in p), default=None)
 
     speed, power, incline, hr = pairs("speed_kmh"), pairs("power_w"), pairs("incline_pct"), _settled_heart_rate(rows)
+    distance = sum(dt * v / 3.6 for dt, v in speed)
+    if kind in ("rower", "elliptical") and len(speed) < len(moving):
+        distance = _increase(rows, "machine_distance_m")
     return {
         "moving_s": sum(dt for dt, _ in moving),
-        "distance_m": sum(dt * v / 3.6 for dt, v in speed),
+        "distance_m": distance,
+        "avg_rate_per_min": mean(pairs("rate_per_min")) if kind in ("rower", "elliptical") else None,
         "avg_speed_kmh": mean(speed), "max_speed_kmh": peak(speed),
         "avg_power_w": mean(power), "max_power_w": peak(power),
         "avg_cadence_rpm": mean(pairs("cadence_rpm")),

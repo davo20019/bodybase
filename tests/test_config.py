@@ -21,7 +21,7 @@ def test_reads_machines_and_weight(tmp_path):
 
 def test_unknown_kind_is_rejected(tmp_path):
     f = tmp_path / "config.toml"
-    f.write_text('[[machines]]\nkind = "rower"\nname = "X"\n')
+    f.write_text('[[machines]]\nkind = "unknown"\nname = "X"\n')
     with pytest.raises(ValueError):
         config.load(f)
 

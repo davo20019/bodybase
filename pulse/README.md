@@ -2,6 +2,18 @@
 
 See the [monorepo build and setup guide](BUILD.md) before running the launchers.
 
+## Gym equipment and sync
+
+With Android 1.31 or later, open **Today → Start workout → Connect new device**. Allow Nearby devices and wake the machine. Pick a compatible Bluetooth FTMS indoor bike, treadmill, rower or elliptical. If the machine hides its type, try **Show other Bluetooth devices**. Some machines require their manufacturer's app. The phone subscribes only to workout data and cannot adjust the machine.
+
+Choose **Just this workout**, **48 hours after each workout** (default) or **Always on this phone**. Remembered machines appear at the top of the gym screen. Tap one and press **Start workout** to reconnect. Only movement after Start is recorded. A completed workout renews the 48 hours. Expiry removes the shortcut when the app next checks it. You can also forget the machine immediately. A changed Bluetooth address requires a new scan.
+
+Use **Finish workout** in the app or notification. The phone also finishes after two minutes of inactivity on a treadmill or one minute on other machines. It stops waiting after two minutes without initial movement and limits each recording to 12 hours. Gym heart rate comes from the selected machine when available. Automatic watch heart rate still applies to workouts recorded by your Mac.
+
+The phone records privately even without Wi-Fi. It keeps normalized samples in a private journal and retries completed sessions using the existing paired Wi-Fi connection. On return home, the Mac phone receiver must be running. Android can delay background jobs. Open the device manager and tap **Sync now** to retry sooner. Your Mac stores the session in workout history. Retrying the same upload cannot create a second entry. Expiring a shortcut never deletes pending uploads or completed history.
+
+For home devices, open **Settings → Connect new device**. **Add home equipment** scans near your paired Mac. Health accessories still use the existing phone setup screens. If you initiate accessory setup on your Mac, reopen the Android app on home Wi-Fi to confirm the request.
+
 ## Automatic workout heart rate
 
 Use BodyReadout for Android 1.23 or newer on the Pixel and BodyReadout for Wear OS 2.7.0 or newer on the watch. Pair both with the same Mac first. Open the updated Pixel app once and check **Settings → Workouts → Automatic heart rate**. The paired Pixel listens on home Wi-Fi with a quiet Android service notification. Allow notifications to receive the single alert if sharing cannot start.

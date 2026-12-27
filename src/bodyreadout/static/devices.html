@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Devices · BodyReadout</title>
+<style>
+  :root { color-scheme: dark; --bg:#10293c; --card:#19394f; --line:#335268; --ink:#fff8ec; --soft:#b8cedb; --mint:#83e4c7; --gold:#ffbd62 }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif }
+  main { width:min(100%,820px); margin:auto; padding:0 24px 48px }
+  header,.row,.heading,.actions,.brand,button { display:flex; align-items:center; gap:12px }
+  header,.heading { justify-content:space-between }
+  header { padding:24px 0; border-bottom:1px solid var(--line); font-weight:650 }
+  svg { width:24px; height:24px; stroke:currentColor; stroke-width:1.75; fill:none; stroke-linecap:round; stroke-linejoin:round }
+  .brand svg { color:var(--gold); width:32px; height:32px }
+  a { color:var(--soft); text-decoration:none; font-size:14px }
+  a:hover { text-decoration:underline }
+  h1,h2,p { margin:0 }
+  main>.heading { margin:48px 0 26px; flex-wrap:wrap }
+  h1 { font-size:clamp(36px,6vw,48px); line-height:1.1; letter-spacing:-.04em }
+  h2 { font-size:23px; letter-spacing:-.02em }
+  p,small { color:var(--soft); font-size:14px }
+  button,input,select { border:1px solid var(--line); border-radius:10px; background:var(--bg); color:inherit; padding:10px 15px; font:inherit }
+  button { justify-content:center; cursor:pointer; font-size:14px; font-weight:650 }
+  button:hover { filter:brightness(1.14) }
+  button:disabled { opacity:.6; cursor:default }
+  button svg { width:19px; height:19px }
+  :focus-visible { outline:3px solid var(--mint); outline-offset:3px }
+  .primary { background:var(--gold); color:#172c3a; border-color:transparent }
+  .danger { color:#ffb3a3 }
+  .panel,dialog { border:1px solid var(--line); background:var(--card); border-radius:18px; overflow:hidden }
+  .row { gap:18px; padding:22px; flex-wrap:wrap }
+  .row+.row { border-top:1px solid var(--line) }
+  .icon { display:grid; place-items:center; background:#244a60; color:var(--mint); width:48px; height:48px; border-radius:14px }
+  .icon svg { width:29px; height:29px }
+  .info { flex:1; min-width:110px; overflow-wrap:anywhere }
+  b { display:block; letter-spacing:-.015em; font-size:18px }
+  .status { color:var(--soft); font-size:14px; max-width:40%; overflow-wrap:anywhere }
+  .status::before { content:""; display:inline-block; width:8px; height:8px; background:currentColor; border-radius:50%; margin-right:8px }
+  .on { color:var(--mint) }
+  .hint { margin:20px 0; display:flex; align-items:flex-start; gap:10px }
+  .hint svg { flex:none; width:20px; height:20px }
+  .empty { text-align:center; padding:46px 20px }
+  .empty svg { width:40px; height:40px; color:var(--mint); margin-bottom:12px }
+  .empty p { max-width:360px; margin:6px auto }
+  dialog { width:min(480px,92vw); padding:24px; color:var(--ink); overflow-y:auto; box-shadow:0 28px 75px #08182580 }
+  dialog::backdrop { background:#051421ad }
+  dialog p, label { display:block; margin:16px 0 }
+  label { font-size:14px; color:var(--soft) }
+  input,select { display:block; width:100%; margin-top:6px; color:var(--ink) }
+  dialog .row { padding:16px 0; gap:10px }
+  .actions { justify-content:flex-end; flex-wrap:wrap; margin-top:20px }
+  .actions button:first-child:not(:only-child) { margin-right:auto }
+  .issue:not(:empty) { color:#ffc8ab; margin:16px 0 }
+  #close,.edit { background:transparent; border:0; padding:10px }
+  #close:hover,.edit:hover { background:#30536c }
+  @media(max-width:580px) {
+    main { padding:0 16px 32px }
+    main>.heading { margin-top:30px }
+    .row { gap:12px; padding:16px }
+    #saved .status { order:4; flex-basis:100%; max-width:100%; margin-left:60px }
+    .heading .primary { width:100% }
+    dialog { padding:18px }
+  }
+</style>
+<main>
+  <header><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 17h7l4-12 6 22 4-14 2 4h5" stroke-width="3"/></svg>BodyReadout</div><a href="/history">Workout history →</a></header>
+  <div class="heading"><h1>Devices</h1><button class="primary" id="add" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Add new device</button></div>
+  <p id="notice" class="issue" role="status"></p>
+  <section id="saved" class="panel" aria-label="Saved devices"><div class="empty">Loading devices…</div></section>
+  <div id="phone"></div>
+  <p class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6q0 5 8 10 8-5 8-10V6zM9 12l2 2 4-5"/></svg>BodyReadout reconnects automatically and only reads workout data. It never controls your equipment.</p>
+</main>
+<dialog aria-labelledby="title">
+  <div class="heading"><h2 id="title"></h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <div id="content"></div>
+  <p id="error" class="issue" role="alert"></p>
+</dialog>
+<script>
+const $ = id => document.getElementById(id), modal = document.querySelector("dialog"), content = $("content");
+const types = {bike:"Indoor bike", treadmill:"Treadmill", heart_rate:"Heart rate sensor", rower:"Rowing machine", elliptical:"Elliptical"};
+const paths = {
+  bike:"M9 16a4 4 0 1 1-8 0 4 4 0 0 1 8 0m14 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0M5 16l4-8h7l-4 8H5m7 0L8 5H6m13 11L15 4h3",
+  treadmill:"M2 17h18a2 2 0 0 1 0 4H4a2 2 0 0 1-2-2zM16 17l4-13h-6l2 4h3M9 17l4-6h5",
+  heart_rate:"M3 12C-2 3 8 0 12 6c4-6 14-3 9 6l-9 9-6-6M2 12h5l2-3 3 6 2-3h4",
+  rower:"M2 18h20l-3 3H5zM6 14l6-6 6 6m-6-6 5 10M9 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0M8 9l-3 5h4",
+  elliptical:"M10 16a4 4 0 1 1-8 0 4 4 0 0 1 8 0M6 16l12 3-4-16M5 20h16M9 13l8 1 3-10",
+  bluetooth:"M6 6l12 12-6 4V2l6 4L6 18", edit:"M4 20l1-5L17 3l4 4L9 19zM15 5l4 4"
+};
+function icon(key) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  const path = document.createElementNS(svg.namespaceURI,"path");
+  path.setAttribute("d",paths[key]); svg.append(path);
+  svg.setAttribute("viewBox","0 0 24 24"); svg.setAttribute("aria-hidden","true"); return svg;
+}
+function el(tag, text="", cls="") {
+  const e = document.createElement(tag); e.className=cls; e.textContent=text; return e;
+}
+function button(text, fn, cls) {
+  const b = el("button",text,cls); b.onclick=fn; return b;
+}
+function actions(...buttons) {
+  const row = el("div","","actions"); row.append(...buttons); content.append(row);
+}
+async function request(action, body={}) {
+  const response = await fetch("/devices/"+action,{method:"POST", headers:{"X-Workout":"1","Content-Type":"application/json"},body:JSON.stringify(body)});
+  if (!response.ok) throw Error(await response.text());
+  return response.json();
+}
+const accessories={cuff:"Blood pressure cuff",meter:"Blood sugar meter",scale:"Scale",cpap:"CPAP machine"};
+let previous="", busy=false;
+function render(state) {
+  $("notice").textContent=state.error || (state.paused ? "Tracking is paused. Resume tracking to reconnect." : "");
+  $("add").disabled=!!state.error || busy;
+  const key=JSON.stringify(state);
+  if (previous===key) return;
+  previous=key;
+  const phone=$("phone");
+  phone.replaceChildren();
+  if (state.setup) {
+    const row=el("div","","row");
+    row.append(el("p",accessories[state.setup]+" · Open BodyReadout on your paired phone within five minutes."),
+      button("Cancel",()=>change("handoff",{kind:null})));
+    phone.append(row);
+  }
+  if (Object.keys(state.phone||{}).length) {
+    const group=el("section","","panel");
+    phone.append(el("h2","On your phone","hint"),group);
+    for (const [kind,status] of Object.entries(state.phone)) {
+      const row=el("div","","row"), info=el("div","","info");
+      info.append(el("b",accessories[kind]),el("p",(state.phone_recent?"":"Last reported · ")+status));
+      row.append(info,button("Manage on phone",()=>change("handoff",{kind})));
+      group.append(row);
+    }
+  }
+  const saved=$("saved");
+  saved.replaceChildren();
+  if (!state.devices.length) {
+    const empty=el("div","","empty");
+    empty.append(icon("bluetooth"),el("b","Connect your first device"),el("p","Wake a bike, treadmill, rower, elliptical or heart rate sensor and choose Add new device."));
+    saved.append(empty);
+  }
+  for (const d of state.devices) {
+    const row=el("div","","row"), info=el("div","","info"), art=el("div","","icon");
+    art.append(icon(d.kind));
+    info.append(el("b",d.name),el("p",types[d.kind]+(d.configured?" · From config.toml":"")));
+    if (d.fields.length) info.append(el("small",d.fields.join(" · ")));
+    const text=d.active && d.status==="connected" ? "Recording" : d.status[0].toUpperCase()+d.status.slice(1);
+    const status=el("span",text,"status"+(["connected","using Wi-Fi"].includes(d.status)?" on":""));
+    const edit=button("",()=>manage(d),"edit"); edit.disabled=!!state.error;
+    edit.setAttribute("aria-label","Manage "+d.name); edit.append(icon("edit"));
+    row.append(art,info,status,edit); saved.append(row);
+  }
+}
+async function refresh() {
+  if (modal.open || busy) return;
+  try { render(await request("state")); }
+  catch { $("notice").textContent="Cannot reach the tracker. Check that BodyReadout is running."; $("add").disabled=true; }
+}
+function show(title,...items) {
+  $("title").textContent=title; $("error").textContent=""; content.replaceChildren(...items);
+  if (!modal.open) modal.showModal();
+}
+async function run(fn) {
+  if (busy) return;
+  busy=true; $("error").textContent=""; content.inert=true;
+  try { await fn(); }
+  catch(e) { $("error").textContent=e.message; }
+  finally { busy=false; content.inert=false; if (!modal.open) refresh(); }
+}
+function change(action, body) {
+  run(async()=>{ const state=await request(action,body); modal.close(); render(state); });
+}
+function nameField(value) {
+  const field=el("label","Display name"), input=el("input");
+  input.value=value.slice(0,64); input.maxLength=64; field.append(input); content.append(field); return input;
+}
+function manage(d) {
+  show(types[d.kind]);
+  const id=d.id;
+  const remove=d.configured?"Disable":"Forget";
+  if (!d.enabled) {
+    content.append(el("p","Enable this device to resume automatic connections."));
+    actions(...(d.configured ? [] : [button("Forget",()=>change("forget",{id}),"danger")]),button("Enable",()=>change("enable",{id}),"primary")); return;
+  }
+  const input=nameField(d.name);
+  const forget=button(remove,()=>{
+    show(remove+" device?",el("p",d.name+" will stop reconnecting. Your workout history will stay intact."+
+      (d.configured?" You can enable this entry again at any time.":"")));
+    actions(button("Cancel",()=>manage(d)),button(remove,()=>change("forget",{id}),"danger"));
+  },"danger");
+  forget.disabled=d.active;
+  if (d.active) content.append(el("p","You can remove this device after your workout."));
+  actions(forget,button("Save name",()=>change("rename",{id,name:input.value}),"primary"));
+}
+function inspect(d) {
+  run(async()=>{
+    const msg=el("p","Checking "+d.name+" for supported workout data…");
+    show("Check device",msg);
+    actions(button("Scan again",()=>scan()));
+    const {kinds}=await request("inspect",{id:d.id});
+    if (!modal.open) return;
+    show("Connect device",el("p",d.name+" · "+d.suffix));
+    const select=el("select"), field=el("label","Use as");
+    for (const k of kinds) select.add(new Option(types[k],k));
+    field.append(select); content.append(field);
+    const input=nameField(d.name), note=el("p");
+    select.onchange=()=>note.textContent=select.value==="heart_rate" ? "The sensor connects during workouts and recovery." : "Start moving to record. Available measurements appear as the machine sends them.";
+    select.onchange(); content.append(note);
+    actions(button("Connect",()=>change("connect",{id:d.id,kind:select.value,name:input.value}),"primary"));
+  });
+}
+function scan(expanded=false) {
+  run(async()=>{
+    const msg=el("p","Searching nearby for 8 seconds…"); msg.setAttribute("role","status");
+    show("Connect device",el("p","Wake your equipment and turn on Bluetooth sharing. Disconnect any other app using it."),msg);
+    const list=el("div"); content.append(list);
+    actions(button(expanded?"Fitness devices only":"Show other Bluetooth devices",()=>scan(!expanded)),button("Scan again",()=>scan(expanded)));
+    const {nearby}=await request("scan",{expanded});
+    if (!modal.open) return;
+    msg.textContent=nearby.length?"Choose your device to check compatibility.":"No devices found. Check Bluetooth permissions and try again.";
+    for (const d of nearby) {
+      const row=el("div","","row"), info=el("div","","info");
+      info.append(el("b",d.name),el("small",d.category+" · "+d.suffix));
+      row.append(info,d.known?el("small","Already saved"):button("Check",()=>inspect(d)));
+      list.append(row);
+    }
+  });
+}
+function add() {
+  show("Add new device",el("p","For automatic home workouts, wake your equipment near this Mac."));
+  actions(button("Scan for fitness equipment",()=>scan(),"primary"));
+  content.append(el("p","For these accessories, open BodyReadout on your paired Android phone to finish setup."));
+  for (const [kind,name] of Object.entries(accessories)) {
+    const row=el("div","","row");
+    row.append(el("b",name,"info"),button("Set up",()=>change("handoff",{kind})));
+    content.append(row);
+  }
+}
+$("add").onclick=add;
+if (location.hash==="#add") { history.replaceState(null,"","/devices"); add(); }
+$("close").onclick=()=>modal.close();
+modal.onclose=()=>{ $("add").disabled=busy; refresh(); };
+refresh(); setInterval(()=>{ if(!document.hidden) refresh(); },2500);
+</script>
+</html>

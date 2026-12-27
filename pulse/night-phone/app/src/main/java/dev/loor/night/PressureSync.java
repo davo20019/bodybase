@@ -10,7 +10,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Persisted Wi-Fi job for pressure, glucose, weight, breathing checks meal photos and CPAP samples. Retain the original service name
+/** Persisted Wi-Fi job for pressure, glucose, weight, breathing checks, meals, CPAP and portable workouts. Retain the original service name
  * and job ID so queued cuff uploads survive an upgrade. */
 public final class PressureSync extends JobService {
     private static final int RETRY=8410;
@@ -32,16 +32,16 @@ public final class PressureSync extends JobService {
     static int count(Context c){return pending(c).length;}
 
     private static File[] batch(Context c){
-        File[] sugar=GlucoseSync.pending(c),cuff=pending(c);
-        File[] checks=BreathSync.pending(c),meals=MealQueue.pending(c),air=AirStore.pending(c);
-        File[] all=Arrays.copyOf(sugar,sugar.length+cuff.length+checks.length+meals.length+air.length);
-        System.arraycopy(air,0,all,sugar.length+cuff.length+checks.length,air.length);
-        System.arraycopy(meals,0,all,all.length-meals.length,meals.length);
-        System.arraycopy(checks,0,all,sugar.length+cuff.length,checks.length);
-        System.arraycopy(cuff,0,all,sugar.length,cuff.length);
-        return all;
+        var all=new ArrayList<File>();
+        Collections.addAll(all,GlucoseSync.pending(c));
+        Collections.addAll(all,pending(c));
+        Collections.addAll(all,BreathSync.pending(c));
+        Collections.addAll(all,AirStore.pending(c));
+        Collections.addAll(all,MealQueue.pending(c));
+        Collections.addAll(all,GymStore.pending(c));
+        return all.toArray(new File[0]);
     }
-    private static boolean hasPending(Context c){return AirStore.pending(c).length>0||MealQueue.pending(c).length>0||BreathSync.pending(c).length>0||count(c)>0||GlucoseSync.pending(c).length>0||MeterStore.get(c).pending()>0||ScaleStore.get(c).pending()>0;}
+    private static boolean hasPending(Context c){return GymStore.pending(c).length>0||AirStore.pending(c).length>0||MealQueue.pending(c).length>0||BreathSync.pending(c).length>0||count(c)>0||GlucoseSync.pending(c).length>0||MeterStore.get(c).pending()>0||ScaleStore.get(c).pending()>0;}
 
     static void receive(Context context, Pressure reading){
         Context c=context.getApplicationContext();
@@ -103,45 +103,34 @@ public final class PressureSync extends JobService {
         var weights=ScaleStore.get(c).outbox();
         int firstWeight=batch.length+meter.size();
         int total=firstWeight+weights.size();
-        // Reuse the authenticated session for a burst. The receiver acknowledges
-        // each file separately and closes on a rejected row. Skip that file for
-        // this pass only so an at-collision never prevents later deliveries.
-        int[] index={0};
-        while(index[0]<total){
-            int before=index[0];
-            try{
-                Push.connected(c,(socket,out)->{
-                    while(index[0]<total){
-                        int i=index[0];
-                        File file=i<batch.length?batch[i]:null;
-                        var weight=i>=firstWeight?weights.get(i-firstWeight):null;
-                        MeterStore.Item item=file==null&&weight==null?meter.get(i-batch.length):null;
-                        byte[] body=weight!=null?weight.payload():file==null?item.payload():Files.readAllBytes(file.toPath());
-                        out.write(body);out.write(10);out.flush();
-                        index[0]++;
-                        if(socket.getInputStream().read()!=2)throw new EOFException();
-                        if(weight!=null){
-                            ScaleStore.get(c).acknowledge(weight);
-                        }else if(file==null){
-                            store.acknowledge(item);
-                        }else if(AirStore.owns(c,file)){
-                            AirStore.ack(c,file);
-                        }else if(MealQueue.owns(c,file)){
-                            MealQueue.acknowledge(c,file);
-                        }else if(BreathSync.owns(c,file)){
-                            Files.delete(file.toPath());
-                        }else if(GlucoseSync.owns(c,file)){
-                            GlucoseSync.acknowledge(c,file);
-                        }else{
-                            Files.delete(file.toPath());
-                            prefs(c).edit().putLong("delivered",System.currentTimeMillis()).apply();
-                        }
-                    }
-                });
-            }catch(Exception e){
-                if(index[0]==before||!(e instanceof EOFException))break;
+        SyncDestination.pairedMac(c).deliver(total,new SyncDestination.Outbox(){
+            public byte[] read(int i)throws IOException{
+                if(i<batch.length)return Files.readAllBytes(batch[i].toPath());
+                if(i<firstWeight)return meter.get(i-batch.length).payload();
+                return weights.get(i-firstWeight).payload();
             }
-        }
+            public void acknowledge(int i)throws IOException{
+                if(i>=firstWeight){
+                    ScaleStore.get(c).acknowledge(weights.get(i-firstWeight));
+                }else if(i>=batch.length){
+                    store.acknowledge(meter.get(i-batch.length));
+                }else{
+                    File file=batch[i];
+                    if(AirStore.owns(c,file)){
+                        AirStore.ack(c,file);
+                    }else if(MealQueue.owns(c,file)){
+                        MealQueue.acknowledge(c,file);
+                    }else if(BreathSync.owns(c,file)||GymStore.dir(c).equals(file.getParentFile())){
+                        Files.delete(file.toPath());
+                    }else if(GlucoseSync.owns(c,file)){
+                        GlucoseSync.acknowledge(c,file);
+                    }else{
+                        Files.delete(file.toPath());
+                        prefs(c).edit().putLong("delivered",System.currentTimeMillis()).apply();
+                    }
+                }
+            }
+        });
         boolean remaining=hasPending(c);
         if(!remaining){
             delay=30000;

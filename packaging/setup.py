@@ -21,7 +21,7 @@ setup(
             "NSLocalNetworkUsageDescription": "Finds your TV so it can show your workout there.",
             "NSBonjourServices": ["_googlecast._tcp"],
             "NSBluetoothAlwaysUsageDescription":
-                "Reads speed, power and other workout data from your bike and treadmill. It never controls them.",
+                "Reads workout data from your fitness equipment and heart rate sensor. It never controls them.",
         },
     }},
 )

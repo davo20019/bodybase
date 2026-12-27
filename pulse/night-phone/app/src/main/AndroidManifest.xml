@@ -27,6 +27,8 @@
  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
  <application android:name=".MorningApp" android:enableOnBackInvokedCallback="true" android:label="BodyReadout" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@mipmap/launcher" android:theme="@style/NightTheme">
+  <activity android:name=".DevicesActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+  <service android:name=".GymService" android:foregroundServiceType="connectedDevice" android:exported="false"/>
   <service android:name=".WorkoutRelay" android:foregroundServiceType="connectedDevice" android:exported="false"/>
   <receiver android:name=".WorkoutRelay$Restore" android:exported="false">
     <intent-filter>

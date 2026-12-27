@@ -7,6 +7,9 @@
 <style>
   :root { --field: #1d3f58; --ridge: #f0a63c; --ink: #fff6e6; --soft: #b9cfdc; }
   body.strength { --field: #46305c; --weight: #f0a63c; --soft: #d5c6e2; }
+  body.rower { --field:#163d4a; --ridge:#6db5f6; }
+  body.elliptical { --field:#41304c; --ridge:#fa9387; }
+  .rower #mover, .elliptical #mover { display:none }
   body.treadmill { --field: #4a2545; --ridge: #6fc3b2; --soft: #dcc0d6; }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; overflow: hidden; }
@@ -135,7 +138,7 @@ function drawRidge(points, kind) {
 }
 
 function totals(w) {
-  const out = [distance(w.distance_m)];
+  const out = has(w.distance_m) ? [distance(w.distance_m)] : [];
   const kcal = has(w.kcal_estimate) ? w.kcal_estimate : w.machine_kcal;
   if (has(kcal)) out.push(`${Math.round(kcal)} calories`);
   return out;
@@ -153,25 +156,30 @@ function showLive(w) {
   if (r) Route.show(r, $("map"));
   // Many TVs can't draw 3D. They show the figure instead, and so does every screen until the map is ready.
   document.body.className = `${w.kind} live${r ? " route" : ""}${r && ["ok", "tile-error"].includes(Route.status) ? " map" : ""}`;
-  const n = w.now, dash = "–", paused = has(w.saves_in);
-  $("kind").textContent = r ? `${w.kind === "bike" ? "Riding" : "Walking"} ${trail(r)}` : w.kind === "bike" ? "Bike ride" : "Treadmill walk";
+  const n = w.now, paused = has(w.saves_in);
+  $("kind").textContent = r ? `${w.kind === "bike" ? "Riding" : "Walking"} ${trail(r)}` :
+    {bike:"Bike ride", treadmill:"Treadmill walk", rower:"Rowing", elliptical:"Elliptical"}[w.kind];
   $("road").textContent = r ? ahead(r) : "";
   const words = paused ? `Paused. Saving in ${clock(Math.max(w.saves_in, 0))}.` : w.coach;
   $("say").textContent = words || clock(w.moving_s);
   $("say").className = !words ? w.moving_s >= 3600 ? "clock hours" : "clock" : words.length > 45 ? "long" : "";
-  const effort = w.kind === "bike" ? [has(n.power_w) ? Math.round(n.power_w) : dash, "watts"]
-    : [has(n.speed_kmh) ? speed(n.speed_kmh) : dash, `${metric ? "km/h" : "mph"}${n.incline_pct ? `, ${Math.round(n.incline_pct)}% incline` : ""}`];
-  const [far, unit] = distance(w.distance_m).split(" ");
-  // The clock moves to the first place while there is something to read. The other two stay where they are.
-  const items = [words ? [clock(w.moving_s), "time"] : effort, [far, unit]];
+  const items = [];
+  if (words) items.push([clock(w.moving_s), "time"]);
+  else if (w.kind === "bike" && has(n.power_w)) items.push([Math.round(n.power_w), "watts"]);
+  else if (has(n.rate_per_min)) items.push([Math.round(n.rate_per_min), w.kind === "rower" ? "strokes/min" : "steps/min"]);
+  else if (has(n.speed_kmh)) items.push([speed(n.speed_kmh), `${metric ? "km/h" : "mph"}${n.incline_pct ? `, ${Math.round(n.incline_pct)}% incline` : ""}`]);
+  else if (has(n.cadence_rpm)) items.push([Math.round(n.cadence_rpm), "rpm"]);
+  if (has(w.distance_m)) items.push(distance(w.distance_m).split(" "));
+  else if (has(n.power_w)) items.push([Math.round(n.power_w), "watts"]);
   if (has(n.heart_rate)) items.push([Math.round(n.heart_rate), "heart rate"]);
   fill($("three"), items, big);
-  if (items[2]) {
+  if (has(n.heart_rate)) {
     const last = $("three").lastChild;
     last.className = "heart";
     last.firstChild.insertAdjacentHTML("afterbegin", '<svg id="heart" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 22C5 16 0 11.500 0 6.500 0 2.500 3 0 6.300 0 8.700 0 10.900 1.300 12 3.400 13.100 1.300 15.300 0 17.700 0 21 0 24 2.500 24 6.500 24 11.500 19 16 12 22Z"/></svg>');
   }
-  Mover.show($("mover"), w.kind, paused ? { heart_rate: n.heart_rate } : n);
+  if (["rower","elliptical"].includes(w.kind)) Mover.hide();
+  else Mover.show($("mover"), w.kind, paused ? { heart_rate: n.heart_rate } : n);
   r ? drawRoute(r) : drawRidge(w.ridge, w.kind);
 }
 
@@ -213,7 +221,7 @@ function showRest(w, week, coach) {
   $("title").textContent = coach || "Start moving to record";
   if (!w) { $("totals").replaceChildren(); $("note").textContent = ""; drawRidge([], "bike"); return; }
   const day = new Date(w.started_at * 1000).toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" });
-  const t = [`Last ${w.kind === "bike" ? "ride" : "walk"}: ${clock(w.moving_s)}`, ...totals(w)];
+  const t = [`Last ${({bike:"ride",treadmill:"walk",rower:"row",elliptical:"elliptical workout"})[w.kind]}: ${clock(w.moving_s)}`, ...totals(w)];
   fill($("totals"), t, plain);
   const many = week.workouts === 1 ? "1 workout" : `${week.workouts} workouts`;
   $("note").textContent = `${day}. ${many} in the past 7 days.`;

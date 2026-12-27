@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 from . import backup, strength, watch, web
 from .ble import Monitor
-from .config import Machine, data_dir
+from .config import data_dir
+from .devices import DeviceError, HEART, Manager
 from .sessions import Session
 from .store import Store
 from .followup import Followup
@@ -27,11 +28,60 @@ class Service:
         self.sessions = {}
         self.followup = Followup()
         self.auto_show = self.loop = None
-        self.monitors = [Monitor(m, self._reading, self.is_paused) for m in config.machines]
-        self.watch, self.pulse = None, (0, None)
+        self.pulse = (0, None)
         self.pulse_file, self.wifi_at = watch.LIVE, 0
-        if config.heart_rate:
-            self.watch = Monitor(Machine("heart_rate", config.heart_rate), self._heart_rate, self._resting)
+        self.tracking, self.tasks = {}, {}
+        self.monitors, self.watch = [], None
+        self.store = None
+        self.manager = Manager(self)
+        self.sync_devices()
+
+    def check_removal(self, updated):
+        for key, monitor in self.tracking.items():
+            if key in updated and updated[key].enabled:
+                continue
+            if monitor is self.watch:
+                busy = not self._resting()
+            else:
+                session = self.sessions.get(monitor.machine.name)
+                busy = session and session.active
+            if busy:
+                raise DeviceError("Wait until the workout and heart rate follow-up have finished.")
+
+    def sync_devices(self):
+        """Keep unchanged monitors and their sessions running, including during a rename."""
+        enabled = {key: d for key, d in self.manager.devices.items() if d.enabled}
+        for key in self.tracking.keys() - enabled.keys():
+            m = self.tracking.pop(key)
+            m.retired = True
+            if task := self.tasks.pop(key, None):
+                task.cancel()
+            if m is self.watch:
+                self.pulse = (0, None)
+            else:
+                self.sessions.pop(m.machine.name, None)
+        for key, d in enabled.items():
+            machine = d.machine
+            if key not in self.tracking:
+                self.tracking[key] = (Monitor(machine, self._heart_rate, self._resting) if machine.kind == HEART
+                                      else Monitor(machine, self._reading, self.is_paused))
+            monitor = self.tracking[key]
+            monitor.label = d.label
+            if self.store and key not in self.tasks:
+                if machine.kind != HEART:
+                    self.sessions[machine.name] = Session(machine, self.store, time.time(), self.config.weight_kg)
+                self.tasks[key] = asyncio.create_task(monitor.run())
+        self.monitors = [m for m in self.tracking.values() if m.machine.kind != HEART]
+        self.watch = next((m for m in self.tracking.values() if m.machine.kind == HEART), None)
+
+    def device_request(self, action, body):
+        """HTTP handlers run on worker threads. BLE and the writable DB stay on our loop."""
+        future = asyncio.run_coroutine_threadsafe(self.manager.request(action, body), self.loop)
+        try:
+            return future.result(timeout=30)
+        except TimeoutError:
+            future.cancel()
+            raise DeviceError("Device operation timed out. Refresh and try again.") from None
 
     def is_paused(self):
         return time.time() < self.paused_until
@@ -76,16 +126,23 @@ class Service:
             self.followup.moving(session)
 
     async def run(self):
-        store = Store(self.db_path)
-        self.sessions = {m.name: Session(m, store, time.time(), self.config.weight_kg)
-                         for m in self.config.machines}
+        self.store = Store(self.db_path)
         self.loop = asyncio.get_running_loop()
-        server = web.start(self.db_path, self.config)
-        if self.config.tv and server:
-            self._start_tv(server)
-        log.info("watching %s", ", ".join(self.sessions) or "nothing: no machines in config.toml")
-        await asyncio.gather(self._ticks(), self._backups(), *(m.run() for m in self.monitors),
-                             *([self.watch.run()] if self.watch else []))
+        self.sync_devices()
+        server = web.start(self.db_path, self.config, self.device_request)
+        try:
+            if self.config.tv and server:
+                self._start_tv(server)
+            log.info("Watching %d fitness machines", len(self.sessions))
+            await asyncio.gather(self._ticks(), self._backups())
+        finally:
+            for task in self.tasks.values():
+                task.cancel()
+            await asyncio.gather(*self.tasks.values(), return_exceptions=True)
+            if server:
+                await asyncio.to_thread(server.shutdown)
+                server.server_close()
+            self.store.db.close()
 
     def _start_tv(self, server):
         try:

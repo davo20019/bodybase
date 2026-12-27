@@ -71,6 +71,8 @@ public final class WorkoutRelay extends Service {
     }
     private void listen(SSLSocket s,OutputStream out)throws Exception{
         socket=s;
+        // The paired Mac is reachable again. Don't wait for the next scheduled retry.
+        if(GymStore.pending(this).length>0)PressureSync.retry(this);
         s.setSoTimeout(50000);
         BufferedReader reader=new BufferedReader(new InputStreamReader(s.getInputStream(),StandardCharsets.US_ASCII));
         while(!closed){

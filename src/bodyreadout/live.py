@@ -5,7 +5,7 @@ import time
 from . import routes, strength
 from .sessions import END_AFTER, is_moving, summarize
 
-EFFORT = {"bike": "power_w", "treadmill": "speed_kmh"}  # drawn as the ridge
+EFFORT = {"bike": "power_w", "treadmill": "speed_kmh", "rower": "rate_per_min", "elliptical": "speed_kmh"}  # drawn as the ridge
 SPANS = (5, 10, 20, 30, 45, 60, 90, 120, 180, 240)      # minutes across the screen
 POINTS = 160
 STALE = 5
@@ -45,6 +45,8 @@ def _totals(s):
 def history(db):
     cols = ("id", "kind", "started_at", "moving_s", "distance_m", "avg_speed_kmh", "avg_power_w", "max_power_w",
             "avg_cadence_rpm", "max_incline_pct", "avg_heart_rate", "max_heart_rate", "kcal_estimate", "machine_kcal")
+    if "avg_rate_per_min" in {c["name"] for c in db.execute("PRAGMA table_info(workouts)")}:
+        cols += ("avg_rate_per_min",)
     rows = [dict(w) for w in db.execute(f"SELECT {', '.join(cols)} FROM workouts WHERE ended_at IS NOT NULL "
                                         "ORDER BY started_at DESC")]
     return sorted(rows + strength.history(db), key=lambda w: -w["started_at"])
@@ -83,7 +85,7 @@ def _live(db, now, weight_kg):
     return {
         "kind": w["kind"], "started_at": w["started_at"],
         "now": {k: latest[k] if fresh else None for k in
-                ("speed_kmh", "cadence_rpm", "power_w", "resistance", "incline_pct", "heart_rate")},
+                ("speed_kmh", "cadence_rpm", "power_w", "resistance", "incline_pct", "heart_rate", "rate_per_min") if k in latest.keys()},
         "saves_in": round(END_AFTER[w["kind"]] - idle) if idle > STALE else None,
         **_totals(summarize(w["kind"], rows, weight_kg)),
         "ridge": ridge(w["kind"], rows, w["started_at"], rows[-1]["t"]),
