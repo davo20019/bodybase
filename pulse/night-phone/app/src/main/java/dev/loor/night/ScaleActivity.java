@@ -52,11 +52,10 @@ public final class ScaleActivity extends Activity {
         signals.setChecked(ScaleService.prefs(this).getBoolean("signals",true));
         signals.setOnCheckedChangeListener((box,on)->ScaleService.prefs(this).edit().putBoolean("signals",on).apply());
         body.addView(signals,u.full(5));
-        u.note(body,"Your Mac uses it to estimate things like body fat. It includes electrical resistance and the scale’s battery level and version. Turn it off to send only your weight.",6);
-        u.note(body,"Even when this is off, the scale may pass a small current through bare feet. Check RENPHO’s safety instructions first.",9);
+        u.note(body,"Used to estimate body fat and similar. Turn it off to send only your weight.",6);
+        u.note(body,"The scale may pass a small current through bare feet even when this is off. Read RENPHO’s safety instructions first.",9);
         u.heading(body,"Sharing a scale",false);
-        u.note(body,"BodyReadout asks if it was you the first time, and when the weight changes by more than 3 kg. Someone close to your weight could be saved as you.",10);
-        u.note(body,"Only accepted weigh-ins go to your paired Mac. The phone uses the time the scale finishes measuring.",12);
+        u.note(body,"You are asked “Was this you?” when the weight changes by more than 3 kg. Someone close to your weight could be saved as you.",10);
         setContentView(scroll);
         if(b==null&&getIntent().getBooleanExtra("review",false))confirm();
     }

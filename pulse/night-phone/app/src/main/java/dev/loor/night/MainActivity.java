@@ -21,7 +21,8 @@ public final class MainActivity extends Activity {
         refresh();
     }
     private boolean paired,pairing,styled,red;
-    private TextView desc,remote,action,connection,consent,healthHint,previewDetail,session,help;
+    private int tight;
+    private TextView desc,remote,action,connection,healthHint,previewDetail,session;
     private TextView clockLabel,delivery,deliver,pair;
     private dev.loor.brand.Digits clock;
     private LinearLayout connect,questions;
@@ -64,7 +65,7 @@ public final class MainActivity extends Activity {
         for(int i=0;i<3;i++){
             boolean on=i==n;
             visible(screens[i],on);tabs[i].setSelected(on);
-            int color=on?INK:SOFT;
+            int color=on?ACCENT:SOFT;
             ImageView badge=(ImageView)tabs[i].getChildAt(0);
             badge.setColorFilter(color);badge.setBackground(u.round(on?TINT:0,24));
             ((TextView)tabs[i].getChildAt(1)).setTextColor(color);
@@ -151,14 +152,14 @@ public final class MainActivity extends Activity {
     private void today(LinearLayout body){
         connect=u.stack(false);body.addView(connect,u.full(0));
         u.heading(connect,"Connect your Mac",true);
-        u.note(connect,"Your readings are kept on your own computer. The phone steps in the BodyReadout guide show a code on your Mac.",8);
+        u.note(connect,"Your readings stay on your own computer. The BodyReadout guide shows how to get the code.",8);
         scan=u.button("Scan the code on your Mac",false);
         scan.setOnClickListener(v->startActivityForResult(new Intent(this,PairScan.class),901));
         connect.addView(scan,u.full(16));
         pin=new EditText(this);pin.setHint("Then type the 8-digit code");pin.setHintTextColor(SOFT);pin.setSingleLine(true);
         pin.setInputType(18);pin.setTypeface(u.face(false));pin.setGravity(Gravity.CENTER);pin.setTextColor(INK);pin.setTextSize(NightUi.SECTION);
         pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
-        pin.setBackground(u.round(CARD,18));u.pad(pin,12,16);connect.addView(pin,u.full(12));
+        pin.setBackground(u.round(CARD,18));u.outline(pin,18);u.pad(pin,12,16);connect.addView(pin,u.full(12));
         pair=u.button("Connect",true);pair.setOnClickListener(v->pair());connect.addView(pair,u.full(12));
 
         u.heading(body,"Your latest readings",true);
@@ -195,8 +196,7 @@ public final class MainActivity extends Activity {
         pressureNow.show(Latest.get(this,"pressure"),"---/--","mmHg");
         weightNow.show(Latest.weight(this),"---.-",Latest.pounds(this)?"lb":"kg");
         int n=PressureSync.waiting(this);
-        u.set(delivery,n>0?(n==1?"1 entry is":n+" entries are")+" saved on this phone, waiting for your Mac.":
-            paired?"Everything here is saved on your Mac.":"New readings stay on this phone until your Mac is connected.");
+        u.set(delivery,(n==1?"1 entry is":n+" entries are")+" waiting for your Mac.");visible(delivery,n>0);
         delivery.setTextColor(n>0&&paired?WARN:SOFT);visible(deliver,n>0&&paired);
         boolean ask=ScaleStore.get(this).review()!=null;int open=MeterStore.get(this).missing();
         whose.show(ask);timing.show(open>0);visible(questions,ask||open>0);
@@ -204,7 +204,6 @@ public final class MainActivity extends Activity {
     }
     private void tonight(LinearLayout main){
         u.heading(main,"Sleep",true);
-        u.note(main,"Put your phone by the bed and plug it in. It listens for possible snoring and tells your Mac when it happened.",8);
         var glass=u.glass(main,18);u.pad(glass,18,20);glass.setGravity(Gravity.CENTER_HORIZONTAL);
         // Beside a bed in the dark, light the digits rather than the whole panel.
         boolean dim=NightUi.dark();int lit=dim?GLASS:SEGMENT,words=dim?INK:GLASS_INK;
@@ -213,8 +212,8 @@ public final class MainActivity extends Activity {
         clockLabel=centered(glass,"",NightUi.BODY,words,true,14);
         desc=centered(glass,"",NightUi.SMALL,words,false,5);
         controls=u.group(main,18);
-        watchRow=u.row(controls,R.drawable.ic_watch,ACCENT,"Record with my watch","Start and stop it from here",null);
-        together=new Switch(this);together.setContentDescription("Start and stop the watch with the phone");
+        watchRow=u.row(controls,R.drawable.ic_watch,ACCENT,"Record with my watch","",null);
+        together=u.toggle();together.setContentDescription("Start and stop the watch with the phone");
         together.setChecked(getSharedPreferences("controls",0).getBoolean("together",false));
         watchRow.addView(together);u.ripple(watchRow,0,12);watchRow.setOnClickListener(v->together.toggle());
         together.setOnCheckedChangeListener((v,on)->{
@@ -225,17 +224,27 @@ public final class MainActivity extends Activity {
             audio.days==1?0:audio.days==7?1:2,i->remember(audio.mode,new int[]{1,7,30}[i])));
         remote=u.note(main,"",14);
         session=u.note(main,"",12);
-        help=u.note(main,"",14);
+        // This page should sit still. Tighten it when it is a little too tall, and scroll only if that is not enough.
+        View page=screens[1];page.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        page.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(main.getHeight()<=b-t||tight>0)return;
+            tight=1;
+            page.post(()->{
+                u.pad(glass,18,12);clock.setLayoutParams(u.size(-2,u.dp(54)));
+                for(View x:new View[]{glass,controls})((LinearLayout.LayoutParams)x.getLayoutParams()).topMargin=u.dp(12);
+                for(var row:new NightUi.Row[]{watchRow,replay,expiry}){row.setMinimumHeight(u.dp(54));u.pad(row,16,8);}
+                main.requestLayout();
+            });
+        });
         action=u.button("",true);action.setOnClickListener(v->{if(paired)tap();else page(0);});
         footer.addView(action,u.full(0));
-        consent=centered(footer,"",NightUi.SMALL,SOFT,false,11);
     }
     private void device(Class<?> screen,boolean needsMac){
         if(needsMac&&!paired){Toast.makeText(this,"Connect your Mac first",Toast.LENGTH_LONG).show();page(0);return;}
         startActivity(new Intent(this,screen));
     }
     private Switch toggle(NightUi.Row row,String description,boolean on,java.util.function.Consumer<Boolean> change){
-        Switch v=new Switch(this);v.setContentDescription(description);v.setChecked(on);
+        Switch v=u.toggle();v.setContentDescription(description);v.setChecked(on);
         row.addView(v);u.ripple(row,0,12);row.setOnClickListener(x->v.toggle());
         v.setOnCheckedChangeListener((x,now)->change.accept(now));return v;
     }
@@ -276,17 +285,16 @@ public final class MainActivity extends Activity {
 
         u.heading(body,"Automatic help",false);
         var help=u.group(body,12);
-        toggle(u.row(help,R.drawable.ic_watch,ACCENT,"Heart rate during workouts","Your watch starts when BodyReadout sees a workout. Needs home Wi-Fi.",null),
+        toggle(u.row(help,R.drawable.ic_watch,ACCENT,"Heart rate during workouts","Starts by itself when you work out at home.",null),
             "Automatic workout heart rate",WorkoutRelay.enabled(this),on->{
                 getSharedPreferences("controls",0).edit().putBoolean("workoutRelay",on).apply();WorkoutRelay.refresh(this);
             });
-        toggle(u.row(help,R.drawable.ic_clock,ACCENT,"Notice when I’m up","Using your phone for six minutes between 6 and 9 AM can end the watch’s night recording.",null),
+        toggle(u.row(help,R.drawable.ic_clock,ACCENT,"Notice when I’m up","Using your phone in the morning ends the night. Your Mac never sees what you do on it.",null),
             "Use morning phone activity to help stop Night",MorningApp.enabled(this),on->MorningApp.enable(this,on));
-        u.note(body,"Only that the phone is in use is shared with your Mac. Never what is on the screen or which apps you open.",12);
 
         u.heading(body,"Sound and privacy",false);
-        u.note(body,"Keeping sound is your choice, and you confirm it each time. Sound is encrypted on the way to your Mac and on it. Listening stops after 12 hours, or at 15% battery when not charging.",10);
-        u.note(body,"Other people and room noise can affect results. BodyReadout is not a medical device and cannot detect sleep apnea.",12);
+        u.note(body,"Saved sound is encrypted. Listening stops after 12 hours, or at 15% battery when unplugged.",10);
+        u.note(body,"BodyReadout is not a medical device and cannot detect sleep apnea.",12);
         u.note(body,"Version "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")",20);
     }
     private String concise(String s){
@@ -323,7 +331,7 @@ public final class MainActivity extends Activity {
         for(NightUi.Row row:new NightUi.Row[]{series,skin,breathing,auto,share,extrasRow})row.lock(active);
         boolean pending=state.startsWith("Check requested")&&ready;
         u.set(retry,!enabled?"Turn on":!ready?"Review permissions":pending?"Waiting for Wi-Fi…":"Check now");
-        retry.setEnabled(!active&&!pending);retry.setAlpha(retry.isEnabled()?1:.55f);
+        retry.setEnabled(!active&&!pending);retry.setAlpha(retry.isEnabled()?1:.75f);
     }
     private void refresh(){
         boolean active=Listen.running;
@@ -332,18 +340,17 @@ public final class MainActivity extends Activity {
         visible(controls,paired);
         u.set(connection,paired?"Mac connected":"Not connected");
         visible(connection,getResources().getConfiguration().screenWidthDp>=330*getResources().getConfiguration().fontScale);
-        ((NightUi.Row)macSettings.getChildAt(0)).subtitle(paired?"Connected. Readings travel over your home Wi-Fi.":"Not connected yet. Start on the Today screen.");
+        ((NightUi.Row)macSettings.getChildAt(0)).subtitle(paired?"Connected":"Connect it on the Today screen");
         if(current==0){updateToday();return;}
         if(current==2){updateHealth(active);return;}
         replay.state(choices[mode],ACCENT);expiry.show(mode!=0);expiry.state(days+(days==1?" day":" days"),ACCENT);
         together.setEnabled(!active);watchRow.lock(active);replay.lock(active);expiry.lock(active);
         boolean watch=together.isChecked();
-        watchRow.subtitle(watch?"Starts and stops with your phone":"Your watch keeps its own schedule");
         boolean finishing=active&&Listen.finishing;
         boolean recent=Listen.good+Listen.missing>0;
         String headline="Ready for tonight",digits=android.text.format.DateFormat.format(
             android.text.format.DateFormat.is24HourFormat(this)?"H:mm":"h:mm",new java.util.Date()).toString();
-        String detail=mode==0?"No sound will be kept.":mode==1?"Snoring clips will be kept on your Mac.":"All sound will be kept on your Mac.";
+        String detail="Plug your phone in by the bed.";
         if(!paired){headline="Not connected yet";detail="Connect your Mac to record a night.";}
         else if(active){
             long sec=Math.max(0,(SystemClock.elapsedRealtime()-Listen.since)/1000);
@@ -364,7 +371,6 @@ public final class MainActivity extends Activity {
             action.setText(label);action.setContentDescription(call);
         }
         action.setEnabled(!finishing);
-        u.set(consent,paired?(active?"Stops by itself after 12 hours.":"Make sure everyone in the room is OK with it."):"");
         String remoteState=WatchControl.status;
         u.set(remote,remoteState);visible(remote,paired&&!remoteState.isEmpty());
         String progress="";
@@ -376,8 +382,6 @@ public final class MainActivity extends Activity {
                 (count>0?count+" results waiting. ":"")+Push.status+(upload==null?"":"\n"+upload.status());
         }
         u.set(session,progress);visible(session,!progress.isEmpty());
-        u.set(help,!paired||active||mode==0?"":hints[mode]);
-        visible(help,help.length()>0);
     }
     void launch(ListenPolicy selected){
         if(Listen.running)return;

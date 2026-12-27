@@ -62,8 +62,7 @@ public final class CuffActivity extends Activity {
         retry=ui.button("Send to Mac now",false);body.addView(retry,ui.full(12));
         retry.setOnClickListener(v->{PressureSync.retry(this);Toast.makeText(this,"Retry requested",Toast.LENGTH_SHORT).show();});
         ui.heading(body,"How it works",false);
-        ui.note(body,"Take your blood pressure as usual with your phone nearby and Bluetooth on. The reading arrives by itself.",8);
-        ui.note(body,"If your Mac is off, readings wait safely on this phone and go over when it is back.",13);
+        ui.note(body,"Measure as usual with your phone nearby. The reading arrives by itself.",8);
         setContentView(root);
     }
     private void render(){

@@ -66,7 +66,7 @@ public final class NightSettings extends Activity {
         var p=NightSchedule.prefs(this);
         boolean enabled=NightSchedule.enabled(this);
         if(!enabled){
-            label("Record every night by itself: heart rate"+(BuildConfig.HAS_SAMSUNG?", skin temperature and movement.":" and movement."));
+            label("Records every night by itself: heart rate"+(BuildConfig.HAS_SAMSUNG?", skin temperature and movement.":" and movement."));
             button("Turn on every night",true,()->{NightSchedule.configure(this,true);show();});
         }else{
             if(!NightSchedule.paired(this))menu.alert("Connect your Mac first");
@@ -89,11 +89,11 @@ public final class NightSettings extends Activity {
                 button("Allow alerts",()->ask("android.permission.POST_NOTIFICATIONS"));
             button("Turn off",()->{NightSchedule.configure(this,false);show();});
         }
-        label("It looks for bedtime from 10 PM, and starts by 11 PM if you wear it. It stops after 6 AM once you are up, and always by 9 AM. No microphone.");
+        label("Starts between 10 and 11 PM if you wear it. Stops when you get up, by 9 AM. No microphone.");
         if(BuildConfig.HAS_SAMSUNG)button("Breathing check",this::breathing);
         if(!BuildConfig.HAS_SAMSUNG){button("Done",this::finish);return;}
         menu.text("Sensor test",Look.INK,.07f,true);
-        label("For testing only. Wear it snugly with the screen off for 12 minutes. The raw data goes to your Mac.");
+        label("For testing. Wear it snugly for 12 minutes with the screen off.");
         if(!NightSchedule.allowed(this,OpticalTrial.PERMISSION))
             button("Allow light sensor",()->ask(OpticalTrial.PERMISSION));
         else button("Start test",()->{

@@ -66,14 +66,14 @@ public final class AirActivity extends Activity {
         });
         summaryNote=u.note(body,"",8);
         automatic=button(body,"Automatic nights",false,this::configureNights);
-        autoHelp=u.note(body,"10 PM – 9 AM local time · Keep your phone nearby and plugged in. Saving starts when pressure and two-way airflow are detected and pauses when the machine goes idle. Mask contact is not measured. Stop skips tonight. Summary sync at 9:05 AM and 1:15 PM. The microphone stays separate.",8);
+        autoHelp=u.note(body,"Records from 10 PM to 9 AM while the machine runs. Keep your phone nearby and plugged in. Stop skips tonight.",8);
         scan=button(body,"Look for my machine",true,this::scan);
         devices=u.stack(false);body.addView(devices,u.full(0));
         u.heading(body,"Start with a scan",false);
-        u.note(body,"Keep the phone near your powered, idle machine. Scanning does not pair. A new pairing can displace myAir. Leave your existing pairing in place for the visibility check.",8);
+        u.note(body,"Keep the phone near the machine while it is on but idle. Looking does not pair. Pairing later can disconnect myAir.",8);
         u.heading(body,"Live readings and summaries",false);
-        u.note(body,"Pairing starts a 60-second data check. For a longer recording, start a live session after the check. Keep the phone nearby. Stops on disconnect, 25 seconds without data or after 12 hours.",8);
-        u.note(body,"BodyReadout never starts or stops therapy. Reads recent machine AHI and leak percentiles. No therapy settings change. Missing samples stay missing. This feature is for research only.",10);
+        u.note(body,"Pairing runs a one-minute check. After that you can start a longer recording.",8);
+        u.note(body,"BodyReadout only reads. It never starts, stops or changes your therapy. For research only.",10);
         forget=button(body,"Forget in BodyReadout",false,()->new AlertDialog.Builder(this)
             .setTitle("Forget local pairing?").setMessage("This removes the pairing from BodyReadout only. Saved readings stay on your devices.")
             .setPositiveButton("Forget",(d,w)->{

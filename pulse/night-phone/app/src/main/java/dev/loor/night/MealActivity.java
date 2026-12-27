@@ -53,7 +53,7 @@ public final class MealActivity extends Activity {
         LinearLayout box=u.stack(false);u.pad(box,22,16);scroll.addView(box);
         u.back(box);
         u.heading(box,"Log a meal",true);
-        u.note(box,"Take a photo of your food. You can add up to four, such as the nutrition labels.",6);
+        u.note(box,"Up to four photos: your food, then any labels.",6);
         status=u.note(box,"",12);status.setTextColor(INK);status.setAccessibilityLiveRegion(1);
         preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         preview.setContentDescription("Meal preview");preview.setBackground(u.round(CARD,18));
@@ -73,14 +73,14 @@ public final class MealActivity extends Activity {
         note=new EditText(this);note.setHint("What is it, how much, any leftovers?");
         note.setHintTextColor(SOFT);note.setTextColor(INK);note.setTextSize(15);
         note.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_NOTE)});
-        note.setBackground(u.round(CARD,14));u.pad(note,14,16);note.setMaxLines(6);
+        note.setBackground(u.round(CARD,14));u.outline(note,14);u.pad(note,14,16);note.setMaxLines(6);
         note.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         note.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         box.addView(note,u.full(12));
         speak=button(box,"Speak",false,this::speak);
         save=button(box,"Save meal",true,this::save);
         retry=button(box,"Send to Mac now",false,()->PressureSync.retry(this));
-        u.note(box,"Save sends these photos and your notes to the paired Mac over Wi-Fi. Location metadata is removed. The meal agent you connected can read both and may use a cloud provider. Speech becomes text on this phone and the audio is not kept.",16);
+        u.note(box,"Your photos and notes go to your Mac. The AI you connected there can read them, and it may run in the cloud.",16);
         setContentView(scroll);
         if(state!=null){
             id=state.getString("id");time.setTimeInMillis(state.getLong("at"));
@@ -341,7 +341,7 @@ public final class MealActivity extends Activity {
         if(UsualFoods.all(this).isEmpty())usual.setVisibility(View.GONE);
         keep.setVisibility(ready&&!sent&&shots.get(shown).line().isEmpty()?View.VISIBLE:View.GONE);keep.setEnabled(!busy);
         remove.setVisibility(ready&&!sent?View.VISIBLE:View.GONE);remove.setEnabled(!busy);
-        save.setVisibility(ready||sent?View.VISIBLE:View.GONE);save.setEnabled(!busy&&voice==null);save.setAlpha(save.isEnabled()?1f:.5f);
+        save.setVisibility(ready||sent?View.VISIBLE:View.GONE);save.setEnabled(!busy&&voice==null);save.setAlpha(save.isEnabled()?1f:.75f);
         u.set(save,sent?"Done":"Save meal");
         retry.setVisibility(pending>0?View.VISIBLE:View.GONE);
         if(sent)status.setText(ack?"Saved on Mac · Open Meals to review":"Saved on phone · Waiting for your Mac");

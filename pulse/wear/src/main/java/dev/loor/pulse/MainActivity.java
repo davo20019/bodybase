@@ -128,8 +128,7 @@ public final class MainActivity extends Activity {
         menu.button("Record my day",false,()->begin(true,true,false));
         if (BuildConfig.HAS_SAMSUNG) menu.button("Blood oxygen",false,()->open(DirectActivity.class));
         menu.button("Sleep settings",false,()->open(NightSettings.class));
-        menu.button("Use Bluetooth",false,()->begin(false,false,false));
-        menu.body("Live heart rate goes to your Mac over Wi-Fi. Away from home, use Bluetooth.");
+        menu.button("Share by Bluetooth",false,()->begin(false,false,false));
     }
     private void open(Class<?> screen) {
         if (PulseService.active==null && !pending) startActivity(new Intent(this,screen));

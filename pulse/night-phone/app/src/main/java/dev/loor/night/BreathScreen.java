@@ -99,7 +99,7 @@ final class BreathScreen {
         secondary.setVisibility(alternative==null?View.GONE:View.VISIBLE);
     }
     void ready(boolean enabled){
-        primary.setEnabled(enabled);primary.setAlpha(enabled?1f:.55f);
+        primary.setEnabled(enabled);primary.setAlpha(enabled?1f:.75f);
     }
     void info(int icon,int color,String line,String reason){
         notice.setVisibility(View.VISIBLE);badge.setImageResource(icon);badge.setColorFilter(color);

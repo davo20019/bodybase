@@ -9,7 +9,7 @@ import android.widget.*;
 
 /** The BodyReadout look on a watch: a black face, lit digits, blue only for things you can tap. */
 final class Look {
-    static final int INK=0xffe8eff1,SOFT=0xffafbfc6,ACCENT=0xff9cc4f7,ON_ACCENT=0xff10202c,TINT=0xff263946,
+    static final int INK=0xffe8eff1,SOFT=0xffafbfc6,ACCENT=0xff9cc4f7,ON_ACCENT=0xff10202c,TINT=0xff263946,EDGE=0xff7a919d,
         GLASS=0xffa5d0d5,TRACK=0xff1d2b33,WARN=0xfff2c078,STOP=0xffffb4a8;
 
     static Typeface face(Activity a,boolean strong){
@@ -17,6 +17,7 @@ final class Look {
     }
     static void pill(Button b,int fill,int ink,int radius){
         GradientDrawable shape=new GradientDrawable();shape.setColor(fill);shape.setCornerRadius(radius);
+        if(fill==TINT)shape.setStroke(Math.max(2,Math.round(b.getResources().getDisplayMetrics().density)),EDGE);
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffffff),shape,null));
         b.setTextColor(ink);b.setStateListAnimator(null);
     }
@@ -29,6 +30,7 @@ final class Look {
         Menu(Activity activity){
             a=activity;width=a.getResources().getDisplayMetrics().widthPixels;
             scroll=new ScrollView(a);scroll.setBackgroundColor(0xff000000);scroll.setVerticalScrollBarEnabled(false);
+            scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
             list=new LinearLayout(a);list.setOrientation(LinearLayout.VERTICAL);
             int side=width*11/100;list.setPadding(side,width*13/100,side,width*22/100);scroll.addView(list);
             scroll.setFocusable(true);scroll.setFocusableInTouchMode(true);

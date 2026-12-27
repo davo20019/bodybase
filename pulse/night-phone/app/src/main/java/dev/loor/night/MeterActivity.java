@@ -46,9 +46,8 @@ public final class MeterActivity extends Activity {
         alerts=button(body,"Turn on reminders",false,()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
         u.heading(body,"How it works",false);
-        u.note(body,"Tests already on the meter come over first. After that, new ones arrive by themselves with Bluetooth on and your phone nearby.",9);
-        u.note(body,"Check that the meter and phone show the same local time. BodyReadout never changes the meter clock or deletes tests.",12);
-        u.note(body,"You can say later whether a test was before or after food.",12);
+        u.note(body,"Your saved tests come over first. New ones arrive by themselves when your phone is nearby.",9);
+        u.note(body,"Check that the meter shows the right time. BodyReadout never changes it.",12);
         setContentView(scroll);
         if(b==null&&getIntent().getBooleanExtra("inbox",false))inbox();
     }

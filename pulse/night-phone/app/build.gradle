@@ -20,8 +20,8 @@ android {
         applicationId 'dev.loor.night'
         minSdk 31
         targetSdk 36
-        versionCode 29
-        versionName '1.27'
+        versionCode 30
+        versionName '1.28'
     }
     buildTypes { release { if (!publicBuild && project.hasProperty("localSigning")) signingConfig signingConfigs.debug } }
     compileOptions {
