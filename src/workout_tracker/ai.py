@@ -189,12 +189,12 @@ def live_workout() -> dict:
 
 
 @server.tool(annotations=types.ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False))
-def show_on_workout_screen(workout_id: str, beat: int, message: str) -> str:
-    """Show one short line, 90 characters at most, on the workout screen for a minute. Take workout_id and beat from live_workout: a
+def show_on_workout_screen(id: str, beat: int, message: str) -> str:
+    """Show one short line, 90 characters at most, on the workout screen for a minute. Take id and beat from live_workout: a
     message that comes too late is refused. Follow its rules. Anyone in the room or on the home network can read the screen, so leave
     out private health details. It changes nothing else."""
     try:
-        return f"Shown: {coach.say(workout_id, beat, message)}"
+        return f"Shown: {coach.say(id, beat, message)}"
     except ValueError as e:
         return str(e)
 

@@ -137,3 +137,9 @@ def test_a_subscriber_hears_each_beat_once(monkeypatch):
             await ai.follow_workout()
     anyio.run(go)
     assert heard == [ai.WORKOUT] * 2
+
+
+def test_the_tool_uses_the_same_names_as_the_signal():
+    ai = pytest.importorskip("workout_tracker.ai")
+    tool = next(t for t in asyncio.run(ai.server.list_tools()) if t.name == "show_on_workout_screen")
+    assert list(tool.model_dump(by_alias=True)["inputSchema"]["properties"]) == ["id", "beat", "message"]
