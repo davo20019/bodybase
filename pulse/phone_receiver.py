@@ -79,10 +79,14 @@ def save(root, data):
     finally:os.unlink(f.name)
 
 def issue(root):
-    p=root/'join'
-    with os.fdopen(os.open(p,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as f:
-        f.write(f'{secrets.randbelow(10**8):08d}')
-    return p.read_text()
+    code=f'{secrets.randbelow(10**8):08d}'
+    with tempfile.NamedTemporaryFile(dir=root,delete=False) as f:
+        f.write(code.encode('ascii'))
+    try:
+        os.replace(f.name,root/'join')
+    finally:
+        Path(f.name).unlink(missing_ok=True)
+    return code
 
 async def expire(root):
     while True:
@@ -101,8 +105,9 @@ async def run(root=HOME,port=PORT):
     token=key.read_bytes()
     pin=root/'join'
     fails=0
+    issued=None
     async def receive(reader,writer):
-        nonlocal fails
+        nonlocal fails,issued
         try:
             async def read_login():
                 data=bytearray()
@@ -113,13 +118,24 @@ async def run(root=HOME,port=PORT):
                 raise ValueError
             login=await asyncio.wait_for(read_login(),6)
             if login.startswith(b'PAIR '):
-                if pin.exists() and time.time()-pin.stat().st_mtime<1200 and fails<6:
-                    if secrets.compare_digest(login[5:],pin.read_bytes()):
-                        writer.write(token+b'\n')
-                        await writer.drain()
-                        pin.unlink(missing_ok=True)
-                        print('Paired phone')
-                    else:fails+=1
+                stamp=pin.stat()
+                if not 0 <= time.time()-stamp.st_mtime < 1200:
+                    return
+                identity=(stamp.st_ino,stamp.st_mtime_ns)
+                if issued!=identity:
+                    issued=identity
+                    fails=0
+                if fails>=6:
+                    return
+                code=login[5:]
+                if len(code)!=8 or not code.isdigit() or not secrets.compare_digest(code,pin.read_bytes()):
+                    fails+=1
+                    return
+                # Consume before yielding to another client or sending any credentials.
+                pin.unlink()
+                writer.write(token+b'\n')
+                await writer.drain()
+                print('Paired phone')
                 return
             if not secrets.compare_digest(login,token): return
             writer.write(b'\x01')

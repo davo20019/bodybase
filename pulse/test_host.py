@@ -27,3 +27,50 @@ class HostTests(unittest.TestCase):
                 host.show_code(home,ip,cert)
             self.assertEqual(len((home/'join').read_text()), 8)
             self.assertTrue((home/'pair-phone.png').read_bytes().startswith(b'\x89PNG'))
+
+
+class PairingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pinned_connection_expiry_and_single_use(self):
+        import asyncio
+        import base64
+        import os
+        import socket
+        import ssl
+        import time
+        import phone_receiver
+
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            _, cert, _ = host.prepare(home,'10.0.0.5')
+            (home/'address').write_text('127.0.0.1')
+            (home/'phone.token').write_bytes(b'synthetic')
+            context = ssl.create_default_context(cadata=base64.b64decode(cert))
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1',0))
+                port = sock.getsockname()[1]
+
+            async def pair(code):
+                reader, writer = await asyncio.open_connection('127.0.0.1',port,ssl=context,server_hostname='pulse.local')
+                try:
+                    writer.write(f'PAIR {code}\n'.encode())
+                    return await asyncio.wait_for(reader.readline(),2)
+                finally:
+                    writer.close()
+                    await writer.wait_closed()
+
+            server = asyncio.create_task(phone_receiver.run(home,port))
+            try:
+                await asyncio.sleep(.15)
+                code = phone_receiver.issue(home)
+                os.utime(home/'join',(time.time()-1300,)*2)
+                self.assertEqual(await pair(code),b'')
+                code = phone_receiver.issue(home)
+                for _ in range(6):
+                    self.assertEqual(await pair('wrong'),b'')
+                self.assertEqual(await pair(code),b'')
+                code = phone_receiver.issue(home)
+                self.assertCountEqual(await asyncio.gather(pair(code),pair(code)),[b'synthetic\n',b''])
+                self.assertFalse((home/'join').exists())
+            finally:
+                server.cancel()
+                await asyncio.gather(server,return_exceptions=True)
