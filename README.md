@@ -1,6 +1,6 @@
 # Bodybase
 
-Bodybase is an open-source, self-hosted toolkit for tracking workouts, sleep and home measurements. A Mac records bike rides and treadmill walks automatically. Optional watch and phone apps add overnight recordings, sound events and home measurements. The Mac calculates trends locally. You can review them yourself or connect an AI assistant through a read-only MCP server.
+Bodybase is an open-source, self-hosted toolkit for tracking workouts, sleep and home measurements. A Mac records bike rides and treadmill walks automatically. Optional watch and phone apps add overnight recordings, sound events and home measurements. The Mac calculates trends locally. You can review them yourself or connect an AI assistant through a MCP server that can read your data and show a short message during a workout.
 
 [Quick start](#quick-start-on-macos) · [Devices](#devices-and-data-sources) · [Night recording](#record-a-night) · [Metrics](#read-the-results) · [MCP](#connect-an-ai-assistant) · [Privacy](#privacy-and-storage)
 
@@ -179,7 +179,7 @@ Bodybase is a research and personal tracking project. It cannot diagnose or rule
 
 ## Connect an AI assistant
 
-Bodybase runs one local [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output. The 14 tools read local data. An AI client can forward results to its model provider, including raw sensor readings if requested. Connect only clients you trust and restrict the tools they can call where supported.
+Bodybase runs one local [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output. Of its 16 tools, 15 only read local data. The other, `show_on_workout_screen`, puts one short line on the workout screen for a minute. Bodybase contains no AI: the assistant you connect does the thinking. An AI client can forward results to its model provider, including raw sensor readings if requested. Connect only clients you trust and restrict the tools they can call where supported.
 
 Configure the client to launch the absolute path to `.venv/bin/workout-tracker` with the single argument `mcp`. For example, from the repository root, choose the command for your client.
 
@@ -194,13 +194,14 @@ claude mcp add --scope user workouts -- "$PWD/.venv/bin/workout-tracker" mcp
 | Question | Tools |
 | --- | --- |
 | What changed in my training? | `training_summary`, `list_workouts`, `workout_minutes`, `workout_recovery` |
+| How is this workout going? | `live_workout`, `show_on_workout_screen` |
 | How do my nights compare? | `compare_nights`, `pulse_nights`, `pulse_trends`, `sleep_and_recovery` |
 | Which parts of a recording have usable data? | `watch_recordings`, `watch_minutes`, `watch_raw` |
 | How are my home measurements trending? | `blood_pressure`, `blood_sugar`, `body_weight` |
 
 `pulse_nights` and `pulse_trends` read the Mac’s generated summary index. Refresh the report if their results are stale. `sleep_and_recovery` reads separately imported sleep and recovery records. The optional [Health Connect to Webhook](https://github.com/mcnaveen/health-connect-webhook) integration uses `workout-tracker sleep-setup`. Keep the printed token private.
 
-Clients that support subscriptions can listen to `bodybase://arrivals`. Notifications contain no health values. The client can request details separately. For a short message, `bodybase://latest/blood_sugar`, `bodybase://latest/blood_pressure` and `bodybase://latest/weight` each give the newest reading as one sentence.
+Clients that support subscriptions can listen to `bodybase://arrivals`. `bodybase://workout` changes when a workout starts, every 150 seconds and when it ends, so an assistant can coach without being asked. Notifications contain no health values. The client can request details separately. For a short message, `bodybase://latest/blood_sugar`, `bodybase://latest/blood_pressure` and `bodybase://latest/weight` each give the newest reading as one sentence.
 
 <details>
 <summary>AIDaemon configuration</summary>
@@ -211,7 +212,7 @@ Replace the path in your private client configuration. Remove any tools you do n
 [mcp.workouts]
 command = "/absolute/path/to/bodybase/.venv/bin/workout-tracker"
 args = ["mcp"]
-read_only_tools = ["training_summary", "list_workouts", "workout_minutes", "workout_recovery", "compare_nights", "pulse_nights", "pulse_trends", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "blood_pressure", "blood_sugar", "body_weight"]
+read_only_tools = ["live_workout", "training_summary", "list_workouts", "workout_minutes", "workout_recovery", "compare_nights", "pulse_nights", "pulse_trends", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "blood_pressure", "blood_sugar", "body_weight"]
 ```
 
 </details>

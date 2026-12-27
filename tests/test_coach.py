@@ -1,0 +1,139 @@
+import asyncio
+
+import pytest
+from conftest import BIKE
+
+from workout_tracker import coach, live
+from workout_tracker.store import Store
+
+START = 1_800_000_000
+
+
+@pytest.fixture
+def ride(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORKOUT_TRACKER_HOME", str(tmp_path))
+    store = Store(tmp_path / "workouts.db")
+    w = store.start(BIKE, START)
+
+    def go(first, last, bpm, watts=60):
+        for s in range(first, last):
+            store.add(w, START + s, {"cadence_rpm": 60, "power_w": watts, "speed_kmh": 15, "heart_rate": bpm})
+    go.end = lambda at: store.finish(w, at, {})
+    go.path = tmp_path / "workouts.db"
+    return go
+
+
+ID = f"1-{START}"
+
+
+def say(text, now):
+    beat = coach.signal(now).get("beat", 1)
+    return coach.say(ID, beat, text, now)
+
+
+def shown(ride, at):
+    return live.state(live.connect(ride.path), now=START + at)["live"]["coach"]
+
+
+def test_a_message_shows_for_a_minute(ride):
+    ride(0, 60, 100)
+    assert shown(ride, 59) is None
+    assert say("  Good\nrhythm. ", START + 59) == "Good rhythm."
+    assert shown(ride, 60) == "Good rhythm."
+    with pytest.raises(ValueError, match="wait"):
+        say("Again", START + 65)
+    ride(60, 130, 100)
+    assert shown(ride, 129) is None
+
+
+def test_only_short_text_during_a_workout(ride):
+    with pytest.raises(ValueError, match="Not shown"):
+        say("Hello", START)
+    ride(0, 60, 100)
+    for bad in ("", " \n", "x" * 91):
+        with pytest.raises(ValueError, match="characters"):
+            say(bad, START + 59)
+
+
+def test_the_trackers_own_warning_comes_first(ride):
+    ride(0, 360, 100)
+    ride(360, 420, 118)
+    say("Lovely day.", START + 419)
+    assert shown(ride, 419) == coach.EASE_OFF
+
+
+@pytest.mark.parametrize("bpm, watts", [(110, 60), (118, 80)])
+def test_no_warning_for_a_small_rise_or_more_effort(ride, bpm, watts):
+    ride(0, 360, 100)
+    ride(360, 420, bpm, watts)
+    assert shown(ride, 419) is None
+
+
+def test_briefing(ride):
+    assert coach.briefing(START) == {"active": False}
+    ride(0, 120, 100)
+    b = coach.briefing(START + 119)
+    assert (b["id"], b["beat"]) == (ID, 1)
+    assert b["active"] and b["harder_suggestions_allowed"] is False and len(b["recent_minutes"]) == 2
+    assert b["recent_minutes"][0] == {"minute": 0, "heart_rate": 100, "power_w": 60, "cadence_rpm": 60, "speed_kmh": 15}
+
+
+def test_beats(ride):
+    ride(0, 10, None)
+    assert coach.signal(START + 9) == {"active": False}  # a bump isn't a workout
+    ride(10, 320, None)
+    seen = [coach.signal(START + t) for t in (30, 149, 150, 319)]
+    assert [s["beat"] for s in seen] == [1, 1, 2, 3] and all(s["active"] and s["id"] == ID for s in seen)
+    assert set(seen[0]) == {"active", "id", "started", "beat", "at"}
+    before_saving = coach.signal(START + 319 + 61)
+    ride.end(START + 319)
+    assert before_saving == coach.signal(START + 319 + 62) == coach.signal(START + 90_000)
+    assert (before_saving["active"], before_saving["id"], before_saving["beat"]) == (False, ID, 4)
+
+
+def test_late_advice_is_refused(ride):
+    ride(0, 320, None)
+    assert coach.say(ID, 2, "Steady.", START + 290) == "Steady."
+    for workout, beat in ((ID, 1), (ID, 4), (ID, 0), ("2-1", 3)):
+        with pytest.raises(ValueError, match="Not shown"):
+            coach.say(workout, beat, "Steady.", START + 319)
+    ride.end(START + 319)
+    with pytest.raises(ValueError, match="ended"):
+        coach.say(ID, 3, "Steady.", START + 385)
+    assert coach.say(ID, 4, "Nice ride.", START + 385)
+    assert live.state(live.connect(ride.path), now=START + 390)["coach"] == "Nice ride."
+    with pytest.raises(ValueError, match="too long"):
+        coach.say(ID, 4, "Nice ride.", START + 319 + coach.CLOSING + 1)
+
+
+@pytest.mark.parametrize("text", ["Go harder!", "Pick up the pace", "Try to increase your power", "Push yourself", "a bit FASTER now"])
+def test_plain_pushing_is_refused(ride, text):
+    ride(0, 60, 100)
+    with pytest.raises(ValueError, match="harder"):
+        say(text, START + 59)
+
+
+def test_only_one_tool_can_change_something():
+    ai = pytest.importorskip("workout_tracker.ai")
+    marked = {t.name: a for t in asyncio.run(ai.server.list_tools()) if (a := t.model_dump(by_alias=True, exclude_none=True).get("annotations"))}
+    assert marked.pop("live_workout")["readOnlyHint"] is True
+    assert marked == {"show_on_workout_screen": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}}
+
+
+def test_a_subscriber_hears_each_beat_once(monkeypatch):
+    anyio = pytest.importorskip("anyio")
+    ai = pytest.importorskip("workout_tracker.ai")
+    heard, beats = [], iter([1, 1, 2, 2, 3])
+
+    class Session:
+        async def send_resource_updated(self, uri):
+            heard.append(uri)
+    monkeypatch.setattr(ai, "CHECK", 0)
+    monkeypatch.setattr(ai, "_subscribed", {ai.WORKOUT: Session()})
+    monkeypatch.setattr(ai.coach, "signal", lambda: {"beat": next(beats, 3)})
+
+    async def go():
+        with anyio.move_on_after(.5):
+            await ai.follow_workout()
+    anyio.run(go)
+    assert heard == [ai.WORKOUT] * 2

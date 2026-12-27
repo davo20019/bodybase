@@ -58,7 +58,8 @@ def detail(db, workout_id):
     return {"ridge": ridge(w["kind"], rows, w["started_at"], w["ended_at"])}
 
 
-def _live(db, now, weight_kg):
+def current(db, now):
+    """The workout in progress with its samples, or None."""
     best = None
     for w in db.execute("SELECT * FROM workouts WHERE ended_at IS NULL"):
         rows = _samples(db, w["id"])
@@ -68,6 +69,15 @@ def _live(db, now, weight_kg):
     if best is None:
         return None
     w, rows, last_moving = best
+    return {"id": w["id"], "kind": w["kind"], "started_at": w["started_at"], "rows": rows, "last_moving": last_moving, "summary": summarize(w["kind"], rows)}
+
+
+def _live(db, now, weight_kg):
+    from . import coach
+    w = current(db, now)
+    if w is None:
+        return None
+    rows, last_moving = w["rows"], w["last_moving"]
     latest, idle = rows[-1], now - last_moving
     fresh = now - latest["t"] <= STALE
     return {
@@ -77,6 +87,7 @@ def _live(db, now, weight_kg):
         "saves_in": round(END_AFTER[w["kind"]] - idle) if idle > STALE else None,
         **_totals(summarize(w["kind"], rows, weight_kg)),
         "ridge": ridge(w["kind"], rows, w["started_at"], rows[-1]["t"]),
+        "coach": coach.line(w, now),
     }
 
 
@@ -99,6 +110,8 @@ def state(db, now=None, weight_kg=None):
         rows = [r for r in _samples(db, w["id"]) if r["t"] <= w["ended_at"]]
         out["last"] = {"kind": w["kind"], "started_at": w["started_at"], **_totals(w),
                        "ridge": ridge(w["kind"], rows, w["started_at"], w["ended_at"])}
+    from . import coach
+    out["coach"] = coach.closing_line(db, now)
     week = db.execute("SELECT count(*) n, coalesce(sum(moving_s), 0) s FROM workouts "
                       "WHERE ended_at IS NOT NULL AND started_at > ?", (now - 7 * 86400,)).fetchone()
     out["week"] = {"workouts": week["n"], "moving_s": week["s"]}
