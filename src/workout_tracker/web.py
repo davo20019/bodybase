@@ -35,14 +35,14 @@ def make_server(db_path, config, port):
              **{f"/{n}": ("text/html; charset=utf-8", (static / f"{n}.html").read_bytes())
                 for n in ("history", "strength", "routes")},
              **{f"/{n}": ("text/javascript; charset=utf-8", (static / n).read_bytes())
-                for n in ("route.js", "maplibre-gl.js")},
+                for n in ("rider.js", "route.js", "maplibre-gl.js")},
              "/still.mp4": ("video/mp4", (static / "still.mp4").read_bytes()),
              "/maplibre-gl.css": ("text/css; charset=utf-8", (static / "maplibre-gl.css").read_bytes())}
     actions = {f"/strength/{k}": f for k, f in {"start": lambda db, b: strength.start(db), "undo": lambda db, b: strength.undo(db),
                "finish": lambda db, b: strength.finish(db),
                "set": lambda db, b: strength.log_set(db, int(b["n"]), int(b["amount"]), b["effort"])}.items()}
     actions["/routes/choose"] = lambda db, b: routes.choose(db, b["kind"], b["route"], live.live_distance(db, b["kind"]))
-    version = hashlib.sha256(page + figures + files["/route.js"][1]).hexdigest()[:12]
+    version = hashlib.sha256(page + figures + files["/rider.js"][1] + files["/route.js"][1]).hexdigest()[:12]
 
     strength.spare(config.avoid)
     seen, maps = {}, {}
