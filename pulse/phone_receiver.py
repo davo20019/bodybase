@@ -3,7 +3,7 @@ from pulse_insights.platform_io import sync_dir
 import replay
 from pulse_insights import meal_store
 from pressure import store_pressure
-from reading_store import store_reading
+from reading_store import latest, store_reading
 from scale_data import store_scale, validate_weight
 from night_bridge import ticket,save_health
 from oxygen_data import store_oxygen,store_series
@@ -146,6 +146,10 @@ async def run(root=HOME,port=PORT):
                     writer.write(ticket(root,doc['watch']))
                     await writer.drain()
                     return
+                if doc=={'latest':True}:
+                    writer.write(json.dumps(await asyncio.to_thread(latest,root)).encode()+b'\n')
+                    await writer.drain()
+                    continue
                 await asyncio.to_thread(save,root,doc)
                 writer.write(b'\x02')
                 await writer.drain()

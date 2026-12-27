@@ -144,8 +144,8 @@ public final class MainActivity extends Activity {
         }
         void show(Latest.Reading r,String empty,String units){
             digits.set(r==null?empty:r.value());
-            u.set(when,r==null?"No reading yet":Latest.when(MainActivity.this,r.at()));u.set(unit,units);
-            row.setContentDescription(name+". "+(r==null?"No reading yet":r.value().replace("/"," over ")+" "+units+". "+when.getText()));
+            u.set(when,r==null?"No reading here yet":Latest.when(MainActivity.this,r.at()));u.set(unit,units);
+            row.setContentDescription(name+". "+(r==null?"No reading here yet":r.value().replace("/"," over ")+" "+units+". "+when.getText()));
         }
     }
     private void today(LinearLayout body){
@@ -405,7 +405,7 @@ public final class MainActivity extends Activity {
         String code=pin.getText().toString().trim();if(!code.matches("[0-9]{8}")){pin.setError("Type all eight digits");return;}
         pairing=true;refresh();
         new Thread(()->{
-            try{Push.pair(this,code,receiver);runOnUiThread(()->{pairing=false;paired=true;WorkoutRelay.refresh(this);PressureSync.retry(this);pin.setText("");refresh();});}
+            try{Push.pair(this,code,receiver);runOnUiThread(()->{pairing=false;paired=true;WorkoutRelay.refresh(this);PressureSync.retry(this);Latest.refresh(this);pin.setText("");refresh();});}
             catch(Exception ex){runOnUiThread(()->{pairing=false;refresh();pin.setError("Check the code, and that both are on your home Wi-Fi");});}
         }).start();
     }
@@ -503,6 +503,6 @@ public final class MainActivity extends Activity {
         else Listen.message="Allow microphone to start";
     }
     Runnable tick=new Runnable(){public void run(){if(paired||current==0)refresh();h.postDelayed(this,800);}};
-    public void onResume(){super.onResume();WorkoutRelay.refresh(this);audio=ListenPolicy.load(getSharedPreferences("controls",0));h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
+    public void onResume(){super.onResume();Latest.refresh(this);WorkoutRelay.refresh(this);audio=ListenPolicy.load(getSharedPreferences("controls",0));h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
     public void onPause(){h.removeCallbacks(tick);super.onPause();}
 }

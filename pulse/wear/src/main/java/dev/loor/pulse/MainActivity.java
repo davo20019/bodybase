@@ -55,7 +55,7 @@ public final class MainActivity extends Activity {
         });
         heading = label(.13f,.11f,.62f,.068f,MINT);
         value = label(.245f,.235f,.86f,.19f,WHITE);
-        number = new dev.loor.brand.Digits(this,Look.GLASS,26,px(.235f));
+        number = new dev.loor.brand.Digits(this,Look.GLASS,px(.235f));
         number.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         face.addView(number,box(.245f,.235f,.72f));
         detail = label(.495f,.17f,.87f,.062f,MUTED);

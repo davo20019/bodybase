@@ -40,7 +40,7 @@ final class NightUi {
         var v=stack(false);var g=round(GLASS,16);g.setStroke(dp(2),GLASS_EDGE);v.setBackground(g);
         v.setClipToOutline(true);parent.addView(v,full(top));return v;
     }
-    dev.loor.brand.Digits digits(int height,int color){return new dev.loor.brand.Digits(a,color,18,dp(height));}
+    dev.loor.brand.Digits digits(int height,int color){return new dev.loor.brand.Digits(a,color,dp(height));}
     static boolean dark(){return Color.luminance(BG)<.5f;}
     int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     LinearLayout stack(boolean horizontal){

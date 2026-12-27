@@ -2,7 +2,7 @@ package dev.loor.night;
 
 import android.content.*;
 
-/** The newest reading of each kind, kept on this phone for the Today screen. The history lives on the Mac. */
+/** The newest reading of each kind, for the Today screen. The history lives on the Mac, which fills in what this phone no longer has. */
 final class Latest {
     record Reading(long at,String value){}
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("latest",0);}
@@ -17,9 +17,40 @@ final class Latest {
     }
     static Reading weight(Context c){
         var last=ScaleStore.get(c).accepted();
-        if(last==null)return null;
-        double shown=pounds(c)?last.weight()/100.0*2.20462262:last.weight()/100.0;
-        return new Reading(last.at(),String.format(java.util.Locale.US,"%.1f",shown));
+        var mac=get(c,"weight");
+        if(last==null&&mac==null)return null;
+        boolean own=mac==null||last!=null&&last.at()>=mac.at();
+        double kg=own?last.weight()/100.0:Double.parseDouble(mac.value());
+        return new Reading(own?last.at():mac.at(),String.format(java.util.Locale.US,"%.1f",pounds(c)?kg*2.20462262:kg));
+    }
+
+    private static final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static long asked;
+    /** Ask the paired Mac for its newest readings. Offline or an older Mac app: keep what is here. */
+    static synchronized void refresh(Context context){
+        Context c=context.getApplicationContext();
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(asked>0&&now-asked<30000||!c.getSharedPreferences("mac",0).contains("token"))return;
+        asked=now;
+        worker.execute(()->{
+            try{
+                Push.connected(c,(socket,out)->{
+                    out.write("{\"latest\":true}\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));out.flush();
+                    var line=new java.io.BufferedReader(new java.io.InputStreamReader(socket.getInputStream(),
+                        java.nio.charset.StandardCharsets.US_ASCII)).readLine();
+                    if(line==null)return;
+                    var all=new org.json.JSONObject(line);
+                    var r=all.optJSONObject("glucose");
+                    if(r!=null)note(c,"glucose",r.getLong("at"),Integer.toString(r.getInt("mg_dl")));
+                    r=all.optJSONObject("pressure");
+                    if(r!=null)note(c,"pressure",r.getLong("at"),r.getInt("systolic")+"/"+r.getInt("diastolic"));
+                    r=all.optJSONObject("weight");
+                    if(r!=null)note(c,"weight",r.getLong("at"),Double.toString(r.getDouble("kg")));
+                });
+            }catch(Exception ignored){
+                // Never print a reading or include it in an error message.
+            }
+        });
     }
     static boolean pounds(Context c){return ScaleService.prefs(c).getInt("display",1)==2;}
 

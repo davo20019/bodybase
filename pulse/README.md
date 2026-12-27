@@ -52,7 +52,7 @@ Open **BodyReadout Dashboard → Body composition** to inspect the two resistanc
 
 The QN 0x04 approximation and related estimates use [renpho-escs20m](https://github.com/ronnnnnnnnnnnnn/renpho-escs20m) under the MIT license in `third_party/renpho/LICENSE`. Use these estimates for personal comparison under consistent conditions. They can differ from proprietary app results. There are no estimates for metabolic age, visceral fat or subcutaneous fat from these fields. Select a metric and a 7, 30, 90 or 365 day range to see available data.
 
-The phone keeps only the newest blood sugar, blood pressure and weight, for its Today screen. That screen is hidden from screenshots and the recent apps list.
+The phone keeps only the newest blood sugar, blood pressure and weight, for its Today screen. When you open it on home Wi-Fi, it asks the paired Mac for them. That screen is hidden from screenshots and the recent apps list.
 
 ## Meal photos
 

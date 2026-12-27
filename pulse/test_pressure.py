@@ -52,6 +52,17 @@ class PressureTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(OSError):phone_receiver.save(self.root,self.item)
         self.assertEqual(list(self.folder.iterdir()),[])
 
+    async def test_latest(self):
+        self.assertEqual(phone_receiver.latest(self.root),dict(glucose=None,pressure=None,weight=None))
+        phone_receiver.save(self.root,self.item)
+        phone_receiver.save(self.root,dict(self.item,at=self.item['at']-60000,systolic=self.item['systolic']+1))
+        for at,mg in ((1700000000000,101),(1700000060000,102),(4000000000000,103)):
+            phone_receiver.save(self.root,dict(kind='glucose-v1',at=at,mg_dl=mg,when=None,source='manual'))
+        phone_receiver.save(self.root,dict(kind='weight-v1',at=1700000000000,kg=70.5,source='RENPHO ES-CS20M'))
+        (self.root/'glucose/1700000090000.json').write_text('{')
+        self.assertEqual(phone_receiver.latest(self.root),dict(glucose=dict(at=1700000060000,mg_dl=102),
+            pressure={k:self.item[k] for k in ('at','systolic','diastolic')},weight=dict(at=1700000000000,kg=70.5)))
+
     async def test_tls_batch(self):
         _,cert,_=wifi_receiver.credentials(self.root)
         (self.root/'address').write_text('127.0.0.1')
@@ -71,6 +82,10 @@ class PressureTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await r.readexactly(1),b'\x02')
                 self.assertEqual(json.loads((self.folder/f"{doc['at']}.json").read_bytes()),doc)
             self.assertEqual(len(list(self.folder.iterdir())),30)
+            w.write(b'{"latest":true}\n');await w.drain()
+            answer=json.loads(await r.readline())
+            self.assertEqual(answer['pressure']['at'],self.item['at']+29000)
+            self.assertIsNone(answer['glucose'])
             w.write(json.dumps(self.item).encode()+b'\n');await w.drain()
             self.assertEqual(await r.read(1),b'')
             w.close();await w.wait_closed()

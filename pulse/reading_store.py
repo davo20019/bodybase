@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 
@@ -45,3 +46,29 @@ def store_reading(folder, record, *, allow_mark=False):
                 finally:
                     tmp.unlink(missing_ok=True)
         sync_dir(folder)
+
+
+def newest(folder, fields):
+    """The latest saved record's time and named fields, or None. Skip a wrong future clock."""
+    if folder.is_symlink() or not folder.is_dir():
+        return None
+    limit = time.time_ns() // 1000000 + 120000
+    times = (int(p.stem) for p in folder.glob('*.json') if p.stem.isascii() and p.stem.isdigit())
+    for at in sorted((t for t in times if t <= limit), reverse=True):
+        path = folder / f'{at}.json'
+        try:
+            if path.is_symlink():
+                continue
+            record = json.loads(path.read_bytes())
+            if record['at'] == at:
+                return {k: record[k] for k in ('at', *fields)}
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
+def latest(root):
+    """What the phone's Today screen shows. Only the newest of each kind leaves the Mac."""
+    return dict(glucose=newest(root / 'glucose', ('mg_dl',)),
+                pressure=newest(root / 'pressure', ('systolic', 'diastolic')),
+                weight=newest(root / 'weight', ('kg',)))
