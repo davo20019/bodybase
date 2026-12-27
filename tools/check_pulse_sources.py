@@ -19,6 +19,8 @@ PINNED = {
     'src/workout_tracker/routes/acadia.json': '0d8133ecf0e924e4f712270b371b0d841a4ae37e',
     'src/workout_tracker/routes/blue-ridge.json': 'ab3bc268b6b3c45756cd0a26d07441d552401187',
     'src/workout_tracker/routes/grand-canyon.json': '2d2cc082926bc3945ad83301eb8ab176f3ec66ff',
+    # Ten seconds of plain black, made with ffmpeg. No camera, no sound.
+    'src/workout_tracker/static/still.mp4': '604531eb19045d2b531a77c9234b9239665d3a78',
     'src/workout_tracker/static/maplibre-gl.js': 'eb76da6a7e782d558e7f88b20c4e8c9ed2f75233',
     'src/workout_tracker/static/maplibre-gl.css': 'aa4f4650fdf926d084d170399123c2de9244bf53',
 }

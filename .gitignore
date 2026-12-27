@@ -139,6 +139,7 @@ mac.txt
 *.heic
 *.mov
 *.mp4
+!src/workout_tracker/static/still.mp4
 *.png
 *.jpg
 *.jpeg
