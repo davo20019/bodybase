@@ -40,10 +40,10 @@ def _db():
 
 
 def _newest(db, now):
-    """The latest real workout, running or not, as {"id", "started", "ended", "moving"}. "ended" is None while it runs."""
+    """The latest real workout, running or not, as {"id", "started", "moved", "ended"}. "moved" is the last movement. "ended" is None while it runs."""
     if w := live.current(db, now):
         if w["summary"]["moving_s"] >= MIN_MOVING:
-            return {"id": f"{w['id']}-{int(w['started_at'])}", "started": w["started_at"], "ended": None}
+            return {"id": f"{w['id']}-{int(w['started_at'])}", "started": w["started_at"], "moved": min(w["last_moving"], now), "ended": None}
     for w in db.execute("SELECT id, kind, started_at, ended_at FROM workouts ORDER BY started_at DESC LIMIT 5").fetchall():
         end = w["ended_at"]
         if end is None:  # it stopped a moment ago and isn't saved yet, or it only just began
@@ -52,14 +52,19 @@ def _newest(db, now):
             if len(moved) < MIN_MOVING or now - moved[-1] <= END_AFTER[w["kind"]]:
                 continue
             end = moved[-1]
-        return {"id": f"{w['id']}-{int(w['started_at'])}", "started": w["started_at"], "ended": end}
+        return {"id": f"{w['id']}-{int(w['started_at'])}", "started": w["started_at"], "moved": end, "ended": end}
     return None
 
 
-def _beat(w, now):
-    """(number, when it began). Worked out from the clock, so nothing has to be remembered. The end is one more beat."""
-    n = int(max(0, (w["ended"] or now) - w["started"]) // BEAT) + 1
+def _beat(w):
+    """(number, when it began). Counted up to the last movement, so a pause brings no new beat. The end is one more."""
+    n = int(max(0, w["moved"] - w["started"]) // BEAT) + 1
     return (n + 1, w["ended"]) if w["ended"] else (n, w["started"] + (n - 1) * BEAT)
+
+
+def _paused(w, now):
+    """The same moment at which the screen starts to say "Paused"."""
+    return w["ended"] is None and now - w["moved"] > live.STALE
 
 
 def _iso(t):
@@ -76,7 +81,7 @@ def signal(now=None):
         w = _newest(d, now)
     if not w:
         return {"active": False}
-    n, at = _beat(w, now)
+    n, at = _beat(w)
     return {"active": w["ended"] is None, "id": w["id"], "started": _iso(w["started"]), "beat": n, "at": _iso(at)}
 
 
@@ -101,11 +106,13 @@ def say(workout_id, beat, text, now=None):
             w = _newest(d, now)
     if not w or w["id"] != workout_id:
         raise ValueError("Not shown: that workout isn't the current one.")
-    n, _ = _beat(w, now)
+    n, _ = _beat(w)
     if w["ended"]:
         if beat != n or now - w["ended"] > CLOSING:
             raise ValueError("Not shown: the workout has ended." if beat != n else "Not shown: too long after the end.")
-    elif not 1 <= beat <= n or now - (w["started"] + (beat - 1) * BEAT) > BEAT:
+    elif _paused(w, now):
+        raise ValueError("Not shown: the workout is paused. Wait for the next beat or the end.")
+    elif not 1 <= beat <= n or w["moved"] - (w["started"] + (beat - 1) * BEAT) > BEAT:
         raise ValueError(f"Not shown: too late, the workout is at beat {n} now. Read live_workout again.")
     last = _saved(w["id"])
     if last and 0 <= now - last["at"] < BETWEEN:
@@ -169,7 +176,7 @@ def briefing(now=None):
         return round(sum(values) / len(values), 1) if values else None
     columns = ("heart_rate", "power_w", "cadence_rpm", "speed_kmh", "incline_pct")
     past = [p for p in history if p["kind"] == w["kind"]]
-    return out | {"kind": w["kind"], "minutes": round(w["summary"]["moving_s"] / 60, 1),
+    return out | {"kind": w["kind"], "paused": now - w["last_moving"] > live.STALE, "minutes": round(w["summary"]["moving_s"] / 60, 1),
                   "miles": round(w["summary"]["distance_m"] / 1609.344, 2), "on_the_screen_now": line(w, now),
                   "recent_minutes": [{"minute": m, **{c: v for c in columns if (v := mean(rows, c)) is not None}} for m, rows in sorted(minutes.items())[-10:]],
                   "longest_before_minutes": round(max((p["moving_s"] for p in past), default=0) / 60, 1), "last_ones": _past(past[:5])}

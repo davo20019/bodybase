@@ -40,9 +40,9 @@ def test_a_message_shows_for_a_minute(ride):
     assert shown(ride, 59) is None
     assert say("  Good\nrhythm. ", START + 59) == "Good rhythm."
     assert shown(ride, 60) == "Good rhythm."
+    ride(60, 130, 100)
     with pytest.raises(ValueError, match="wait"):
         say("Again", START + 65)
-    ride(60, 130, 100)
     assert shown(ride, 129) is None
 
 
@@ -158,3 +158,47 @@ def test_a_refused_line_is_an_error_with_the_reason(ride, monkeypatch):
     refused, shown = asyncio.run(go())
     assert refused.is_error and refused.content[0].text.startswith("Not shown: suggestions")
     assert not shown.is_error and shown.content[0].text == "Shown: Steady."
+
+
+def test_the_coach_is_quiet_during_a_pause(ride):
+    ride(0, 140, 100)  # stops 10 seconds before the second beat
+    moving = coach.signal(START + 139)
+    assert coach.briefing(START + 139)["paused"] is False
+    paused = [coach.signal(START + t) for t in range(140, 199)]
+    assert all(s == moving for s in paused) and moving["active"] and moving["beat"] == 1
+    assert coach.briefing(START + 160)["paused"] is True
+    for t in (150, 198):  # a line that was being written when it stopped
+        assert live.state(live.connect(ride.path), now=START + t)["live"]["saves_in"] is not None
+        with pytest.raises(ValueError, match="paused"):
+            coach.say(ID, 1, "Steady.", START + t)
+    assert shown(ride, 198) is None
+
+
+def test_beats_go_on_after_a_pause_and_never_repeat(ride):
+    beats = []
+    for t in range(0, 460):
+        if t < 140 or t >= 190:
+            ride(t, t + 1, 100)
+        if t >= 30:
+            beats.append(coach.signal(START + t)["beat"])
+        if t == 195:
+            with pytest.raises(ValueError, match="too late"):
+                coach.say(ID, 1, "Steady.", START + t)
+            assert coach.say(ID, 2, "Welcome back.", START + t)
+    assert beats == sorted(beats) and set(beats) == {1, 2, 3, 4}
+    assert set(beats[:160]) == {1}  # until it moves again
+
+
+def test_the_end_is_a_new_beat_even_if_the_pause_crossed_one(ride):
+    ride(0, 140, 100)
+    before = max(coach.signal(START + t)["beat"] for t in range(30, 199))
+    ride.end(START + 139)
+    after = coach.signal(START + 205)
+    assert (after["active"], after["beat"]) == (False, before + 1)
+    assert coach.say(ID, after["beat"], "Nice ride.", START + 205) == "Nice ride."
+
+
+def test_the_trackers_own_warning_does_not_wait_for_a_beat(ride):
+    ride(0, 360, 100)
+    ride(360, 420, 118)
+    assert shown(ride, 425) == coach.EASE_OFF
