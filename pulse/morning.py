@@ -4,6 +4,8 @@ from datetime import datetime
 from bisect import bisect_left
 import os, json, tempfile, statistics, subprocess, sys, hashlib, fcntl, time
 import pulse_insights
+from pulse_insights import air_summary
+import cpap
 from pulse_data import summarize, median, HOME
 from archive import decode
 from oxygen_data import merge_oxygen
@@ -273,7 +275,7 @@ def analyze(home,folder,frames,phone=None):
     secs=sum(asleep(t) for t in mic)*.975
     gaps_hr=gaps([t for t,v in pulse],span)
     observation=home/'observations'/(r['session']+'.json')
-    return dict(watchSummary=json.loads(observation.read_bytes()) if observation.exists() else None,id=r['session'],base=base,span=span,parts=r['missing_parts'],final=r['has_stop'],
+    return dict(watchSummary=json.loads(observation.read_bytes()) if observation.exists() else None,id=r['session'],base=base,span=span,cpap=cpap.timeline(home,base,stop),parts=r['missing_parts'],final=r['has_stop'],
         date=datetime.fromtimestamp(stop/1000).date().isoformat(),minutes=mins,awake=awake,manual=json.loads(labels.read_bytes()) if labels.exists() else [],contact=contact,
         batterySource=source,batteryLevels=[[t,v] for t,v,*_ in detail['battery'] if 0<=v<=100],battery=battery(detail['battery']),mic=len(mic),micSecs=secs,rate=round(matched*3600/secs,1) if secs else None,
         snore=matched if secs else None,episodes=eps,oxygen=oxy,series=series,intervalStats=interval_stats,oxygenMarkers=[[t-base,v] for t,v in r['oxygen_markers']],check=check,extras=extras,hr=median([v for t,v in keep]),
@@ -299,11 +301,13 @@ def cached(home,folder,base,frames,force,check_id=None):
     # Reuse past nights. A late phone batch invalidates only overlapping sessions.
     end=base+13*3600000
     digest=hashlib.sha256()
-    for p in (Path(__file__),Path(__file__).with_name('night_signals.py'),Path(__file__).with_name('wrist_timing.py'),Path(__file__).with_name('optical_rate.py'),Path(__file__).with_name('breath_compare.py'),Path(__file__).with_name('pulse_data.py'),Path(__file__).with_name('oxygen_data.py'),folder,home/'benchmarks'/(folder.name+'.breaths.json'),home/'awake'/(folder.name+'.json'),home/'benchmarks'/(folder.name+'.levels.json'),home/'observations'/(folder.name+'.json')):
+    for p in (Path(__file__),Path(cpap.__file__),Path(__file__).with_name('night_signals.py'),Path(__file__).with_name('wrist_timing.py'),Path(__file__).with_name('optical_rate.py'),Path(__file__).with_name('breath_compare.py'),Path(__file__).with_name('pulse_data.py'),Path(__file__).with_name('oxygen_data.py'),folder,home/'benchmarks'/(folder.name+'.breaths.json'),home/'awake'/(folder.name+'.json'),home/'benchmarks'/(folder.name+'.levels.json'),home/'observations'/(folder.name+'.json')):
         if p.exists():digest.update(str(p.stat().st_mtime_ns).encode())
     if isinstance(check_id,str) and len(check_id)==32 and all(c in '0123456789abcdef' for c in check_id):
         check=home/'breath-checks'/(check_id+'.json')
         if check.exists():digest.update(str(check.stat().st_mtime_ns).encode())
+    for p in cpap.files(home,base,end):
+        digest.update(f'{p.name}/{p.stat().st_mtime_ns}'.encode())
     for group in ['health','oxygen']:
         for p in sorted((home/group).glob('*.json')):
             if base-72000000<=int(p.name.split('-')[0].split('.')[0])<end:digest.update(str(p.stat().st_mtime_ns).encode())
@@ -323,7 +327,7 @@ def generate(home=HOME,notify=False,force=False):
     out.mkdir(exist_ok=True,parents=True,mode=0o700)
     with (out/'.morning.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        paths=[Path(pulse_insights.__file__),Path(__file__),Path(__file__).with_name("night_signals.py"),Path(__file__).with_name("wrist_timing.py"),Path(__file__).with_name("optical_rate.py"),Path(__file__).with_name("breath_compare.py"),home/'breath-checks',Path(__file__).with_name("pulse_data.py"),Path(__file__).with_name("oxygen_data.py"),TEMPLATE,home/'observations',home/'benchmarks',home/'sessions',home/'health',home/'oxygen',home/'awake',
+        paths=[home/'cpap-summaries',Path(air_summary.__file__),home/'cpap',Path(cpap.__file__),Path(pulse_insights.__file__),Path(__file__),Path(__file__).with_name("night_signals.py"),Path(__file__).with_name("wrist_timing.py"),Path(__file__).with_name("optical_rate.py"),Path(__file__).with_name("breath_compare.py"),home/'breath-checks',Path(__file__).with_name("pulse_data.py"),Path(__file__).with_name("oxygen_data.py"),TEMPLATE,home/'observations',home/'benchmarks',home/'sessions',home/'health',home/'oxygen',home/'awake',
             *(home/'sessions').glob('*'),*(home/'sound').glob('*')]
         stamp=hashlib.sha256(str([(p.name,p.stat().st_mtime_ns) for p in paths if p.exists()]).encode()).hexdigest()
         state=out/'.revision'
@@ -359,8 +363,9 @@ def generate(home=HOME,notify=False,force=False):
                 if d['span']<600000:continue
                 curr=nights.get(d['date'])
                 if not curr or curr['span']<d['span']:nights[d['date']]=d
+            air_days=air_summary.recent(home,limit=None)
             for day,d in sorted(nights.items()):
-                page=report(d,history)
+                page=report(air_summary.for_night(d,air_days),history)
                 dst=out/day/'morning.html'
                 new=not dst.exists()
                 if new or dst.read_text()!=page:save(dst,page)

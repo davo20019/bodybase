@@ -1,1 +1,2 @@
 cryptography>=46,<52
+Pillow>=11.3,<14

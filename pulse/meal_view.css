@@ -1,0 +1,15 @@
+#mealList{max-width:100%;text-overflow:ellipsis}
+#mealError{color:#ffbca1}
+#mealPhoto{display:block;width:100%;max-height:380px;object-fit:contain;border-radius:15px;background:#09121e}
+.mealSplit{display:grid;grid-template-columns:minmax(210px,0.85fr) minmax(300px,1.15fr);gap:25px;align-items:center}
+#mealFood{font-size:24px;line-height:1.2;margin:9px 0;overflow-wrap:anywhere}
+#mealNote,#mealIngredients,#mealPortion{overflow-wrap:anywhere}
+#mealMeta{color:var(--mint);margin:12px 0;font-size:13px}
+.mealNumbers,#mealFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:17px 0}
+.mealNumbers>div{padding:14px 12px;background:var(--bg);color:var(--soft);border-radius:13px;font-size:13px}
+.mealNumbers b{display:block;font-size:25px;font-weight:570;color:var(--ink)}
+#mealDelta{color:var(--mint)}
+#mealFields label{display:grid;gap:6px;color:var(--soft)}
+#mealFields label:nth-child(-n+3){grid-column:1/-1}
+#mealFields input{color:var(--ink);width:100%}
+@media(max-width:800px){.mealSplit{grid-template-columns:1fr}.mealNumbers>div{padding:10px 6px}}

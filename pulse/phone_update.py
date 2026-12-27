@@ -13,20 +13,19 @@ def serve():
     host=(HOME/'address').read_text().strip()
     prefix='/'+key
     landing=b"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pulse Night 1.16</title><style>
+<title>Pulse Night 1.23</title><style>
 body{font:16px/1.5 system-ui;background:#09121e;color:#b5c7db;margin:6vh auto;padding:0 22px;max-width:440px}
 h1,b{color:#f0f6fa}h1{font-size:34px;letter-spacing:-.04em;margin:8px 0}small{color:#91edd5;letter-spacing:.14em}
 a{display:block;text-align:center;color:#09121e;background:#91edd5;padding:16px;border-radius:18px;text-decoration:none;font-weight:650;margin:24px 0 12px}
 section{border-radius:22px;background:#142233;padding:4px 20px;margin-top:28px}
 </style>
-<small>WORKOUT PULSE &nbsp; / &nbsp; PIXEL</small><h1>Pulse Night 1.16</h1>
-<p>Stop listening before installing. An update would interrupt a recording.</p>
+<small>WORKOUT PULSE &nbsp; / &nbsp; PIXEL</small><h1>Pulse Night 1.23</h1>
+<p>Finish any recordings before installing. An update would interrupt a recording.</p>
 <a href="PulseNight.apk" download>Download update</a>
 <p>Open the download and choose <b>Update</b>. Your Mac pairing and sync choices carry over.</p>
-<section><p><b>Smart Night</b></p>
-<p>Open Pulse Night once after the update. Check <b>Settings &rarr; Smart Night &rarr; Morning phone use</b>. It starts enabled.</p>
-<p>From 6 to 9 AM, six continuous minutes with the Pixel awake and unlocked can help end Night if your watch also detects movement. Keep your Mac online and Pixel on home Wi-Fi.</p>
-<p>No screen contents or app names are collected. You can leave Watch recording off on the Tonight tab. Smart Night runs on the watch and listening stays manual.</p></section>"""
+<section><p><b>Automatic workout heart rate</b></p>
+<p>Open Pulse Night once. Settings &rarr; Workouts shows Automatic heart rate. Keep the Pixel and watch near home Wi-Fi. The phone maintains a quiet connection notification.</p>
+<p>With Workout Pulse 2.7.0 or later on the watch, start your workout normally. No BLE sharing or approval tap is needed. Night recording takes priority.</p></section>"""
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def do_GET(self,head=False):

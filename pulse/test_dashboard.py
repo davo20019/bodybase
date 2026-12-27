@@ -40,6 +40,19 @@ class DashboardTests(unittest.TestCase):
             run.assert_not_called()
         self.assertTrue(all(v is None for v in state.values()))
 
+    def test_late_cpap_aligned_to_cached_night(self):
+        import cpap
+        self.night(0)
+        base = 1800000000000
+        def data():
+            page = dashboard.page(self.home).decode()
+            return json.JSONDecoder().raw_decode(page.split('const night=',1)[1])[0]['cpap']
+        self.assertFalse(data())
+        t = base + 61000
+        cpap.store(self.home, dict(kind='cpap-v1', at=t, test=False, blocks=[
+            dict(received_ms=t, device_ms=t+432000, interval_ms=200, _RR2=[19]*5)]))
+        self.assertEqual(data(), {'_RR2': [[60000,120000,19]]})
+
     def test_previous_night(self):
         older = self.night(2)
         latest = self.night(0)

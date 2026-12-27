@@ -18,14 +18,21 @@ public final class Listen extends Service {
     static volatile ReplayUpload upload;
     static volatile boolean finishing;
     volatile boolean stop;
+    private volatile boolean lowBattery;
+    private boolean watchingPower;
+    private final BroadcastReceiver power=new BroadcastReceiver(){
+        @Override public void onReceive(Context c,Intent status){
+            lowBattery=ListenPolicy.lowBattery(status);
+        }
+    };
     PowerManager.WakeLock lock;
     public IBinder onBind(Intent i){return null;}
     @Override public int onStartCommand(Intent i,int flags,int id){
         if(i==null || "stop".equals(i.getAction())){stop=true;if(!running)stopSelf();return START_NOT_STICKY;}
         if(running)return START_NOT_STICKY;
-        int requested=i.getIntExtra("audio",0);
-        retention=i.getIntExtra("days",7);
-        audioMode=(requested==1||requested==2)&&(retention==1||retention==7||retention==30)?requested:0;
+        ListenPolicy session=new ListenPolicy(i.getIntExtra("audio",0),i.getIntExtra("days",7));
+        retention=session.days;
+        audioMode=session.mode;
         finishing=false;upload=null;
         NotificationManager nm=getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("night","Night listening",NotificationManager.IMPORTANCE_LOW));
@@ -34,6 +41,15 @@ public final class Listen extends Service {
             .setContentText(audioMode==0?"Scores only. No audio saved.":audioMode==1?"Saving snoring clips to Mac":"Saving full audio to Mac")
             .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE))
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).setOngoing(true).addAction(new Notification.Action.Builder(null,"Stop",end).build()).build());
+        // The sticky broadcast supplies a single consistent snapshot, then changes
+        // including an unplug at the same percentage. No per-window battery polling.
+        Intent battery=registerReceiver(power,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        watchingPower=true;
+        lowBattery=ListenPolicy.lowBattery(battery);
+        if(lowBattery){
+            message="Battery low · Start charging to listen";
+            stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;
+        }
         since=SystemClock.elapsedRealtime();running=true;stop=false;message="Checking microphone";good=missing=0;
         lock=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"PulseNight:Sound");
         lock.acquire(12*3600000L);
@@ -71,15 +87,14 @@ public final class Listen extends Service {
                 rec.startRecording();
                 if(rec.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException("Input unavailable");
                 long previous=0;
-                while(!stop && SystemClock.elapsedRealtime()-start<12*3600000L){
-                    if(getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)<=15)break;
+                while(!stop && !lowBattery && SystemClock.elapsedRealtime()-start<12*3600000L){
                     int pos=0;
                     while(pos<n){
                         int amount=rec.read(pcm,pos,n-pos,AudioRecord.READ_BLOCKING);
                         if(amount<=0)throw new IOException("Input stopped");
                         pos+=amount;
                     }
-                    if(stop)break;
+                    if(stop||lowBattery)break;
                     long ts=System.currentTimeMillis()-975;
                     if(previous>0 && Math.abs(ts-previous-975)<400)ts=previous+975;
                     previous=ts;
@@ -102,7 +117,7 @@ public final class Listen extends Service {
                     }
                 }
             }
-            message="Listening stopped";
+            message=lowBattery?"Stopped at low battery · Start charging to listen":"Listening stopped";
         }catch(Exception|LinkageError e){message="Stopped · "+e.getClass().getSimpleName();android.util.Log.e("PulseNight","Audio start or capture failed",e);}
         finally{
             if(rec!=null)rec.release();
@@ -122,6 +137,7 @@ public final class Listen extends Service {
     }
     @Override public void onDestroy(){
         stop=true;
+        if(watchingPower)unregisterReceiver(power);
         if(lock!=null&&lock.isHeld())lock.release();
         super.onDestroy();
     }

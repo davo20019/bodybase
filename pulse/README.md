@@ -2,6 +2,16 @@
 
 See the [monorepo build and setup guide](BUILD.md) before running the launchers.
 
+## Automatic workout heart rate
+
+Use Pulse Night 1.23 or newer on the Pixel and Workout Pulse 2.7.0 or newer on the watch. Pair both with the same Mac first. Open the updated Pixel app once and check **Settings → Workouts → Automatic heart rate**. The paired Pixel listens on home Wi-Fi with a quiet Android service notification. Allow notifications to receive the single alert if sharing cannot start.
+
+Keep the watch on your wrist with heart rate access and more than 15% battery. Start a workout normally. The Mac reads the loopback Bodybase state every three seconds. A signed request goes through the Pixel using the paired watch connection. The watch sends heart rate directly to the authenticated Wi-Fi receiver without starting Bluetooth heart rate advertising. The relay uses no audio or location. Existing sessions, including Night, take priority.
+
+The Mac atomically replaces the private file `~/Library/Application Support/Workout Pulse/live-pulse.json` for each fresh reading. Its `kind` is `live-pulse-v1`, `at` is the sensor measurement time in Unix milliseconds and `bpm` is an integer. The file retains the latest measurement. Consumers should ignore stale timestamps. No workout pulse history is accumulated here.
+
+The Mac allows about two minutes after the last live state for recovery. If the Pixel disconnects, the watch can also receive the stop indication on its own Wi-Fi link. Without receiver acknowledgments the watch ends automatic sharing after five minutes. You can stop earlier from the watch notification. The Pixel switch disables future requests. The receiver only reads workout state and never controls exercise equipment.
+
 ## Pulse Night for Mac
 
 Open **Pulse Night** from your user Applications folder or Spotlight. The app runs the private dashboard in a Mac window. Closing the last window ends its local viewer. The watch and Pixel receivers run separately. **Morning Report.command** and **Review Nights.command** open the same dashboard in a browser. Keep Terminal open when using either command.
@@ -13,6 +23,16 @@ Open **Pulse Night** from your user Applications folder or Spotlight. The app ru
 - **Recordings** includes short sessions, research recordings, saved audio and the complete oxygen archive. **Journal** stores notes locally. **Devices** shows Mac background process status and last file times. A running process alone cannot confirm that a device is connected or recording.
 
 The app stores the project path in its bundle and uses the existing Python environment. To rebuild after moving the folder, close Pulse Night and run `./desktop/build.sh` in this directory. The build checks the WebKit window before replacing the app. Previews under `desktop/preview` use synthetic data.
+
+## ResMed Air11 on the Pixel
+
+Experimental, direct Bluetooth. Open **Health data → ResMed CPAP → Check nearby devices** with the machine idle and the Pixel nearby. Grant Nearby devices if requested. Scanning lasts 15 seconds and also checks devices already connected or paired on this Pixel. A candidate is not a verified data link. Leave myAir paired for this check.
+
+**Pairing can displace the existing myAir Bluetooth connection.** Only choose **Pair & check** on your own compatible Air11 if you accept that risk. Follow the machine's pairing prompts, and enter its displayed code only in Pulse Night. No myAir login is involved. The first connection is a 60-second live check. If it fails, note the stage shown. Do not send a code, unpair myAir, reset the device or change therapy to troubleshoot. Forgetting in Pulse Night clears only the local pairing.
+
+After a check with usable samples, **Record live session** starts a user-controlled recording with a persistent notification. **Stop recording** ends collection only. The connection also ends on disconnect, prolonged silence or after 12 hours. This cannot retrieve past nights or fill gaps. Do not depend on this experimental feature for monitoring or treatment. It does not control therapy, change pressure or update firmware.
+
+The phone queues blocks privately and retries over the paired Mac connection. Open **Journal → CPAP** in the Mac viewer to check recent uploads. A packet count does not establish mask use, sleep, apnea events or machine AHI. Test captures are labeled separately and do not fill the journal. Keep your normal therapy and monitoring independent of the app.
 
 ## RENPHO ES-CS20M on the Pixel
 
@@ -31,6 +51,18 @@ For new measurements the receiver independently checks the final frame type, len
 Open **Pulse Night → Body composition** to inspect the two resistance fields and measurements by date. **Set up estimates** stores height, age, sex, and the athlete option in an owner-only file on the Mac. Age is approximate outside the year of entry. The Mac computes estimates when viewing records, so correcting or removing these details doesn't change the original files. Weight-only records can show BMI. Missing or known encoded impedance never triggers a body composition estimate. The first usable resistance field supplies the standard formula. Athlete mode uses the reference athlete regression without a resistance term. Neither sends a personal profile to the scale.
 
 The QN 0x04 approximation and related estimates use [renpho-escs20m](https://github.com/ronnnnnnnnnnnnn/renpho-escs20m) under the MIT license in `third_party/renpho/LICENSE`. Use these estimates for personal comparison under consistent conditions. They can differ from proprietary app results. There are no estimates for metabolic age, visceral fat or subcutaneous fat from these fields. Select a metric and a 7, 30, 90 or 365 day range to see available data.
+
+## Meal photos
+
+In Pulse Night 1.18, open **Health data → Meal photo**. Take or choose a photo, or share one image to Pulse Night. Set the local time of the first bite, check the preview and tap **Save meal**. The phone re-encodes the photo up to 1280 pixels without location metadata. The original in your gallery stays where it is. An app-private queue retries on Wi-Fi. “Saved on Mac” confirms receipt only.
+
+The paired receiver saves each entry under `Workout Pulse/meals/<uuid>/` in Application Support. The resized photo, first bite time and optional notes stay separate from the model output and your edits. Photos remain there until you remove them. These are user-private files with no application-level disk encryption. Use FileVault and protect backups. The receiver stores photos without running inference. A saved photo waits for an optional [meal analysis agent](BUILD.md#meal-analysis-through-mcp).
+
+Open **Meals** on the Mac. Review food names, ingredients, portions and total calories, carbohydrate, fat, protein and fiber estimates. The confidence label is the model's own assessment of food identification. A picture cannot establish how much you ate. Check portions, hidden ingredients and leftovers. Do not use estimates for medical decisions. You can enter corrections even when analysis is unavailable. Saving a manual entry removes that meal from the pending queue. The dashboard shows the source of new agent estimates.
+
+Glucose matches use measurement times, independent of upload order. Windows run from 30 minutes before through first bite, then 105–135 minutes after. In each window, explicit meal marks take priority, then proximity to first bite or two hours. Unmarked checks appear as tentative only when unambiguous. Fasting and bedtime tags are excluded. No reading is reused across meals. Deltas require both checks. These associations cannot establish that food caused a change.
+
+MCP clients can call `meal_glucose` to read recent estimates or reviewed entries with matching glucose. It omits photos, paths, notes and record IDs. Food labels and glucose are personal data. A connected client can forward results to its model provider. Glucose matching and manual review work with no agent connected.
 
 ## Accu-Chek Guide on the Pixel
 
@@ -177,9 +209,9 @@ Pulse Night 1.7 keeps the existing pairing on an in-place update. Update after s
 
 ## Replay on the Mac
 
-Choose **Tonight → Mac audio → Snoring clips** for each session, or **Full night** for about 920 MB per eight hours. **Scores only** is the default. Confirm everyone consents before starting the microphone. Clips include up to five 975 ms windows before and after a possible snore, including any other sounds in the room. Earlier score-only sessions cannot be replayed.
+Choose **Tonight → Mac audio → Snoring clips**, or **Full night** for about 920 MB per eight hours. **Scores only** is the default. Starting in 1.21, the phone remembers Mac audio and Delete after across sessions and in-place updates. Select them once when upgrading from an older version. Saving audio still requires confirmation for each session. Confirm everyone consents before starting the microphone. Clips include up to five 975 ms windows before and after a possible snore, including any other sounds in the room. Earlier score-only sessions cannot be replayed.
 
-Keep the Mac awake and the phone plugged in on home Wi-Fi. Audio is buffered in phone memory, sent via authenticated TLS and saved in encrypted blocks in the Mac's private Workout Pulse/audio directory. Connection loss, microphone contention, power loss or stopping with a backlog may leave gaps. Check the phone's saved, pending and lost batch counts. Audio expires after 1, 7 (default) or 30 days, measured from each block's end. The running receiver checks for expired files every five minutes. Scores and health records remain. The Mac account has access to both the files and their AES-GCM key at Workout Pulse/private/replay.key. Consider that when configuring backups. Backup copies are outside the receiver's cleanup.
+Keep the Mac awake and the phone plugged in on home Wi-Fi. Listening runs for up to 12 hours. At 15% or less, it can start and continue while the phone is charging. If charging stops at that level, listening stops and requires a manual restart. Audio is buffered in phone memory, sent via authenticated TLS and saved in encrypted blocks in the Mac's private Workout Pulse/audio directory. Connection loss, microphone contention, power loss or stopping with a backlog may leave gaps. Check the phone's saved, pending and lost batch counts. Audio expires after 1, 7 (default) or 30 days, measured from each block's end. The running receiver checks for expired files every five minutes. Scores and health records remain. The Mac account has access to both the files and their AES-GCM key at Workout Pulse/private/replay.key. Consider that when configuring backups. Backup copies are outside the receiver's cleanup.
 
 Open **Pulse Night → Timeline**. Choose **Play** beside a sound group or select a minute with a mint bar. The local player shows pulse within one second and any overlapping oxygen interval, with a timed sample as fallback. **Review Nights.command → Audio replay** also lists phone-only or short sessions. Static HTML reports contain no audio.
 

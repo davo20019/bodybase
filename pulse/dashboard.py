@@ -7,7 +7,7 @@ from uuid import UUID
 
 from morning import generate, with_baseline, TEMPLATE
 from pulse_data import HOME
-from pulse_insights import trends
+from pulse_insights import air_summary, trends
 from pulse_insights.workouts import default_db, workouts
 
 HERE = Path(__file__).parent
@@ -61,6 +61,8 @@ def page(home, day=None, playback=None):
             raise ValueError
         doc = None
 
+    if doc and playback is None:
+        doc=air_summary.for_night(doc,air_summary.recent(home,limit=None))
     # The offline report and app share the timeline, replay and awake editor.
     body, script = TEMPLATE.read_text().split('<!--night-start-->', 1)[1].split('<!--night-end-->', 1)
     script = script.split('/*desktop-init*/', 1)[1].rsplit('</script>', 1)[0]
@@ -69,8 +71,8 @@ def page(home, day=None, playback=None):
     metrics = dict(end=end, windows=trends(history,end) if end else None,
                    training=workouts(default_db(home) if home==HOME else home/'workouts.db'))
     assets = {'METRICS': safe_json(metrics),'DATA': safe_json(with_baseline(doc, history) if doc else None),
-              'STYLE': (HERE/'dashboard.css').read_text()+(HERE/'body.css').read_text()+(ecg/'viewer.css').read_text(),
-              'APP': '\n;\n'.join(f.read_text() for f in (ecg/'analysis.js',ecg/'viewer.js',HERE/'body.js',HERE/'dashboard.js')),
+              'STYLE': (HERE/'dashboard.css').read_text()+(HERE/'body.css').read_text()+(HERE/'meal_view.css').read_text()+(ecg/'viewer.css').read_text(),
+              'APP': '\n;\n'.join(f.read_text() for f in (ecg/'analysis.js',ecg/'viewer.js',HERE/'body.js',HERE/'meal_view.js',HERE/'dashboard.js')),
               'HISTORY': safe_json(history), 'NIGHT': body, 'REPORT': script}
     template = (HERE/'review.html').read_text()
     return re.sub(r'@@([A-Z]+)@@', lambda match: assets[match[1]], template).encode()

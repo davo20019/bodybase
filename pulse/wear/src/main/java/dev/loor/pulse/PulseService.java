@@ -73,6 +73,32 @@ public final class PulseService extends Service implements SensorEventListener {
         if(NightSchedule.window().wakeTime(System.currentTimeMillis()))recording.motion.phoneAwake(now());
     }
     String remoteId;
+    String workoutId;
+    private SensorEventListener wristCheck;
+    private void checkWrist(Intent intent){
+        startForeground(8,notification("Checking wrist contact"),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);
+        sensors=getSystemService(SensorManager.class);
+        Sensor sensor=sensors.getDefaultSensor(Sensor.TYPE_LOW_LATENCY_OFFBODY_DETECT);
+        active=this;
+        wristCheck=new SensorEventListener(){
+            public void onAccuracyChanged(Sensor s,int accuracy){}
+            public void onSensorChanged(SensorEvent e){
+                if(active!=PulseService.this || wristCheck!=this)return;
+                var power=getSystemService(BatteryManager.class);
+                int level=power.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+                if(e.values.length==0 || !WorkoutPolicy.ready(level,power.isCharging(),e.values[0])){
+                    finish("Workout pulse unavailable");return;
+                }
+                sensors.unregisterListener(this);
+                wristCheck=null;
+                beginSession(intent);
+            }
+        };
+        if(sensor==null || !sensors.registerListener(wristCheck,sensor,SensorManager.SENSOR_DELAY_NORMAL,0)){
+            finish("No wrist contact sensor");return;
+        }
+        main.postDelayed(()->{if(wristCheck!=null)finish("Wrist contact unavailable");},8000);
+    }
     Recording recording;
     boolean syncOnly;
     boolean night, closing, written, collect;
@@ -228,6 +254,8 @@ public final class PulseService extends Service implements SensorEventListener {
         if(check!=null){check.close();check=null;}
     }
     @Override public int onStartCommand(Intent intent, int flags, int id) {
+        boolean workout=intent!=null && "WORKOUT_WIFI".equals(intent.getAction());
+        if(workout && (active!=null || check!=null))return START_NOT_STICKY;
         if(check!=null){
             if(intent!=null&&"STOP".equals(intent.getAction()))NightSchedule.started(this);
             cancelCheck();
@@ -242,6 +270,11 @@ public final class PulseService extends Service implements SensorEventListener {
         getSystemService(NotificationManager.class).createNotificationChannel(
             new NotificationChannel("sessions", "Workout sharing", NotificationManager.IMPORTANCE_DEFAULT));
         try {
+            if(workout){
+                workoutId=intent.getStringExtra("workoutId");
+                checkWrist(intent);
+                return START_NOT_STICKY;
+            }
             if(scheduled){
                 var nm=getSystemService(NotificationManager.class);
                 nm.createNotificationChannel(new NotificationChannel("smart_night","Smart Night",NotificationManager.IMPORTANCE_LOW));
@@ -257,7 +290,7 @@ public final class PulseService extends Service implements SensorEventListener {
                 },8000);
                 return START_NOT_STICKY;
             }
-        } catch(RuntimeException e){fail("Check Night setup");return START_NOT_STICKY;}
+        } catch(RuntimeException e){fail(workout?"Could not start workout":"Check Night setup");return START_NOT_STICKY;}
         return beginSession(intent);
     }
 
@@ -277,7 +310,7 @@ public final class PulseService extends Service implements SensorEventListener {
                 return START_NOT_STICKY;
             }
             if(DirectActivity.busy){finish("Finish sensor check first");return START_NOT_STICKY;}
-            if(intent.getBooleanExtra("night",false))startForeground(8,notification("Starting Night"),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);
+            if(workoutId!=null || intent.getBooleanExtra("night",false))startForeground(8,notification(workoutId!=null?"Workout heart rate":"Starting Night"),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);
             else startForeground(8, notification("Starting sensor"));
             start = now();
             sensors = getSystemService(SensorManager.class);
@@ -326,7 +359,13 @@ public final class PulseService extends Service implements SensorEventListener {
         sensorEvents++;
         long t=now();
         int previousBpm=signal.current(t);
-        signal.record(event.values[0], event.accuracy, event.timestamp / 1_000_000L);
+        long sample=event.timestamp / 1_000_000L;
+        boolean measured=signal.record(event.values[0], event.accuracy, sample);
+        if(measured && workoutId!=null && wifi!=null){
+            long at=WorkoutPolicy.measured(System.currentTimeMillis(),t,sample);
+            int bpm=signal.current(t);
+            if(at>0 && event.accuracy>0 && bpm>0 && bpm<=300)wifi.reading(at,bpm);
+        }
         if(trial==null && signal.current(t)!=previousBpm)MainActivity.stateChanged();
     }
     @Override public void onAccuracyChanged(Sensor sensor, int quality) {
@@ -348,6 +387,9 @@ public final class PulseService extends Service implements SensorEventListener {
         public void run() {
             long t = now();
             if (active != PulseService.this) return;
+            if(workoutId!=null && WorkoutPolicy.expired(t,start,lastSent)){
+                finish("Mac unreachable");return;
+            }
             if(closing){
                 boolean timeout=t>=deadline;
                 boolean saved=written && wifi!=null && (!night || timeout) && wifi.drained();
@@ -408,6 +450,7 @@ public final class PulseService extends Service implements SensorEventListener {
         holdCpu(false);
         if(monitoring){unregisterReceiver(powerChanges);monitoring=false;}
         if (recording != null) { recording.stop(null); recording=null; }
+        if(wristCheck!=null){sensors.unregisterListener(wristCheck);wristCheck=null;}
         if (sensors != null) sensors.unregisterListener(this);
         if (wifi != null) { wifi.close(); wifi = null; }
         if (link != null) { link.close(); link = null; }

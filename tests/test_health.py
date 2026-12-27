@@ -74,4 +74,4 @@ def test_ai_tools_read_real_shapes(tmp_path, monkeypatch):
     assert {t.name for t in asyncio.run(ai.server.list_tools())} == {
         "training_summary", "list_workouts", "workout_minutes", "sleep_and_recovery",
         "pulse_nights", "pulse_trends", "workout_recovery",
-        "watch_recordings", "watch_minutes", "watch_raw", "compare_nights", "blood_pressure", "blood_sugar", "body_weight"}
+        "watch_recordings", "watch_minutes", "watch_raw", "compare_nights", "blood_pressure", "blood_sugar", "meal_glucose", "body_weight"}

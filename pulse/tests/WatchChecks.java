@@ -29,7 +29,8 @@ public final class WatchChecks {
         check(peers.subscribe("C") && !peers.sharing());
         Signal signal = new Signal();
         check(signal.current(0)==0);
-        signal.record(77,3,1000);
+        check(signal.record(77,3,1000));
+        check(!signal.record(92,3,990));
         check(Arrays.equals(signal.packet(1500),new byte[]{0,77}));
         check(signal.current(6000)==0);
         signal.record(260,3,7000);

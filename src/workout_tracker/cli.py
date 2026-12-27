@@ -18,7 +18,12 @@ async def scan(seconds):
 def main():
     ap = argparse.ArgumentParser(prog="workout-tracker")
     ap.add_argument("command", choices=["list", "scan", "run", "pair-tv", "sleep-setup", "mcp", "export", "nights"], nargs="?", default="list")
-    command = ap.parse_args().command
+    ap.add_argument("--meal-analysis", action="store_true",
+                    help="Enable meal photo and estimate tools on the Bodybase MCP server")
+    args = ap.parse_args()
+    command = args.command
+    if args.meal_analysis and command != "mcp":
+        ap.error("--meal-analysis requires the mcp command")
     if command == "scan":
         asyncio.run(scan(15))
     elif command == "pair-tv":
@@ -28,7 +33,7 @@ def main():
         print("Paired. Quit and reopen the app.")
     elif command == "mcp":
         from . import ai
-        ai.run()
+        ai.run(meal_analysis=args.meal_analysis)
     elif command == "nights":
         from . import night
         print(night.text(night.nights()))

@@ -1,4 +1,4 @@
-"""Workout Pulse receiver. Authenticated local TLS, no storage of heart readings."""
+"""Workout Pulse receiver. Authenticated local TLS, latest automatic workout pulse only."""
 import argparse
 import hashlib
 import uuid
@@ -12,6 +12,7 @@ import secrets
 import socket
 import ssl
 import archive
+from workout_live import Workout
 from oxygen_data import store_spot
 import zlib
 import time
@@ -138,9 +139,15 @@ async def serve(host, pem, token, consume=None, check=None, home=HOME, port=PORT
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.minimum_version=ssl.TLSVersion.TLSv1_2
     ctx.load_cert_chain(pem)
+    workout = Workout(home, token)
     async def handle(reader, writer):
         try:
             supplied = await asyncio.wait_for(reader.readline(), 5)
+            if supplied.startswith(b'RELAY '):
+                phone = (home/'phone.token').read_bytes().strip()
+                if len(phone)==64 and secrets.compare_digest(supplied,b'RELAY '+phone+b'\n'):
+                    await workout.relay(reader, writer)
+                return
             if not secrets.compare_digest(supplied,token.encode()+b'\n'):
                 return
             print('Watch authenticated', time.strftime('%H:%M:%S'))
@@ -151,6 +158,12 @@ async def serve(host, pem, token, consume=None, check=None, home=HOME, port=PORT
                 line = await asyncio.wait_for(reader.readline(),35)
                 if not line:
                     break
+                if line.startswith(b'W '):
+                    reply = await workout.sample(line, time.time_ns()//1000000)
+                    writer.write(reply)
+                    await writer.drain()
+                    if reply==b'\x04': return
+                    continue
                 if line.startswith(b'Q '):
                     found = await asyncio.to_thread(already_stored,home,line)
                     writer.write(bytes([2 if found else 3]))
@@ -199,8 +212,13 @@ async def serve(host, pem, token, consume=None, check=None, home=HOME, port=PORT
                 print('Watch disconnected', time.strftime('%H:%M:%S'))
     server = await asyncio.start_server(handle,host,port,ssl=ctx,ssl_handshake_timeout=5,limit=256)
     print("Listening for Workout Pulse on this Mac. Press Ctrl-C to stop.")
-    async with server:
-        await server.serve_forever()
+    monitor = asyncio.create_task(workout.monitor())
+    try:
+        async with server:
+            await server.serve_forever()
+    finally:
+        monitor.cancel()
+        await asyncio.gather(monitor, return_exceptions=True)
 
 
 if __name__=='__main__':

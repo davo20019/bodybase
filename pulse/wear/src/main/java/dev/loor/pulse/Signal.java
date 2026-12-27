@@ -6,11 +6,12 @@ final class Signal {
     private int bpm;
     private long at = -1;
 
-    void record(float value, int quality, long time) {
-        if (time < at) return;
+    boolean record(float value, int quality, long time) {
+        if (time < at) return false;
         at = time;
         bpm = quality > 0 && Float.isFinite(value) && value > 0 && value <= 65535
             ? Math.round(value) : 0;
+        return bpm>0;
     }
 
     int current(long now) {

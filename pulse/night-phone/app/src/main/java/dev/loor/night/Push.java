@@ -81,21 +81,24 @@ final class Push {
 
     interface Transfer {void write(SSLSocket socket,OutputStream out)throws Exception;}
     static void connected(Context c,Transfer transfer)throws Exception {
+        connected(c,18773,"",transfer);
+    }
+    static void connected(Context c,int port,String prefix,Transfer transfer)throws Exception {
                 SharedPreferences p=c.getSharedPreferences("mac",0);
                 ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
                 Network net=cm.getActiveNetwork();
                 NetworkCapabilities caps=cm.getNetworkCapabilities(net);
                 if(caps==null||!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))throw new IOException();
                 try(Socket raw=net.getSocketFactory().createSocket()){
-                    raw.connect(new InetSocketAddress(p.getString("ip",""),18773),3500);
+                    raw.connect(new InetSocketAddress(p.getString("ip",""),port),3500);
                     raw.setSoTimeout(7000);
-                    try(SSLSocket s=(SSLSocket)context(p.getString("cert","")).getSocketFactory().createSocket(raw,"pulse.local",18773,true)){
+                    try(SSLSocket s=(SSLSocket)context(p.getString("cert","")).getSocketFactory().createSocket(raw,"pulse.local",port,true)){
                         SSLParameters params=s.getSSLParameters();
                         params.setEndpointIdentificationAlgorithm("HTTPS");
                         s.setSSLParameters(params);
                         s.startHandshake();
                         OutputStream os=s.getOutputStream();
-                        os.write((p.getString("token","")+"\n").getBytes(StandardCharsets.US_ASCII));
+                        os.write((prefix+p.getString("token","")+"\n").getBytes(StandardCharsets.US_ASCII));
                         if(s.getInputStream().read()!=1)throw new IOException();
                         transfer.write(s,os);
                     }

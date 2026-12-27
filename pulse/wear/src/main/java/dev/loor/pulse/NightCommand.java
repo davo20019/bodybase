@@ -6,8 +6,14 @@ import java.nio.charset.StandardCharsets;
 
 final class NightCommand {
     static String[] verify(String uri,String token,long now,long previous) {
+        return signed(uri,token,now,previous,"night-v1/(start|stop|check|wake)");
+    }
+    static String[] verifyWorkout(String uri,String token,long now,long previous) {
+        return signed(uri,token,now,previous,"workout-v1/(start|stop)");
+    }
+    private static String[] signed(String uri,String token,long now,long previous,String path){
         if(token==null || !token.matches("[a-f0-9]{64}") || uri==null ||
-            !uri.matches("workoutpulse://night-v1/(start|stop|check|wake)/[a-f0-9]{32}/[0-9]{13}/[a-f0-9]{64}"))return null;
+            !uri.matches("workoutpulse://"+path+"/[a-f0-9]{32}/[0-9]{13}/[a-f0-9]{64}"))return null;
         String[] items=uri.substring("workoutpulse://".length()).split("/");
         long issued=Long.parseLong(items[3]);
         if(issued<=previous || Math.abs(now-issued)>45000)return null;

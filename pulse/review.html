@@ -41,6 +41,32 @@
 <section id="devices" hidden><div id="receivers" class="grid" role="status"></div>
 <article><h2>Latest files on this Mac</h2><div id="arrivals"></div>
 <p>Watch batches normally arrive every 30 minutes during Night and when you stop. Pixel health imports can arrive later. These timestamps show deliveries, not current device connections.</p><div id="soundSlot"></div></article></section>
+<section id="meals" hidden>
+<article id="mealEmpty" hidden><h2>Log your first meal</h2>
+<p>On your Pixel, open Pulse Night → Health data → Meal photo. Take a photo or choose one, confirm the first bite time and save. It will appear here after Wi-Fi sync.</p></article>
+<div id="mealDetail" hidden>
+<div class="row"><select id="mealList" aria-label="Choose meal"></select><small id="mealCount"></small></div>
+<article>
+<div class="mealSplit">
+<div><img alt="Your meal" id="mealPhoto"><p id="mealNote"></p></div>
+<div><div class="eyebrow" id="mealTime"></div>
+<h2 id="mealFood"></h2><p id="mealIngredients"></p><p id="mealPortion"></p>
+<div id="mealNutrients" class="mealNumbers"></div>
+<div id="mealMeta"></div>
+<button id="mealEdit">Review estimate</button></div></div>
+<form id="mealReview" hidden autocomplete="off"><div id="mealFields"></div>
+<button class="primary">Save corrections</button> <button type="button" id="mealCancel">Cancel</button></form>
+<p>Estimates cover the visible serving. Check portions, sauces and leftovers. Leave unknown amounts blank. Do not use estimates for dosing.</p></article>
+<article><h2>Blood sugar · mg/dL</h2>
+<div class="mealNumbers">
+<div>Before meal<b id="mealbefore"></b><span id="mealbeforeAt"></span></div>
+<div>Around 2 hours<b id="mealafter"></b><span id="mealafterAt"></span></div>
+<div>Change<b id="mealDelta"></b><span id="mealDeltaNote"></span></div>
+</div>
+<small>From 30 minutes before to first bite, then 105–135 minutes after. Meal tags take priority. Time-only matches are tentative. A change can have several causes.</small>
+</article></div>
+<p id="mealError" role="status"></p>
+</section>
 <section id="composition" hidden>
 <div class="row"><select id="weighDate" aria-label="Select weigh-in"></select>
 <button id="bodySetup">Set up estimates</button></div>
@@ -76,7 +102,7 @@
 </section>
 <section id="journal" class="grid" hidden><article><h2>Morning journal</h2>
 <p class="block">Compare nights from your existing records. Keep using prescribed therapy as directed.</p>
-<div id="noteCompare"></div><div id="nights" class="scroll"></div>
+<div id="cpapLive"></div><div id="noteCompare"></div><div id="nights" class="scroll"></div>
 </article>
 <aside>
 <h2>Log a night</h2>
@@ -335,7 +361,45 @@ form.onsubmit=async e=>{
 }
 async function refresh(first=false){
  $('refresh').disabled=true
- try{let r=await (await fetch('data')).json();revision=r.revision;sessions=r.sessions;audioArchive(r.audio||[]);journal=r.nights;oxygenArchive(r.oxygen||[]);updateSessions();updateNotes();if(first&&!dirty)loadNight();loaded=true}
+ try{let r=await (await fetch('data')).json();revision=r.revision;sessions=r.sessions;audioArchive(r.audio||[]);journal=r.nights;
+ const panel=document.getElementById('cpapLive');
+ panel.replaceChildren();
+ if(r.airDays?.length){
+   const title=document.createElement('h3')
+   title.textContent='CPAP · Machine summaries'
+   panel.append(title)
+   const note=document.createElement('small')
+   note.textContent='Therapy days end at noon. Early totals can change. Leak is shown in L/min. The machine summary does not include myAir mask-seal points.'
+   panel.append(note)
+   const box=document.createElement('div')
+   box.className='scroll'
+   const grid=document.createElement('table')
+   const line=(values,heading=false)=>{
+     const tr=grid.insertRow()
+     for(const value of values){
+       const cell=document.createElement(heading?'th':'td')
+       cell.textContent=value??'—'
+       tr.append(cell)
+     }
+   }
+   line(['Day ending','Usage','AHI (events/h)','Median leak','95th percentile leak','Read'],true)
+   for(const day of r.airDays)line([day.date+(day.before_noon?' · Early':''),Math.floor(day.minutes/60)+'h '+day.minutes%60+'m',day.ahi,day.leak_median_l_min,day.leak_p95_l_min,new Date(day.fetched).toLocaleString()])
+   box.append(grid)
+   panel.append(box)
+ }
+ if(r.cpap?.length){
+   const title=document.createElement('h3');title.textContent='CPAP · Latest Bluetooth uploads';panel.append(title);
+   const help=document.createElement('small');help.textContent='Times use the Pixel clock, adjusted for the duration of each packet. Bluetooth delay can affect alignment. Checks stay out of the night timeline.';panel.append(help);
+   for(const batch of r.cpap){
+     const item=document.createElement('p');item.className='block';
+     const seconds=Math.round(Math.abs(batch.correction_ms)/1000)
+     const adjustment=seconds?(batch.correction_ms<0?'−':'+')+Math.floor(seconds/60)+'m '+seconds%60+'s':'under 1s'
+     const timing=batch.clock_warning||batch.corrected_ms==null?'Receipt time only · Timing uncertain':'Clock adjusted '+adjustment
+     item.textContent=new Date(batch.corrected_ms??batch.at).toLocaleString()+' · '+(batch.test?'Check':'Live')+' · '+batch.packets+' packets · '+(batch.signals.join(', ')||'No signal values')+(batch.gaps?' · Timing gaps':'')+' · '+timing
+     panel.append(item);
+   }
+ }
+ oxygenArchive(r.oxygen||[]);updateSessions();updateNotes();if(first&&!dirty)loadNight();loaded=true}
  catch(e){$('recordings').textContent='Unable to read the archive. Reopen Review Nights and check the local receiver.'}
  finally{$('refresh').disabled=false}
 }

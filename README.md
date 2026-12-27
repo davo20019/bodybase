@@ -67,6 +67,7 @@ Support depends on the model, firmware, permissions and data shared by each sour
 | Galaxy Watch8 with Workout Pulse | Overnight pulse, motion, light, wrist contact, supported beat intervals and skin temperature | Spot oxygen and finger-contact ECG are separate, manual recordings. |
 | Android phone with Pulse Night | Sound scores, optional replay audio and supported Samsung Health or Health Connect data | The microphone starts manually. Available sleep, HRV, oxygen, breathing and temperature detail varies. |
 | [A&D UA-651BLE cuff](pulse/README.md#pixel-blood-pressure-cuff--ad-ua-651ble) | Blood pressure, pulse and irregularity flag when provided | Pair before measuring. The companion can subscribe and set the cuff clock. |
+| [Meal photos](pulse/README.md#meal-photos) | First bite time, ingredient and nutrition estimates, glucose changes | Take or select a photo on the Pixel. Bodybase matches glucose locally. Enter details manually or use a [meal analysis agent](pulse/BUILD.md#meal-analysis-through-mcp). |
 | [Accu-Chek Guide](pulse/README.md#accu-chek-guide-on-the-pixel) | Glucose in mg/dL and optional meal timing | Pair in Android first. The app requests new records and skips control tests. [Manual entry](pulse/README.md#pixel-manual-blood-sugar) is also available. |
 | [RENPHO ES-CS20M scale](pulse/README.md#renpho-es-cs20m-on-the-pixel) | Stable weight in kg and available impedance data | Confirm the first reading and changes over 3 kg. A private profile enables [body composition estimates](pulse/README.md#body-composition-on-the-mac) on the Mac. |
 | Wellue O2Ring-S | Oxygen and pulse from exported files | Experimental [file reader](src/workout_tracker/ring.py). No live ring connection. |
@@ -179,16 +180,16 @@ Bodybase is a research and personal tracking project. It cannot diagnose or rule
 
 ## Connect an AI assistant
 
-Bodybase runs one local [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output. The 14 tools read local data. An AI client can forward results to its model provider, including raw sensor readings if requested. Connect only clients you trust and restrict the tools they can call where supported.
+Bodybase provides one local [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output. It offers 15 read-only tools by default. An AI client can forward results to its model provider, including raw sensor readings if requested. Connect only clients you trust and restrict the tools they can call where supported.
 
 Configure the client to launch the absolute path to `.venv/bin/workout-tracker` with the single argument `mcp`. For example, from the repository root, choose the command for your client.
 
 ```bash
-codex mcp add workouts -- "$PWD/.venv/bin/workout-tracker" mcp
+codex mcp add bodybase -- "$PWD/.venv/bin/workout-tracker" mcp
 ```
 
 ```bash
-claude mcp add --scope user workouts -- "$PWD/.venv/bin/workout-tracker" mcp
+claude mcp add --scope user bodybase -- "$PWD/.venv/bin/workout-tracker" mcp
 ```
 
 | Question | Tools |
@@ -196,21 +197,31 @@ claude mcp add --scope user workouts -- "$PWD/.venv/bin/workout-tracker" mcp
 | What changed in my training? | `training_summary`, `list_workouts`, `workout_minutes`, `workout_recovery` |
 | How do my nights compare? | `compare_nights`, `pulse_nights`, `pulse_trends`, `sleep_and_recovery` |
 | Which parts of a recording have usable data? | `watch_recordings`, `watch_minutes`, `watch_raw` |
+| Which glucose readings line up with a meal? | `meal_glucose` returns food, estimated nutrients and matched readings. It excludes images and private notes. |
 | How are my home measurements trending? | `blood_pressure`, `blood_sugar`, `body_weight` |
 
 `pulse_nights` and `pulse_trends` read the Mac’s generated summary index. Refresh the report if their results are stale. `sleep_and_recovery` reads separately imported sleep and recovery records. The optional [Health Connect to Webhook](https://github.com/mcnaveen/health-connect-webhook) integration uses `workout-tracker sleep-setup`. Keep the printed token private.
 
-Clients that support subscriptions can listen to `bodybase://arrivals`. Notifications contain no health values. The client can request details separately.
+### Optional meal analysis
+
+For a trusted vision agent, add `--meal-analysis` to the existing Bodybase command. One connection then offers reporting plus five tools to list, claim, retrieve, save and release meals. The same connection supports both arrival and meal notifications. Agents can only submit a first estimate for an active claim. They cannot overwrite reviewed meals.
+
+Bodybase runs no language model and makes no calls to a provider. The agent you choose can forward images to its provider. Check its processing and storage settings before enabling photo access. [Setup, permissions, queue and tool contract](pulse/BUILD.md#meal-analysis-through-mcp).
+
+### Arrival updates
+
+Clients supporting subscriptions can listen to `bodybase://arrivals`. Notifications contain no health values. The client can request details separately.
 
 <details>
 <summary>AIDaemon configuration</summary>
 
-Replace the path in your private client configuration. Remove any tools you do not want the client to use.
+Replace the path in your private client configuration. The `read_only_tools` list describes tool effects. It does not hide tools. Check the client’s access controls and model provider before connecting. To grant photo access to a trusted client, change the same entry to `args = ["mcp", "--meal-analysis"]`. Keep claim, release and save operations out of the read-only list. The client must provide the automation that handles new photos.
 
 ```toml
-[mcp.workouts]
+[mcp.bodybase]
 command = "/absolute/path/to/bodybase/.venv/bin/workout-tracker"
 args = ["mcp"]
+watch = ["bodybase://arrivals"]
 read_only_tools = ["training_summary", "list_workouts", "workout_minutes", "workout_recovery", "compare_nights", "pulse_nights", "pulse_trends", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "blood_pressure", "blood_sugar", "body_weight"]
 ```
 

@@ -34,6 +34,23 @@ final class WifiLink extends ConnectivityManager.NetworkCallback {
     private final UploadWindow batch=new UploadWindow();
     private SSLContext tls;
     private long retry;
+    private final BlockingQueue<long[]> readings=new ArrayBlockingQueue<>(32);
+    void reading(long at,int bpm){
+        if(!readings.offer(new long[]{at,bpm})){
+            readings.poll();
+            readings.offer(new long[]{at,bpm});
+        }
+    }
+    private void pulse(OutputStream out)throws IOException{
+        String prefix="W "+owner.workoutId+" ";
+        StringBuilder batch=new StringBuilder();
+        long now=System.currentTimeMillis();
+        for(long[] r;(r=readings.poll())!=null;){
+            if(now-r[0]<5000)batch.append(prefix).append(r[0]).append(' ').append(r[1]).append((char)10);
+        }
+        if(batch.length()==0)batch.append(prefix).append("0 0\n");
+        out.write(batch.toString().getBytes(StandardCharsets.US_ASCII));
+    }
     boolean connected;
     boolean hasNetwork(){return network!=null;}
     boolean drained(){return drained(spool);}
@@ -108,6 +125,10 @@ final class WifiLink extends ConnectivityManager.NetworkCallback {
                 InputStream stream = current.getInputStream();
                 while (!stopped && current == socket) {
                     int code = stream.read();
+                    if(code==4 && owner.workoutId!=null){
+                        main.post(()->{if(!stopped && current==socket && PulseService.active==owner)owner.stopSession();});
+                        return;
+                    }
                     if (code != 1 && code != 2) throw new IOException();
                     worker.execute(() -> {
                         if (socket != current || stopped) return;
@@ -205,7 +226,7 @@ final class WifiLink extends ConnectivityManager.NetworkCallback {
         connected = ok;
         status = note;
         owner.refresh();
-        if (ok) owner.delivered();
+        if (ok && owner.workoutId==null) owner.delivered();
     }
     void emit(long t, int bpm, long events) {
         Network net = network;
@@ -217,6 +238,7 @@ final class WifiLink extends ConnectivityManager.NetworkCallback {
                 if (socket == null) connect(net);
                 if (net != network || stopped || (!owner.night && PulseService.now()-t > 2000)) return;
                 if(owner.night) { upload(); return; }
+                if(owner.workoutId!=null){pulse(socket.getOutputStream());return;}
                 String data = t + " " + screen + " " + events + " " + bpm + "\n";
                 socket.getOutputStream().write(data.getBytes(StandardCharsets.US_ASCII));
                 if (owner.collect) upload();

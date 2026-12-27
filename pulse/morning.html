@@ -21,6 +21,11 @@ td button{padding:4px 10px}summary{cursor:pointer;color:#a2e5d7}details{margin:1
 <!--night-start--><h1 id="heading"></h1><p id="dates"></p>
 <section class="metrics" id="metrics"></section>
 <article id="timelinePanel"><div class="row"><h2>Night timeline</h2><div class="keys"><button id="all" aria-pressed="true">Full night</button><button id="zoom" aria-pressed="false">20 minutes</button></div></div>
+<section id="airDay" hidden style="margin:16px 0 22px">
+<div class="row"><h3>AirSense 11 · Therapy day</h3><small id="airRead"></small></div>
+<div id="airStats" class="scroller"></div>
+<small>Machine totals cover the full reporting period ending at noon, including any additional sessions. Leak is measured in L/min. The myAir mask-seal score is separate.</small>
+</section>
 <section id="opticalReport" hidden style="margin:14px 0 20px">
 <div id="signalComparison" hidden></div>
 <div class="scroller" id="energyRows"></div><p id="opticalResult"></p>
@@ -337,7 +342,19 @@ if(optical){
   $('traceBox').ontoggle=()=>{if($('traceBox').open)drawGreen()}
  }
 }
+if(d.airDay){
+ const row=d.airDay
+ $('airRead').textContent=(row.before_noon?'Early totals · May change · ':'')+'Read '+new Date(row.fetched).toLocaleString()
+ $('airStats').innerHTML=table(['Usage','AHI (events/h)','Median leak (L/min)','95th percentile leak (L/min)'],
+   [[duration(row.minutes*60),val(row.ahi),val(row.leak_median_l_min),val(row.leak_p95_l_min)]])
+ $('airDay').hidden=false
+}
+const air=d.cpap||{}
 const signalRows=[
+ ['PAP rate',' / min','#87edcf',air._RR2||[]],
+ ['PAP leak','','#96caff',air.Leak||[]],
+ ['PAP vent.','','#c6b9ff',air._MV2||[]],
+ ['PAP tidal','','#f4c788',air._TD2||[]],
  ['PPG est.',' / min','#80e0ba',ppgr.filter(r=>r[2]!=null).map(([a,b,v])=>[a,b,v])],
  ['Wrist',' °C','#ffc688',watchSkin.map(([a,v])=>[a,Math.min(a+60000,d.span),v])],
  ['HC HRV',' ms','#a5d9fc',hcHrv.map(([a,v])=>[a,a,shortNum(v)])],
@@ -358,6 +375,7 @@ function displaySignals(t){
  if(target)target.innerHTML=signalRows.map(([name,unit,color,rows])=>'<span style="color:'+color+'">'+name+' '+val(signalAt(rows,t),unit)+'</span>').join('')
 }
 const notes=[]
+if(Object.keys(air).length)notes.push('PAP rows show medians of available live CPAP samples per minute, aligned to the Pixel clock. Leak, minute ventilation and tidal volume use device values without unit conversion. Bluetooth delays can shift timing. Pairing checks and unreliable timestamps are excluded.')
 if(optical)notes.push('PPG est. is experimental. It uses agreement between changes in optical pulse shape and timing. Gaps mean insufficient evidence and do not indicate a breathing pause.')
 if(watchSkin.length)notes.push('Wrist shows the median of valid direct watch readings in each minute, excluding known awake and off-wrist time.')
 if(hcHrv.length)notes.push('HC HRV shows Samsung RMSSD readings shared through Health Connect, separate from calculations on this Mac.')

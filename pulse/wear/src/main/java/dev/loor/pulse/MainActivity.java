@@ -241,6 +241,12 @@ public final class MainActivity extends Activity {
             value.setText(s.link.peers.changed() ? "Switch link?" : "Share BPM?");
             detail.setText("Allow only if your\nMac is connecting");
         } else {
+            if(s.workoutId!=null && s.wifi==null){
+                heading.setText("WORKOUT");
+                value.setText("–");
+                detail.setText("Checking wrist contact");
+                return;
+            }
             long t = PulseService.now(), seconds = (t - s.start)/1000;
             int bpm = s.signal.current(t);
             if (s.closing) {

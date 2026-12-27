@@ -4,6 +4,8 @@ from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import scale_data
+import cpap
+from pulse_insights import meals, meal_store, air_summary
 import math
 import zlib
 import os
@@ -104,7 +106,7 @@ def lab_samples(home,sid):
 
 def revision(home):
     # Check directory timestamps, avoiding a full read of the archive on each poll.
-    folders=[home/'observations',home/'sessions',*(home/'audio').glob('*'),home/'oxygen',home/'health',home/'awake',*(home/'sound').glob('*'),*(home/'sessions').glob('*')]
+    folders=[home/'cpap-summaries',home/'cpap',home/'observations',home/'sessions',*(home/'audio').glob('*'),home/'oxygen',home/'health',home/'awake',*(home/'sound').glob('*'),*(home/'sessions').glob('*')]
     return str(max((p.stat().st_mtime_ns for p in folders if p.is_dir()),default=0))
 
 
@@ -162,14 +164,14 @@ def server(home=HOME):
         def log_message(self,*args):
             pass
 
-        def reply(self,doc,code=200,html=False,wav=False):
-            body=doc if html or wav else json.dumps(doc,allow_nan=False).encode()
+        def reply(self,doc,code=200,html=False,wav=False,jpeg=False):
+            body=doc if html or wav or jpeg else json.dumps(doc,allow_nan=False).encode()
             self.send_response(code)
             self.send_header("Cache-Control","no-store")
             self.send_header("Referrer-Policy","no-referrer")
             self.send_header("X-Content-Type-Options","nosniff")
-            self.send_header("Content-Security-Policy","default-src 'none'; media-src blob:; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
-            self.send_header("Content-Type",'audio/wav' if wav else ('text/html' if html else 'application/json')+'; charset=utf-8')
+            self.send_header("Content-Security-Policy","default-src 'none'; img-src 'self'; media-src blob:; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_header("Content-Type",'image/jpeg' if jpeg else 'audio/wav' if wav else ('text/html' if html else 'application/json')+'; charset=utf-8')
             self.send_header("Content-Length",str(len(body)))
             self.end_headers()
             try:self.wfile.write(body)
@@ -186,6 +188,14 @@ def server(home=HOME):
                         return self.reply(b'<p>Report unavailable. <a href="./">Return to Pulse Night</a></p>',404,html=True)
                 if self.path==prefix+'devices':
                     return self.reply(dashboard.receiver_status(home))
+                if self.path==prefix+'meal-data':
+                    return self.reply(meals.history(home, private=True))
+                if self.path.startswith(prefix+'meal-photo/'):
+                    try:
+                        path=meals.folder(home,self.path[len(prefix+'meal-photo/'):])/'photo.jpg'
+                        if path.is_symlink():raise ValueError
+                        return self.reply(path.read_bytes(),jpeg=True)
+                    except (OSError,ValueError):return self.reply({},404)
                 if self.path==prefix+'body-data':return self.reply(scale_data.history(home))
                 if self.path==prefix+'ecg-list':return self.reply(ecg_index(home))
                 if self.path.startswith(prefix+'lab/'):
@@ -201,17 +211,21 @@ def server(home=HOME):
                 if self.path==prefix+'sound':
                     return self.reply(dict(sound=latest_sound(home),revision=revision(home)))
                 if self.path==prefix+'data':
-                    return self.reply(dict(revision=revision(home),sessions=collect(home),audio=replay.spans(home),nights=nights(home),oxygen=[json.loads(f.read_bytes()) for f in sorted((home/"health").glob("*-oxygen-series.json"),reverse=True)]+list(snapshots(home))))
+                    return self.reply(dict(revision=revision(home),cpap=cpap.recent(home),airDays=air_summary.recent(home),sessions=collect(home),audio=replay.spans(home),nights=nights(home),oxygen=[json.loads(f.read_bytes()) for f in sorted((home/"health").glob("*-oxygen-series.json"),reverse=True)]+list(snapshots(home))))
             self.reply({},404)
 
         def do_POST(self):
-            if self.headers.get('Host')!=host or self.headers.get('Origin')!='http://'+host or self.path not in (prefix+'night',prefix+'awake',prefix+'play',prefix+'body-profile',prefix+'breaths'):
+            if self.headers.get('Host')!=host or self.headers.get('Origin')!='http://'+host or self.path not in (prefix+'night',prefix+'awake',prefix+'play',prefix+'body-profile',prefix+'meal-review',prefix+'breaths'):
                 return self.reply({},403)
             try:
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<n<8192 or self.headers.get_content_type()!='application/json':
                     raise ValueError
                 body=json.loads(self.rfile.read(n))
+                if self.path==prefix+'meal-review':
+                    try:meal_store.review(home,body)
+                    except OSError:return self.reply({},503)
+                    return self.reply(dict(saved=True))
                 if self.path==prefix+'breaths':
                     try:save_breaths(home,body)
                     except OSError:return self.reply({},503)

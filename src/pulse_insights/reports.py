@@ -1,9 +1,10 @@
 """Read existing aggregate reports only. No refresh, training, file or network writes."""
 from datetime import date
 import json
-from . import trends
+from . import trends, air_summary
 
 NOTES = {
+    'cpap': 'Air11 therapy days end at noon. AHI is machine events per therapy hour. Leak percentiles in L/min are not mask-seal scores. Early totals can change. Missing fields are unknown.',
     'timing': 'RMSSD in ms. Keep SDK minutes, timed SDK batches, shared HRV and experimental optical PRV separate. No ECG inference.',
     'fragmentation': 'Awake intervals between adjacent sleep stages. Gaps, unclassified time and final waking are excluded.',
     'movement': 'Percent of well sampled unmarked minutes with at least five moving seconds. Movement alone does not imply waking.',
@@ -28,7 +29,8 @@ def insights(home,limit=14):
     rows = read_index(home)
     recent = rows[-max(1,min(90,limit)):]
     keys = ('date','coverage','final','parts','baselineEligible','hr','oxygen','metrics','recovery')
-    return dict(nights=[{k:r.get(k) for k in keys} for r in recent],
+    return dict(cpap_summaries=air_summary.recent(home,max(1,min(90,limit))),
+                nights=[{k:r.get(k) for k in keys} for r in recent],
                 last_report=rows[-1]['date'] if rows else None,
                 notes=NOTES, status='ok' if any('metrics' in r for r in recent) else 'Refresh Pulse Night on the Mac')
 

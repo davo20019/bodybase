@@ -13,8 +13,14 @@ public final class MainActivity extends Activity {
     private LinearLayout pages,controls,footer,nav,imports,macSettings;
     private final LinearLayout[] tabs=new LinearLayout[3];
     private final ScrollView[] screens=new ScrollView[3];
-    private int current=0,mode,days=7;
-    private boolean wasActive,paired,pairing,styled,red;
+    private int current=0;
+    private ListenPolicy audio;
+    private void remember(int mode,int days){
+        audio=new ListenPolicy(mode,days);
+        audio.save(getSharedPreferences("controls",0));
+        refresh();
+    }
+    private boolean paired,pairing,styled,red;
     private TextView status,desc,remote,action,connection,consent,healthHint,previewDetail,session,help;
     private NightUi.Row sugar,meter,cuff,scale,replay,expiry,watchRow,series,skin,breathing,auto,extrasRow,share;
     private TextView retry;
@@ -54,7 +60,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);u=new NightUi(this);
         paired=getSharedPreferences("mac",0).contains("token");
-        if(b!=null){mode=b.getInt("mode",0);days=b.getInt("days",7);}
+        audio=ListenPolicy.load(getSharedPreferences("controls",0));
         if(paired){Push.sync(this);CuffService.restore(this);}
         MeterService.restore(this);
         ScaleService.restore(this);
@@ -96,7 +102,7 @@ public final class MainActivity extends Activity {
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){if(current!=0)page(0);else super.onBackPressed();}
     @Override public void onSaveInstanceState(Bundle out){
-        out.putInt("tab",current);out.putInt("mode",mode);out.putInt("days",days);super.onSaveInstanceState(out);
+        out.putInt("tab",current);super.onSaveInstanceState(out);
     }
     private void tonight(LinearLayout home){
         var config=getResources().getConfiguration();
@@ -123,9 +129,9 @@ public final class MainActivity extends Activity {
         together.setOnCheckedChangeListener((v,on)->{
             getSharedPreferences("controls",0).edit().putBoolean("together",on).apply();refresh();
         });
-        replay=u.row(controls,R.drawable.ic_waves,LILAC,"Mac audio","",v->u.choose("Audio for tonight",choices,hints,mode,i->{mode=i;refresh();}));
+        replay=u.row(controls,R.drawable.ic_waves,LILAC,"Mac audio","",v->u.choose("Mac audio",choices,hints,audio.mode,i->remember(i,audio.days)));
         expiry=u.row(controls,R.drawable.ic_clock,SUN,"Delete after","",v->u.choose("Keep audio for",new String[]{"1 day","7 days","30 days"},null,
-            days==1?0:days==7?1:2,i->{days=new int[]{1,7,30}[i];refresh();}));
+            audio.days==1?0:audio.days==7?1:2,i->remember(audio.mode,new int[]{1,7,30}[i])));
         remote=centered(main,"",14,BLUE,false,12);
         session=centered(main,"",14,SOFT,false,12);
         help=centered(main,"",13,SOFT,false,16);
@@ -143,6 +149,8 @@ public final class MainActivity extends Activity {
             if(Listen.running){Toast.makeText(this,"Stop listening first",Toast.LENGTH_LONG).show();return;}
             startActivity(new Intent(this,BreathActivity.class));
         });
+        u.row(measurements,R.drawable.ic_meal,MINT,"Meal photo","Camera or gallery  ·  Save to Mac",
+            v->startActivity(new Intent(this,MealActivity.class)));
         sugar=u.row(measurements,R.drawable.ic_glucose,SUN,"Blood sugar","Manual entry  ·  mg/dL",
             v->startActivity(new Intent(this,GlucoseActivity.class)));
         meter=u.row(measurements,R.drawable.ic_link,BLUE,"Accu-Chek Guide","Automatic blood sugar import",
@@ -153,6 +161,8 @@ public final class MainActivity extends Activity {
         });
         scale=u.row(measurements,R.drawable.ic_scale,LILAC,"Weight","RENPHO ES-CS20M",
             v->startActivity(new Intent(this,ScaleActivity.class)));
+        u.row(measurements,R.drawable.ic_breath,BLUE,"ResMed CPAP","Air11  ·  Direct Bluetooth",
+            v->startActivity(new Intent(this,AirActivity.class)));
         healthHint=u.note(body,"",12);
         if(api<34){healthHint.setText("Samsung imports require Android 14 or later.");return;}
         imports=u.stack(false);body.addView(imports,u.full(0));
@@ -184,6 +194,19 @@ public final class MainActivity extends Activity {
             auto=u.row(macSettings,R.drawable.ic_refresh,BLUE,"Automatic sync","",v->toggleSync());
             share=u.row(macSettings,R.drawable.ic_link,LILAC,"Samsung sharing","Manage Health Connect permissions",v->sharing());
         }
+        u.heading(body,"Workouts",false);
+        var workouts=u.group(body,11);
+        var pulse=u.row(workouts,R.drawable.ic_watch,MINT,"Automatic heart rate","Use home Wi-Fi when Bodybase detects a workout",null);
+        Switch relay=new Switch(this);
+        relay.setContentDescription("Automatic workout heart rate");
+        relay.setChecked(WorkoutRelay.enabled(this));
+        pulse.addView(relay);u.ripple(pulse,0,12);
+        pulse.setOnClickListener(v->relay.toggle());
+        relay.setOnCheckedChangeListener((v,on)->{
+            getSharedPreferences("controls",0).edit().putBoolean("workoutRelay",on).apply();
+            WorkoutRelay.refresh(this);
+        });
+        u.note(body,"The phone relays signed workout requests. The watch sends pulse directly to your Mac. Night recording takes priority.",14);
         u.heading(body,"Smart Night",false);
         var morning=u.group(body,11);
         var hint=u.row(morning,R.drawable.ic_watch,MINT,"Morning phone use","Help the watch recognize quiet mornings",null);
@@ -196,9 +219,9 @@ public final class MainActivity extends Activity {
         u.note(body,"From 6 to 9 AM, six minutes with the Pixel unlocked and its screen on can send a wake-up hint via your Mac. The watch also checks for movement. No screen contents or app names are collected. Listening stays manual.",14);
         u.heading(body,"Recording & privacy",false);
         var info=u.group(body,11);
-        u.row(info,R.drawable.ic_shield,MINT,"Audio is optional","By default, your Mac receives event times and sound scores. Audio choices reset after every session.",null);
+        u.row(info,R.drawable.ic_shield,MINT,"Audio is optional","Your phone remembers Mac audio and Delete after. Confirm each session before saving audio.",null);
         u.row(info,R.drawable.ic_waves,LILAC,"Audio storage","Audio stays in memory on the phone and is encrypted in transit and on your Mac. Wi-Fi interruptions can leave gaps.",null);
-        u.row(info,R.drawable.ic_clock,BLUE,"Automatic stop","Listening ends after 12 hours or when the phone battery reaches 15%.",null);
+        u.row(info,R.drawable.ic_clock,BLUE,"Automatic stop","Listening ends after 12 hours, or at 15% or less if your phone isn’t charging.",null);
         u.note(body,"Keep the phone plugged in by your bed. Room sounds and other people can affect results. These estimates cannot detect apnea.",18);
         u.note(body,"Pulse Night   ·   Version "+BuildConfig.VERSION_NAME+"   ·   Build "+BuildConfig.VERSION_CODE,20);
     }
@@ -242,8 +265,8 @@ public final class MainActivity extends Activity {
     }
     private void refresh(){
         boolean active=Listen.running;
-        if(active){mode=Listen.audioMode;days=Listen.retention;}else if(wasActive)mode=0;
-        wasActive=active;
+        int mode=active?Listen.audioMode:audio.mode;
+        int days=active?Listen.retention:audio.days;
         visible(pin,!paired);visible(controls,paired);
         u.set(connection,paired?"Mac paired":"Pairing");
         visible(connection,getResources().getConfiguration().screenWidthDp>=310*getResources().getConfiguration().fontScale);
@@ -276,7 +299,7 @@ public final class MainActivity extends Activity {
             action.setText(label);action.setContentDescription(call);
         }
         action.setEnabled(!pairing&&!finishing);
-        u.set(consent,paired?(active?"Listening ends at 12 hours or 15% battery.":"Start only with everyone’s consent."):"Your pairing stays on this phone.");
+        u.set(consent,paired?(active?"12-hour limit · Stops at 15% unless charging.":"Start only with everyone’s consent."):"Your pairing stays on this phone.");
         String remoteState=WatchControl.status;
         u.set(remote,remoteState);visible(remote,paired&&!remoteState.isEmpty());
         String progress="";
@@ -291,11 +314,16 @@ public final class MainActivity extends Activity {
         u.set(help,!paired?"":!active&&mode==0?"Plug in your phone and place it by the bed.":!active?hints[mode]:"");
         visible(help,help.length()>0);
     }
-    void launch(int saveMode){
+    void launch(ListenPolicy selected){
         if(Listen.running)return;
+        if(lowBattery())return;
         startForegroundService(new Intent(this,Listen.class).putExtra("watch",together.isChecked())
-            .putExtra("audio",saveMode).putExtra("days",days));
-        mode=0;
+            .putExtra("audio",selected.mode).putExtra("days",selected.days));
+    }
+    private boolean lowBattery(){
+        if(!ListenPolicy.lowBattery(this))return false;
+        Toast.makeText(this,"Start charging or wait until the battery is above 15%",Toast.LENGTH_LONG).show();
+        return true;
     }
     @android.annotation.TargetApi(34)
     void sharing(){
@@ -311,7 +339,7 @@ public final class MainActivity extends Activity {
         if(!paired){
             String code=pin.getText().toString().trim();if(!code.matches("[0-9]{8}")){pin.setError("Enter eight digits");return;}pairing=true;refresh();
             new Thread(()->{
-                try{Push.pair(this,code);runOnUiThread(()->{pairing=false;paired=true;PressureSync.retry(this);pin.setText("");action.setEnabled(true);refresh();});}
+                try{Push.pair(this,code);runOnUiThread(()->{pairing=false;paired=true;WorkoutRelay.refresh(this);PressureSync.retry(this);pin.setText("");action.setEnabled(true);refresh();});}
                 catch(Exception ex){runOnUiThread(()->{pairing=false;refresh();pin.setError("Check code and home Wi-Fi");});}
             }).start();return;
         }
@@ -319,16 +347,17 @@ public final class MainActivity extends Activity {
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS}:new String[]{Manifest.permission.RECORD_AUDIO},5);
         }else {
-            int pct=getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-            if(pct>=0 && pct<=15){Toast.makeText(this,"Charge phone above 15%",Toast.LENGTH_LONG).show();return;}
+
             if(Push.out(this).getUsableSpace()<20000000){Toast.makeText(this,"Check phone storage",Toast.LENGTH_LONG).show();return;}
-            if(mode==0){launch(0);return;}
-            int chosen=mode;
+            ListenPolicy selected=audio;
+            if(selected.mode==0){launch(selected);return;}
+            if(lowBattery())return;
+            int chosen=selected.mode,days=selected.days;
             new AlertDialog.Builder(this).setTitle(chosen==1?"Save snoring clips?":"Record the full night?")
                 .setMessage((chosen==1?"Clips include surrounding sounds and possible false matches.":"All available audio will be sent, about 920 MB in 8 hours.")
                     +" This may capture private conversations. Only start if everyone present agrees. Audio is encrypted on your paired Mac for "
-                    +days+(days==1?" day.":" days.")+" Keep the Mac awake on home Wi-Fi. This applies to this session only.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Everyone agrees · Start",(d,v)->launch(chosen)).show();
+                    +days+(days==1?" day.":" days.")+" Keep the Mac awake on home Wi-Fi. Your choices are saved. Confirm each time you start.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Everyone agrees · Start",(d,v)->launch(selected)).show();
         }
     }
     @android.annotation.TargetApi(34)
@@ -398,6 +427,6 @@ public final class MainActivity extends Activity {
         else Listen.message="Allow microphone to start";
     }
     Runnable tick=new Runnable(){public void run(){if(paired)refresh();h.postDelayed(this,800);}};
-    public void onResume(){super.onResume();h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
+    public void onResume(){super.onResume();WorkoutRelay.refresh(this);audio=ListenPolicy.load(getSharedPreferences("controls",0));h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
     public void onPause(){h.removeCallbacks(tick);super.onPause();}
 }
