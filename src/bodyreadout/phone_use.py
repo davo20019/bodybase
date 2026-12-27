@@ -119,7 +119,7 @@ def _forget(folder, d):
         sync_dir(folder)
 
 
-def _sleep(home, db_path):
+def sleeps(home, db_path):
     """The longest measured sleep by the day it ended: (start, end) in ms. Never guessed from phone use."""
     found = []
     for path in sorted((home / "health").glob("*-stage.json")):
@@ -180,7 +180,7 @@ def report(days=14, home=None, db_path=None):
             return None
         return [(n, max(a, x), min(b, y)) for n, x, y in every if x < b and y > a]
     nights = []
-    for day, (a, b) in sorted(_sleep(home, db_path or data_dir() / "workouts.db").items()):
+    for day, (a, b) in sorted(sleeps(home, db_path or data_dir() / "workouts.db").items()):
         before, during = part(a - HOUR, a), part(a, b)
         if b > since and (before is not None or during is not None):
             nights.append({"woke_on": day, "asleep_from": datetime.fromtimestamp(a / 1000).astimezone().isoformat(timespec="minutes"),

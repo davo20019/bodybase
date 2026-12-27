@@ -54,6 +54,10 @@ The QN 0x04 approximation and related estimates use [renpho-escs20m](https://git
 
 The phone keeps only the newest blood sugar, blood pressure and weight, for its Today screen. When you open it on home Wi-Fi, it asks the paired Mac for them. That screen is hidden from screenshots and the recent apps list.
 
+## Blood sugar history on the phone
+
+Tap **Blood sugar** on Today. The paired Mac sends the last 90 days, and the phone keeps that copy in its private storage to show away from home. Fasting, before-meal, after-meal and bedtime readings are compared only with their own kind. A usual range needs eight readings and covers the middle eight in ten. It is what is usual for you, not a medical target. The Mac works this out with plain arithmetic, no AI.
+
 ## Phone use
 
 Off by default. In BodyReadout for Android, open **Settings → Phone use → Turn on** and allow usage access. The phone reads Android's own record of which apps were open and sends it to the paired Mac about every four hours on Wi-Fi. It never reads what is on the screen. Android keeps about a week, so the first delivery includes recent days.

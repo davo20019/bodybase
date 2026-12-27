@@ -2,7 +2,8 @@
 from pulse_insights.platform_io import sync_dir
 import replay
 from pulse_insights import meal_store
-from bodyreadout import phone_use
+from pulse_insights.workouts import default_db
+from bodyreadout import glucose_history, phone_use
 from pressure import store_pressure
 from reading_store import latest, store_reading
 from scale_data import store_scale, validate_weight
@@ -151,6 +152,11 @@ async def run(root=HOME,port=PORT):
                     return
                 if doc=={'latest':True}:
                     writer.write(json.dumps(await asyncio.to_thread(latest,root)).encode()+b'\n')
+                    await writer.drain()
+                    continue
+                if doc=={'history':'glucose'}:
+                    db=default_db(root) if root==HOME else root/'workouts.db'
+                    writer.write(json.dumps(await asyncio.to_thread(glucose_history.history,root,db)).encode()+b'\n')
                     await writer.drain()
                     continue
                 await asyncio.to_thread(save,root,doc)

@@ -164,7 +164,7 @@ public final class MainActivity extends Activity {
 
         u.heading(body,"Your latest readings",true);
         var glass=u.glass(body,14);
-        sugarNow=new Reading(glass,"Blood sugar",GlucoseActivity.class);
+        sugarNow=new Reading(glass,"Blood sugar",SugarActivity.class);
         pressureNow=new Reading(glass,"Blood pressure",CuffActivity.class);
         weightNow=new Reading(glass,"Weight",ScaleActivity.class);
         delivery=u.note(body,"",12);

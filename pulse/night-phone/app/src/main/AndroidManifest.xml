@@ -73,6 +73,7 @@
   <activity android:name=".MeterActivity" android:exported="false"/>
   <service android:name=".MeterService" android:foregroundServiceType="connectedDevice" android:exported="false"/>
   <receiver android:name=".MealPrompt" android:exported="false"/>
+  <activity android:name=".SugarActivity" android:exported="false"/>
   <activity android:name=".GlucoseActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".CuffActivity" android:exported="false"/>
   <service android:name=".CuffService" android:foregroundServiceType="connectedDevice" android:exported="false"/>
