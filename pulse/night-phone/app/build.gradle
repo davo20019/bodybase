@@ -1,36 +1,50 @@
 plugins { id 'com.android.application' }
+
+def publicBuild = project.hasProperty('publicBuild')
+def sdkFile = file(System.getenv("BODYBASE_DATA_AAR") ?: "libs/samsung-health-data-api-1.1.0.aar")
+def hasSamsung = !publicBuild && sdkFile.isFile()
+if (!publicBuild && System.getenv('BODYBASE_DATA_AAR') && !hasSamsung) {
+    throw new GradleException('Missing configured Samsung AAR')
+}
+
 android {
+    buildFeatures { buildConfig true }
+    sourceSets.main.java.srcDir(hasSamsung ? 'src/samsung/java' : 'src/community/java')
+
     namespace 'dev.loor.night'
     compileSdk 36
-    buildFeatures { buildConfig true }
     defaultConfig {
+        buildConfigField "boolean", "HAS_SAMSUNG", hasSamsung.toString()
         applicationId 'dev.loor.night'
         minSdk 31
         targetSdk 36
-        versionCode 25
-        versionName '1.23'
+        versionCode 26
+        versionName '1.24'
     }
-    buildTypes { release { signingConfig signingConfigs.debug } }
+    buildTypes { release { if (!publicBuild && project.hasProperty("localSigning")) signingConfig signingConfigs.debug } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
 dependencies {
+    implementation 'com.google.zxing:core:3.5.3'
     implementation 'androidx.core:core:1.9.0'
-    implementation files(System.getenv("BODYBASE_DATA_AAR") ?: "libs/samsung-health-data-api-1.1.0.aar")
+    if (hasSamsung) implementation files(sdkFile)
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
     implementation 'org.jetbrains.kotlin:kotlin-parcelize-runtime:2.2.10'
     implementation 'com.google.code.gson:gson:2.11.0'
     implementation 'androidx.wear:wear-remote-interactions:1.2.0'
     implementation 'com.google.ai.edge.litert:litert:1.4.0' }
 
-// Personal provisioning is external. Never package a whole private directory.
-def phoneAssets = tasks.register('preparePhoneAssets', Sync) {
-    from(System.getenv('BODYBASE_PHONE_ASSETS') ?: new File(System.getProperty('user.home'), '.bodybase/phone-assets')) {
-        include 'mac.txt', 'yamnet.tflite'
+// Private builds may opt into one local classifier. Never bundle a receiver address.
+if (!publicBuild) {
+    def phoneAssets = tasks.register('preparePhoneAssets', Sync) {
+        from(System.getenv('BODYBASE_PHONE_ASSETS') ?: new File(System.getProperty('user.home'), '.bodybase/phone-assets')) {
+            include 'yamnet.tflite'
+        }
+        into layout.buildDirectory.dir('generated/soundModel')
     }
-    into layout.buildDirectory.dir('generated/privatePhoneAssets')
+    android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/soundModel').get().asFile)
+    tasks.named('preBuild') { dependsOn(phoneAssets) }
 }
-android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/privatePhoneAssets').get().asFile)
-tasks.named('preBuild') { dependsOn(phoneAssets) }

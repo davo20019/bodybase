@@ -126,8 +126,8 @@ final class Recording implements SensorEventListener {
                     .put("id",sensor.getType()).put("registered",ok).put("requested_us",sensor==pulse?200000:period));
             }
             var config=owner.getSharedPreferences("night",0);
-            boolean intervals=night&&!validation&&config.getBoolean("ibi",false);
-            boolean temperature=night&&!validation&&config.getBoolean("skin",false)&&NightSchedule.allowed(owner,NightSchedule.SKIN);
+            boolean intervals=BuildConfig.HAS_SAMSUNG&&night&&!validation&&config.getBoolean("ibi",false);
+            boolean temperature=BuildConfig.HAS_SAMSUNG&&night&&!validation&&config.getBoolean("skin",false)&&NightSchedule.allowed(owner,NightSchedule.SKIN);
             if(intervals){
                 beatIndex=sensors.length();
                 sensors.put(new JSONObject().put("name","Samsung heart intervals · ms and quality")

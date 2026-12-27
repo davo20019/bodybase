@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
         detail = label(.48f,.155f,.87f,.068f,MUTED);
         detail.setOnClickListener(v -> {
             if(mode!=0 || !paired || PulseService.active!=null || pending)return;
-            startActivity(new Intent(this,record?DirectActivity.class:NightSettings.class));
+            startActivity(new Intent(this,record&&BuildConfig.HAS_SAMSUNG?DirectActivity.class:NightSettings.class));
         });
         action = button();
         cancel = button();
@@ -232,7 +232,7 @@ public final class MainActivity extends Activity {
             value.setContentDescription(null);
             heading.setText(record ? "RECORD" : paired ? "PULSE" : "WORKOUT");
             value.setText("Pulse");
-            detail.setText(record ? "Blood oxygen  ›" : PulseService.message.isEmpty() ? (paired ? "Night setup  ›" : "Heart rate to Mac\nvia Bluetooth") : PulseService.message);
+            detail.setText(record&&BuildConfig.HAS_SAMSUNG ? "Blood oxygen  ›" : PulseService.message.isEmpty() ? (paired ? "Night setup  ›" : "Heart rate to Mac\nvia Bluetooth") : PulseService.message);
         } else if (mode == 2) {
             value.setContentDescription(null);
             shownLink = s.link;

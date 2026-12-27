@@ -20,14 +20,19 @@ The optional native launcher requires Xcode command-line tools. From `pulse`, ru
 
 ## Android
 
-Install JDK 17 and Android SDK 36. Obtain the Samsung Health Sensor SDK 1.4.1 and Health Data SDK 1.1.0 separately from Samsung under their own licenses. Set `BODYBASE_SENSOR_AAR` and `BODYBASE_DATA_AAR` to the absolute paths of the corresponding API AARs. Keep SDKs and signing keys outside the tree. Release builds here use local developer signing. Do not distribute these builds.
+Install JDK 17 and Android SDK 36. From `pulse/`, run
 
-Choose a private folder outside Git for `BODYBASE_PHONE_ASSETS` (default `~/.bodybase/phone-assets`). Place exactly these two inputs in it for phone functionality.
+```sh
+./gradlew -PpublicBuild :wear:assembleRelease
+./gradlew -PpublicBuild -p night-phone :app:assembleRelease
+python ../tools/android_checks.py
+```
 
-* `mac.txt` contains the local receiver's LAN IPv4 address followed by a newline and the base64 DER **public** certificate from `wifi_receiver.credentials`. Never copy a private key or token. Pairing still requires a separate one-time code.
-* `yamnet.tflite` is the YAMNet classifier linked in [Local software](README.md#local-software). The tested model has SHA-256 `10c95ea3eb9a7bb4cb8bddf6feb023250381008177ac162ce169694d05c317de`. Keep the original attribution and review the provider's distribution terms.
+Community release builds are unsigned and exclude licensed Samsung libraries, personal configuration and the sound classifier. For local development append `-PlocalSigning` **instead of** `-PpublicBuild` to use the Android developer key. Never distribute developer builds. Updates require the same signing identity. Back up unsynced data before switching installations. To use the local installation helpers, copy your signed release APKs to `pulse/WorkoutPulse.apk` and `pulse/PulseNight.apk`. Pair the phone [after installation](../README.md#set-up-once).
 
-From `pulse`, run `./gradlew :wear:assembleRelease` and `./gradlew -p night-phone :app:assembleRelease`. If using the local installation helpers, copy the two release APKs to `pulse/WorkoutPulse.apk` and `pulse/PulseNight.apk` respectively. These APKs contain local configuration and must remain private.
+For private Samsung features obtain the Health Sensor SDK 1.4.1 and Health Data SDK 1.1.0 separately under Samsung’s terms. Set `BODYBASE_SENSOR_AAR` and `BODYBASE_DATA_AAR` to absolute paths outside the repository. Developer builds can also recognize the corresponding local AAR in each module’s ignored libs directory. Without these libraries the relevant direct sensor and Samsung series controls are unavailable. Health Connect and standard Android sensors remain available subject to hardware and permissions.
+
+On first listen download the [YAMNet classifier](README.md#local-software), return to the app, tap Start again and select the file. Pulse Night verifies SHA-256 `10c95ea3eb9a7bb4cb8bddf6feb023250381008177ac162ce169694d05c317de` before saving it privately. For private builds only, `BODYBASE_PHONE_ASSETS` can point to a folder with `yamnet.tflite`. Keep the original attribution and review distribution terms.
 
 ## Privacy and interpretation
 

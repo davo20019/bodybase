@@ -26,6 +26,27 @@ public final class MainActivity extends Activity {
     private TextView retry;
     private Switch together;
     private EditText pin;
+    private TextView scan;
+    private String receiver;
+    @Override protected void onActivityResult(int id,int result,Intent data){
+        super.onActivityResult(id,result,data);
+        if(result!=RESULT_OK||data==null)return;
+        if(id==901&&!paired){
+            receiver=data.getStringExtra("receiver");
+            scan.setText("Receiver "+receiver.split("\n")[1]+" · Scan again");
+            pin.setError(null);
+        }else if(id==902&&data.getData()!=null){
+            new Thread(()->{
+                try{
+                    SoundModel.install(this,data.getData());
+                    runOnUiThread(()->Toast.makeText(this,"Model verified. Tap Start when ready.",Toast.LENGTH_LONG).show());
+                }catch(Exception e){
+                    runOnUiThread(()->Toast.makeText(this,"Choose the original YAMNet classifier",Toast.LENGTH_LONG).show());
+                }
+            }).start();
+        }
+    }
+
     private final Handler h=new Handler(Looper.getMainLooper());
     private final String[] choices={"Scores only","Snoring clips","Full night"};
     private final String[] hints={"Save event times and scores without audio.","Keep possible snores with about 5 seconds on either side.","Save all available sound, about 920 MB in 8 hours."};
@@ -115,6 +136,9 @@ public final class MainActivity extends Activity {
         LinearLayout main=inset(home);
         status=centered(main,"",height<700?24:29,INK,true,10);status.setLetterSpacing(-.024f);
         desc=centered(main,"",15,SOFT,false,7);desc.setLineSpacing(u.dp(2),1);
+        scan=u.button("Scan receiver QR",R.drawable.ic_link,false);
+        scan.setOnClickListener(v->startActivityForResult(new Intent(this,PairScan.class),901));
+        main.addView(scan,u.full(12));
         pin=new EditText(this);pin.setHint("8-digit pairing code");pin.setHintTextColor(SOFT);pin.setSingleLine(true);
         pin.setInputType(18);pin.setGravity(Gravity.CENTER);pin.setTextColor(INK);pin.setTextSize(19);
         pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
@@ -241,7 +265,7 @@ public final class MainActivity extends Activity {
         if(api<34)return;
         SharedPreferences sync=OxygenJob.prefs(this);
         boolean enabled=OxygenJob.enabled(this), ready=OxygenJob.ready(this);
-        visible(imports,paired);breathing.show(paired);extrasRow.show(paired);auto.show(paired);visible(retry,paired);
+        visible(imports,paired&&BuildConfig.HAS_SAMSUNG);breathing.show(paired);extrasRow.show(paired);auto.show(paired);visible(retry,paired);
         boolean oxygen=sync.getBoolean("samsungSeries",false),thermal=sync.getBoolean("samsungSkin",false);
         boolean breath=Extras.active(this,2);
         String state=OxygenJob.status(this);
@@ -267,7 +291,7 @@ public final class MainActivity extends Activity {
         boolean active=Listen.running;
         int mode=active?Listen.audioMode:audio.mode;
         int days=active?Listen.retention:audio.days;
-        visible(pin,!paired);visible(controls,paired);
+        visible(scan,!paired);scan.setEnabled(!pairing);visible(pin,!paired);visible(controls,paired);
         u.set(connection,paired?"Mac paired":"Pairing");
         visible(connection,getResources().getConfiguration().screenWidthDp>=310*getResources().getConfiguration().fontScale);
         ((NightUi.Row)macSettings.getChildAt(0)).subtitle(paired?"Paired  ·  Use your home Wi-Fi":"Enter the pairing code on Tonight");
@@ -280,7 +304,7 @@ public final class MainActivity extends Activity {
         boolean recent=Listen.good+Listen.missing>0;
         String headline="Ready for tonight";
         String detail=mode==0?"Sound scores only. No audio saved.":mode==1?"Snoring clips will be saved on your Mac.":"All available audio will be saved on your Mac.";
-        if(!paired){headline="Pair your Mac";detail="Connect to home Wi-Fi and enter your pairing code.";}
+        if(!paired){headline="Pair your Mac";detail="Scan the QR on your computer, then enter its separate code.";}
         else if(active){
             long sec=Math.max(0,(SystemClock.elapsedRealtime()-Listen.since)/1000);
             headline=finishing?"Finishing sync":String.format(java.util.Locale.US,"%02d:%02d:%02d",sec/3600,sec/60%60,sec%60);
@@ -337,13 +361,23 @@ public final class MainActivity extends Activity {
     }
     void tap(){
         if(!paired){
+            if(receiver==null){pin.setError("Scan your computer’s QR first");return;}
             String code=pin.getText().toString().trim();if(!code.matches("[0-9]{8}")){pin.setError("Enter eight digits");return;}pairing=true;refresh();
             new Thread(()->{
-                try{Push.pair(this,code);runOnUiThread(()->{pairing=false;paired=true;WorkoutRelay.refresh(this);PressureSync.retry(this);pin.setText("");action.setEnabled(true);refresh();});}
+                try{Push.pair(this,code,receiver);runOnUiThread(()->{pairing=false;paired=true;WorkoutRelay.refresh(this);PressureSync.retry(this);pin.setText("");action.setEnabled(true);refresh();});}
                 catch(Exception ex){runOnUiThread(()->{pairing=false;refresh();pin.setError("Check code and home Wi-Fi");});}
             }).start();return;
         }
         if(Listen.running){startService(new Intent(this,Listen.class).setAction("stop"));return;}
+        if(!SoundModel.available(this)){
+            new AlertDialog.Builder(this).setTitle("Add the sound classifier")
+                .setMessage("Download Google’s YAMNet file once, then return here to select it. Sound analysis runs on your phone.")
+                .setPositiveButton("Choose file",(d,i)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),902))
+                .setNeutralButton("Download",(d,i)->startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(
+                    "https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/audio_classification/android/lite-model_yamnet_classification_tflite_1.tflite"))))
+                .setNegativeButton("Cancel",null).show();return;
+        }
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS}:new String[]{Manifest.permission.RECORD_AUDIO},5);
         }else {

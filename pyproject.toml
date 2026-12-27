@@ -13,7 +13,7 @@ dependencies = ["pywin32>=308; sys_platform == 'win32'", "bleak>=3.1,<4", "rumps
 
 [project.optional-dependencies]
 ai = ["mcp>=2,<3"]
-pulse = ["cryptography>=46,<52", "Pillow>=11.3,<14"]
+pulse = ["cryptography>=46,<52", "Pillow>=11.3,<14", "qrcode>=8,<9"]
 tv = ["pychromecast>=14,<15", "androidtvremote2>=0.3,<0.4"]
 dev = ["pytest", "py2app; sys_platform == 'darwin'"]
 

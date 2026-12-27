@@ -95,52 +95,10 @@ Route maps load imagery from USGS and AWS. Those services can see the browser’
 
 1. Follow the [companion build guide](pulse/BUILD.md). The watch and phone projects use JDK 17 and Android SDK 36. The Mac launcher is optional.
 2. For a watch, run **Install Workout Pulse.command** in `pulse/` and choose Wi-Fi pairing. This provisions the receiver and saves its local address. Wireless debugging is only needed for setup and updates.
-3. Before building the phone app, prepare its private assets using the [Android provisioning steps](pulse/BUILD.md#android). The example below works with or without a paired watch.
-4. Start the receivers you need from `pulse/`, each in a separate terminal with the repository environment activated. Keep them running and the Mac awake.
+3. Install the signed phone app. From `pulse/` run `python host.py --address YOUR_LAN_IPV4 --pair-phone` on your computer. Open the generated PNG locally. It contains the address and public TLS certificate. Keep the separate eight-digit code private. It expires after 20 minutes.
+4. Start `python host.py` to run both receivers on the configured address. Skip this if they are already running. In Pulse Night choose **Scan receiver QR**, scan your computer’s image, check the address and enter the code. The app’s **Mac** label refers to your paired computer on all platforms. Existing installations keep their pairing.
 
-<details>
-<summary>Prepare the phone’s local pairing file</summary>
-
-Run this once from `pulse/` before building the Android companion. If the watch has already provisioned the Mac, the script uses that address. Otherwise it asks for the Mac’s private Wi-Fi IPv4 address. It creates the receiver credentials if needed and writes only the address and public certificate into the local phone build inputs.
-
-```python
-import os
-from ipaddress import IPv4Address
-from pathlib import Path
-from wifi_receiver import HOME, credentials
-
-os.umask(0o077)
-address = HOME / "address"
-host = IPv4Address(address.read_text().strip() if address.exists()
-                   else input("Mac Wi-Fi IPv4 address > ").strip())
-if not host.is_private or host.is_loopback or host.is_unspecified:
-    raise ValueError("Use the Mac's local network address")
-_, public_cert, _ = credentials(HOME)
-if not address.exists():
-    address.write_text(str(host))
-assets = Path(os.environ.get("BODYBASE_PHONE_ASSETS", Path.home() / ".bodybase/phone-assets"))
-assets.mkdir(mode=0o700, parents=True, exist_ok=True)
-with (assets / "mac.txt").open("x") as output:
-    output.write(f"{host}\n{public_cert}\n")
-```
-
-The script preserves an existing `mac.txt`. Add the separate YAMNet model from the [build guide](pulse/BUILD.md#android) before compiling. Never bundle a private key or pairing token.
-
-</details>
-
-**Watch receiver**
-
-```bash
-python wifi_receiver.py
-```
-
-**Phone receiver**
-
-```bash
-python phone_receiver.py
-```
-
-The watch receiver uses port `18772`. The phone receiver uses `18773`. For initial phone installation, run `python phone_install.py PHONE_IP` from `pulse/` on a trusted home network with the local APK prepared. Replace `PHONE_IP` with the phone’s local IPv4 address. Open the temporary address on the phone and use **Pair with Mac** with the one-time code. Do not start duplicate receivers.
+The watch uses TCP port `18772` and the phone uses `18773`. Allow them only on a trusted home network. Reserve a stable address for the computer and keep it awake. You can run just one receiver with `python wifi_receiver.py` or `python phone_receiver.py`. Avoid duplicate instances.
 
 ### At bedtime
 

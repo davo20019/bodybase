@@ -68,7 +68,7 @@ public final class Listen extends Service {
         long start=SystemClock.elapsedRealtime();
         try{
             byte[] bytes;
-            try(InputStream is=getAssets().open("yamnet.tflite");ByteArrayOutputStream os=new ByteArrayOutputStream()){
+            try(InputStream is=SoundModel.open(this);ByteArrayOutputStream os=new ByteArrayOutputStream()){
                 byte[] chunk=new byte[16384];int got;
                 while((got=is.read(chunk))!=-1)os.write(chunk,0,got);
                 bytes=os.toByteArray();

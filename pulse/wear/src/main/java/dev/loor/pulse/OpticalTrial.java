@@ -10,7 +10,7 @@ final class OpticalTrial implements DisplayManager.DisplayListener {
     static final String PERMISSION=Build.VERSION.SDK_INT<36?"android.permission.BODY_SENSORS":
         "com.samsung.android.hardware.sensormanager.permission.READ_ADDITIONAL_HEALTH_DATA";
     static boolean allowed(Context c){
-        return NightSchedule.paired(c)&&NightSchedule.allowed(c,NightSchedule.HEART)
+        return BuildConfig.HAS_SAMSUNG&&NightSchedule.paired(c)&&NightSchedule.allowed(c,NightSchedule.HEART)
             &&NightSchedule.allowed(c,PERMISSION)&&!c.getSystemService(BatteryManager.class).isCharging();
     }
     static void start(Context c){start(c,false);}

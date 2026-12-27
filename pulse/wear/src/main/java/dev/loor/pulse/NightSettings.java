@@ -75,26 +75,26 @@ public final class NightSettings extends Activity {
         }
         var p=NightSchedule.prefs(this);
         boolean enabled=NightSchedule.enabled(this);
-        button("Breathing check",this::breathing);
+        if(BuildConfig.HAS_SAMSUNG)button("Breathing check",this::breathing);
         label("Smart Night · Watch only",0xffffffff,.062f);
         if(!enabled){
-            label("Collect wrist temperature, beat intervals and motion for breathing estimates.",0xffc2d7e0,.050f);
+            label(!BuildConfig.HAS_SAMSUNG?"Collect heart rate and motion. Samsung sensors require the SDK build.":"Collect wrist temperature, beat intervals and motion for breathing estimates.",0xffc2d7e0,.050f);
             button("Enable nightly",()->{NightSchedule.configure(this,true);show();});
         }else{
             if(!NightSchedule.paired(this))label("Pair Mac first",0xffffc987,.056f);
             if(!NightSchedule.allowed(this,NightSchedule.HEART))button("Allow heart rate",()->ask(NightSchedule.HEART));
-            if(!NightSchedule.allowed(this,NightSchedule.SKIN))button("Allow temperature",()->ask(NightSchedule.SKIN));
+            if(BuildConfig.HAS_SAMSUNG&&!NightSchedule.allowed(this,NightSchedule.SKIN))button("Allow temperature",()->ask(NightSchedule.SKIN));
             if(!NightSchedule.allowed(this,NightSchedule.BACKGROUND))button("Allow background",()->ask(NightSchedule.BACKGROUND));
             if(!NightSchedule.exact(this))button("Allow alarms",()->settings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM));
             boolean ready=NightSchedule.ready(this);
             if(ready&&(!p.getBoolean("wasReady",false)||p.getLong("next",0)<=System.currentTimeMillis()))NightSchedule.plan(this,true);
             p.edit().putBoolean("wasReady",ready).apply();
             long next=p.getLong("next",0);
-            boolean all=ready&&next>0&&NightSchedule.allowed(this,NightSchedule.SKIN)&&p.getBoolean("ibi",false)&&p.getBoolean("skin",false);
+            boolean all=ready&&next>0&&(!BuildConfig.HAS_SAMSUNG||NightSchedule.allowed(this,NightSchedule.SKIN)&&p.getBoolean("ibi",false)&&p.getBoolean("skin",false));
             label(all?"Scheduled":"Setup incomplete",all?0xff83edce:0xffffc987,.06f);
             if(ready&&next>0)label("Next check · "+Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault())
                 .format(DateTimeFormatter.ofPattern("EEE h:mm a")),0xffc2d7e0,.05f);
-            if(!p.getBoolean("ibi",false)||!p.getBoolean("skin",false))
+            if(BuildConfig.HAS_SAMSUNG&&(!p.getBoolean("ibi",false)||!p.getBoolean("skin",false)))
                 button("Enable sensors",()->{p.edit().putBoolean("ibi",true).putBoolean("skin",true).apply();show();});
             if(p.contains("scheduleIssue"))label(p.getString("scheduleIssue",""),0xffffc987,.05f);
             if(!NightSchedule.allowed(this,"android.permission.POST_NOTIFICATIONS"))
@@ -102,6 +102,7 @@ public final class NightSettings extends Activity {
             button("Disable schedule",()->{NightSchedule.configure(this,false);show();});
         }
         label("Bedtime checks start at 10 PM. Night starts after two quiet, dark checks or from 11 PM when worn. After 6 AM, activity or six unlocked Pixel minutes with wrist movement can end Night. Overnight manual starts also stop by 9 AM when enabled. No microphone.",0xffc2d7e0,.049f);
+        if(!BuildConfig.HAS_SAMSUNG){button("Done",this::finish);return;}
         label("Green PPG · test only",0xff83edce,.058f);
         label("Wear snugly with screen off for 12 minutes. Two 5-minute battery checks. Raw samples sync to Mac. Overnight PPG stays off.",0xffc2d7e0,.048f);
         if(!NightSchedule.allowed(this,OpticalTrial.PERMISSION))

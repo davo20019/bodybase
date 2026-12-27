@@ -1,17 +1,28 @@
 plugins { id 'com.android.application' }
 
+
+def publicBuild = project.hasProperty('publicBuild')
+def sdkFile = file(System.getenv("BODYBASE_SENSOR_AAR") ?: "libs/samsung-health-sensor-api-1.4.1.aar")
+def hasSamsung = !publicBuild && sdkFile.isFile()
+if (!publicBuild && System.getenv('BODYBASE_SENSOR_AAR') && !hasSamsung) {
+    throw new GradleException('Missing configured Samsung AAR')
+}
+
 android {
+    buildFeatures { buildConfig true }
+    sourceSets.main.java.srcDir(hasSamsung ? 'src/samsung/java' : 'src/community/java')
+
     namespace 'dev.loor.pulse'
     compileSdk 36
     defaultConfig {
+        buildConfigField "boolean", "HAS_SAMSUNG", hasSamsung.toString()
         applicationId 'dev.loor.pulse'
         minSdk 33
         targetSdk 36
-        versionCode 20
-        versionName '2.7.0'
+        versionCode 21
+        versionName '2.7.1'
     }
-    // Private, non-debuggable local build, updateable with this Mac's SDK key.
-    buildTypes { release { signingConfig signingConfigs.debug } }
+    buildTypes { release { if (!publicBuild && project.hasProperty("localSigning")) signingConfig signingConfigs.debug } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -20,5 +31,5 @@ android {
 
 dependencies {
     // Samsung licenses this dependency separately. Do not commit or publish the AAR.
-    implementation files(System.getenv("BODYBASE_SENSOR_AAR") ?: "libs/samsung-health-sensor-api-1.4.1.aar")
+    if (hasSamsung) implementation files(sdkFile)
 }

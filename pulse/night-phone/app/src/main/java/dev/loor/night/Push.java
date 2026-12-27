@@ -19,7 +19,7 @@ final class Push {
     static volatile long synced;
     static File out(Context c){return c.getDir("queue",0);}
     static SSLContext context(String cert) throws Exception {
-        // Trust only this Mac's certificate, provisioned via the authenticated ADB channel.
+        // Trust only this Mac's certificate, scanned in person by the user.
         KeyStore roots = KeyStore.getInstance(KeyStore.getDefaultType());
         roots.load(null);
         roots.setCertificateEntry("receiver",CertificateFactory.getInstance("X.509").generateCertificate(
@@ -42,9 +42,10 @@ final class Push {
         Files.move(temp.toPath(),new File(root,name+".json").toPath(),StandardCopyOption.ATOMIC_MOVE);
         sync(c);
     }
-    static void pair(Context c,String code) throws Exception {
-        String host,cert;
-        try(BufferedReader in=new BufferedReader(new InputStreamReader(c.getAssets().open("mac.txt")))){host=in.readLine();cert=in.readLine();}
+    static void pair(Context c,String code,String descriptor) throws Exception {
+        ReceiverCode receiver=ReceiverCode.parse(descriptor);
+        String host=receiver.host(),cert=receiver.cert();
+        if(c.getSharedPreferences("mac",0).contains("token"))throw new IOException();
         try(Socket raw=new Socket()){
             raw.connect(new InetSocketAddress(host,18773),3500);raw.setSoTimeout(6000);
             try(SSLSocket s=(SSLSocket)context(cert).getSocketFactory().createSocket(raw,"pulse.local",18773,true)){
