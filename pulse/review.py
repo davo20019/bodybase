@@ -263,7 +263,7 @@ if __name__=='__main__':
             http.shutdown()
         threading.Thread(target=parent_closed,daemon=True).start()
     else:
-        print('Opening your private review on this Mac. Press Ctrl-C here to close the server.')
+        print('Opening your private review on this computer. Press Ctrl-C here to close the server.')
         webbrowser.open(url+('morning' if '--morning' in sys.argv else ''))
     try:
         http.serve_forever()

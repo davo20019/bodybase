@@ -23,7 +23,8 @@ class GlucoseTests(unittest.TestCase):
             save(self.root, row)
             file = self.dir / (str(row['at']) + '.json')
             self.assertEqual(json.loads(file.read_bytes()), row)
-            self.assertEqual(file.stat().st_mode & 0o077, 0)
+            if os.name != "nt":
+                self.assertEqual(file.stat().st_mode & 0o077, 0)
 
     def test_reject_invalid(self):
         for change in [dict(mg_dl=v) for v in [9,601,106.0,True,'106',None]] + [

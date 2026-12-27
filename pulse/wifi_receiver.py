@@ -1,4 +1,5 @@
 """Workout Pulse receiver. Authenticated local TLS, latest automatic workout pulse only."""
+from pulse_insights.platform_io import sync_dir
 import argparse
 import hashlib
 import uuid
@@ -17,7 +18,9 @@ from oxygen_data import store_spot
 import zlib
 import time
 
-HOME = Path.home() / 'Library/Application Support/Workout Pulse'
+from pulse_insights.platform_io import data_path, private_dir
+
+HOME = data_path('pulse')
 PORT = 18772
 
 
@@ -25,7 +28,7 @@ def credentials(home):
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization as ser
     from cryptography.hazmat.primitives.asymmetric import ec
-    home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private_dir(home)
     pem = home / 'receiver.pem'
     secret = home / 'watch.token'
     if not pem.exists():
@@ -127,11 +130,7 @@ def already_stored(home, line):
     meta,_ = archive.decode(blob)
     if meta['session'] != sid or meta['part'] != 0 or not meta.get('final') or meta['mode'] != 'research':
         return False
-    fd = os.open(folder, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    sync_dir(folder)
     return True
 
 

@@ -1,4 +1,5 @@
 """Private receiver, review and time alignment using generated inputs only."""
+import os
 import base64
 import concurrent.futures
 import io
@@ -34,7 +35,8 @@ class MealTests(unittest.TestCase):
             list(pool.map(lambda _:save(self.home,self.doc),range(10)))
         self.assertEqual(list(self.dest.parent.iterdir()), [self.dest])
         for p in self.dest.iterdir():
-            self.assertEqual(p.stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":
+                self.assertEqual(p.stat().st_mode & 0o777, 0o600)
         self.assertNotIn(b'strip me',(self.dest/'photo.jpg').read_bytes())
         with self.assertRaises(ValueError):
             save(self.home,dict(self.doc,note='changed'))

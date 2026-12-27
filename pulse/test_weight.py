@@ -24,7 +24,8 @@ class ScaleTests(unittest.TestCase):
             self.assertEqual(tmp.suffix,'.tmp')
             self.assertEqual(tmp.parent,dst.parent)
             self.assertEqual(dst,self.target)
-        self.assertEqual(self.target.stat().st_mode & 0o777,0o600)
+        if os.name != "nt":
+            self.assertEqual(self.target.stat().st_mode & 0o777,0o600)
         with self.assertRaises(ValueError):
             save(self.root,dict(self.data, kg=81))
         self.assertEqual(list(self.target.parent.iterdir()),[self.target])

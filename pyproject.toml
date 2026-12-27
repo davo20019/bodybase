@@ -9,7 +9,7 @@ description = "Automatic, read-only workout logging for Bluetooth bikes and trea
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["bleak>=3.1,<4", "rumps>=0.4; sys_platform == 'darwin'"]
+dependencies = ["pywin32>=308; sys_platform == 'win32'", "bleak>=3.1,<4", "rumps>=0.4; sys_platform == 'darwin'"]
 
 [project.optional-dependencies]
 ai = ["mcp>=2,<3"]

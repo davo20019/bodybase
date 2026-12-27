@@ -1,4 +1,5 @@
 """Samsung Health oxygen points. Preserve exact event times, never fill gaps."""
+from pulse_insights.platform_io import sync_dir
 from pathlib import Path
 from bisect import bisect_left
 from datetime import datetime,timezone
@@ -30,9 +31,7 @@ def store_spot(root,body):
         try:os.link(f.name,dst)
         except FileExistsError:
             if json.loads(dst.read_bytes())!=doc:raise ValueError('Conflicting reading')
-        fd=os.open(folder,os.O_RDONLY)
-        try:os.fsync(fd)
-        finally:os.close(fd)
+        sync_dir(folder)
     finally:Path(f.name).unlink(missing_ok=True)
 
 
@@ -67,9 +66,7 @@ def store_oxygen(root,doc):
         if dst.exists() and json.loads(dst.read_bytes())['end']>doc['end']:
             raise ValueError('Older preview')
         os.replace(f.name,dst)
-        fd=os.open(folder,os.O_RDONLY)
-        try:os.fsync(fd)
-        finally:os.close(fd)
+        sync_dir(folder)
     finally:
         if os.path.exists(f.name):os.unlink(f.name)
 

@@ -1,3 +1,4 @@
+import os
 import json
 import tempfile
 from pathlib import Path
@@ -31,7 +32,8 @@ class BodyTests(TestCase):
         self.assertEqual((r['resistance_1'],r['resistance_2']),(505,503))
         self.assertNotIn('fat_pct',r)
         scale.save_profile(self.root,self.profile)
-        self.assertEqual((self.root/scale.PROFILE).stat().st_mode & 0o777,0o600)
+        if os.name != "nt":
+            self.assertEqual((self.root/scale.PROFILE).stat().st_mode & 0o777,0o600)
         row,=scale.history(self.root)['rows']
         self.assertEqual(row['bmi'],24.9)
         self.assertAlmostEqual(row['fat_pct'],18.6,delta=0.2)

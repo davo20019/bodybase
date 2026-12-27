@@ -1,3 +1,4 @@
+import os
 import copy
 import json
 import tempfile
@@ -42,7 +43,8 @@ class AirTests(unittest.TestCase):
         self.assertEqual((row["ahi"],row["leak_median_l_min"],row["leak_p95_l_min"]),(2.45,0,7.2))
         files=list((self.home/"cpap-summaries").glob("*.json"))
         self.assertEqual(len(files),2)
-        self.assertFalse(any(f.stat().st_mode&0o077 for f in files))
+        if os.name != "nt":
+            self.assertFalse(any(f.stat().st_mode&0o077 for f in files))
         for bad in [[day,day],[dict(day,minutes=False)],[dict(day,leak50_cls=15,leak95_cls=1)],
                     [dict(day,end=end+5)],[dict(day,mask_score=10)],[dict(day,ahi_x100=-1)]]:
             with self.assertRaises(ValueError):
@@ -53,7 +55,8 @@ class AirTests(unittest.TestCase):
         save(self.home,self.doc)
         f, = (self.home/'cpap').glob('*')
         self.assertEqual(json.loads(f.read_bytes()),self.doc)
-        self.assertEqual(f.stat().st_mode&0o077,0)
+        if os.name != "nt":
+            self.assertEqual(f.stat().st_mode&0o077,0)
         r, = cpap.recent(self.home)
         self.assertEqual(r['signals'],['Flow','Mask pressure'])
         self.assertFalse(r['clock_warning'] or r['gaps'])

@@ -1,6 +1,4 @@
 """Where data lives, and which machines to watch."""
-import os
-import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -60,14 +58,8 @@ class Config:
 
 
 def data_dir():
-    if custom := os.environ.get("WORKOUT_TRACKER_HOME"):
-        path = Path(custom)
-    elif sys.platform == "darwin":
-        path = Path.home() / "Library/Application Support/Workout Tracker"
-    else:
-        path = Path.home() / ".local/share/workout-tracker"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    from pulse_insights.platform_io import data_path, private_dir
+    return private_dir(data_path("tracker"))
 
 
 def load(path=None):

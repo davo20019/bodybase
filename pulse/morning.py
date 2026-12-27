@@ -2,7 +2,8 @@
 from pathlib import Path
 from datetime import datetime
 from bisect import bisect_left
-import os, json, tempfile, statistics, subprocess, sys, hashlib, fcntl, time
+import os, json, tempfile, statistics, subprocess, sys, hashlib, time
+from pulse_insights.platform_io import lock as acquire_lock
 import pulse_insights
 from pulse_insights import air_summary
 import cpap
@@ -326,7 +327,7 @@ def generate(home=HOME,notify=False,force=False):
     out=home/'reports'
     out.mkdir(exist_ok=True,parents=True,mode=0o700)
     with (out/'.morning.lock').open('a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
+        acquire_lock(lock)
         paths=[home/'cpap-summaries',Path(air_summary.__file__),home/'cpap',Path(cpap.__file__),Path(pulse_insights.__file__),Path(__file__),Path(__file__).with_name("night_signals.py"),Path(__file__).with_name("wrist_timing.py"),Path(__file__).with_name("optical_rate.py"),Path(__file__).with_name("breath_compare.py"),home/'breath-checks',Path(__file__).with_name("pulse_data.py"),Path(__file__).with_name("oxygen_data.py"),TEMPLATE,home/'observations',home/'benchmarks',home/'sessions',home/'health',home/'oxygen',home/'awake',
             *(home/'sessions').glob('*'),*(home/'sound').glob('*')]
         stamp=hashlib.sha256(str([(p.name,p.stat().st_mtime_ns) for p in paths if p.exists()]).encode()).hexdigest()
@@ -373,7 +374,7 @@ def generate(home=HOME,notify=False,force=False):
                 if day==max(nights):
                     latest=out/'latest.html'
                     if not latest.exists() or latest.read_text()!=page:save(latest,page)
-                    if new and notify and d['final']:
+                    if new and notify and d['final'] and sys.platform=='darwin':
                         subprocess.run(['/usr/bin/osascript','-e','display notification "Your morning review is ready." with title "Workout Pulse"'],check=False)
         # Only aggregate fields are needed to navigate between reports.
         summary=[]

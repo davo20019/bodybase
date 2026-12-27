@@ -51,7 +51,7 @@ section{border-radius:22px;background:#142233;padding:4px 20px;margin-top:28px}
         while time.time()<float(expiry):srv.handle_request()
     if private.read_text().split()[0]==key:
         private.unlink()
-        subprocess.run(['/bin/launchctl','remove','dev.loor.pulse.update'])
+        if sys.platform=='darwin':subprocess.run(['/bin/launchctl','remove','dev.loor.pulse.update'])
 
 if __name__=='__main__':
     if '--issue' in sys.argv:

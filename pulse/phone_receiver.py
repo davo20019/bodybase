@@ -1,4 +1,5 @@
 """Paired TLS receiver for scores, optional replay audio and health snapshots."""
+from pulse_insights.platform_io import sync_dir
 import replay
 from pulse_insights import meal_store
 from pressure import store_pressure
@@ -74,9 +75,7 @@ def save(root, data):
         try:os.link(f.name,dst)
         except FileExistsError:
             if dst.read_bytes()!=body:raise ValueError
-        fd=os.open(folder,os.O_RDONLY)
-        try:os.fsync(fd)
-        finally:os.close(fd)
+        sync_dir(folder)
     finally:os.unlink(f.name)
 
 def issue(root):

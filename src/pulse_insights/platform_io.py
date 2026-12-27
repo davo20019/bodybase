@@ -1,0 +1,115 @@
+"""Host-specific storage for the tracker, receivers, browser UI and MCP."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import sys
+
+
+def data_path(component):
+    name = {'pulse': 'Workout Pulse', 'tracker': 'Workout Tracker'}[component]
+    override = os.environ.get('BODYBASE_PULSE_HOME' if component == 'pulse' else 'WORKOUT_TRACKER_HOME')
+    if override:
+        return Path(override).expanduser()
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library/Application Support' / name
+    if sys.platform == 'win32':
+        return Path(os.environ.get('LOCALAPPDATA') or Path.home()/'AppData/Local') / 'Bodybase' / name
+    root = os.environ.get('XDG_DATA_HOME')
+    return (Path(root) if root and Path(root).is_absolute() else Path.home()/'.local/share') / name.lower().replace(' ', '-')
+
+
+def private_dir(path):
+    # Python 3.13+ creates the Windows directory with a user/admin-only ACL.
+    if os.name == 'nt' and sys.version_info < (3, 13):
+        raise RuntimeError('Use Python 3.13 or later for private storage on Windows')
+    if is_link(path):
+        raise ValueError('Use a private data folder, not a link')
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return path
+
+
+def is_link(path):
+    return path.is_symlink() or getattr(path, 'is_junction', lambda: False)()
+
+
+def sync_dir(path):
+    # Windows cannot fsync a directory via os.open. Writers flush the file
+    # before the same-directory atomic rename on every platform.
+    if os.name == 'nt':
+        return
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def lock(file, *, wait=True):
+    """Hold until the handle closes. Lock the same byte in every process."""
+    if os.name == 'nt':
+        import msvcrt
+        file.seek(0)
+        try:
+            msvcrt.locking(file.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
+        except OSError as exc:
+            raise BlockingIOError('Lock unavailable') from exc
+    else:
+        import fcntl
+        fcntl.flock(file, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+
+
+@contextmanager
+def lock_directory(path):
+    if is_link(path):
+        raise ValueError('Linked directory')
+    if os.name == 'nt':
+        marker = path/'.bodybase.lock'
+        if is_link(marker):
+            raise ValueError('Linked lock')
+        with marker.open('a+b') as handle:
+            lock(handle)
+            yield
+    else:
+        import fcntl
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
+
+
+def open_photo(path):
+    if is_link(path):
+        raise ValueError('Linked photo')
+    if os.name == 'nt':
+        # Verify the handle still refers to the regular file we checked.
+        before = path.lstat()
+        handle = path.open('rb')
+        if not os.path.samestat(before, os.fstat(handle.fileno())):
+            handle.close()
+            raise ValueError('Photo changed')
+        return handle
+    return os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb')
+
+
+def private_file(path):
+    if is_link(path) or not path.is_file():
+        return False
+    if os.name != 'nt':
+        return not path.stat().st_mode & 0o077
+    # Windows st_mode does not represent permissions. Reject broader grants.
+    import win32api
+    import win32security as sec
+    import win32con
+    token = sec.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
+    allowed = {sec.ConvertSidToStringSid(sec.GetTokenInformation(token, sec.TokenUser)[0]),
+               'S-1-5-18', 'S-1-5-32-544'}  # SYSTEM, Administrators
+    acl = sec.GetFileSecurity(str(path), sec.DACL_SECURITY_INFORMATION).GetSecurityDescriptorDacl()
+    if acl is None:
+        return False
+    for i in range(acl.GetAceCount()):
+        header, _, sid = acl.GetAce(i)
+        if header[0] != sec.ACCESS_DENIED_ACE_TYPE and sec.ConvertSidToStringSid(sid) not in allowed:
+            return False
+    return True

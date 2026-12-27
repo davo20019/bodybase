@@ -1,3 +1,4 @@
+import os
 import asyncio
 import base64
 import hashlib
@@ -93,7 +94,8 @@ class WorkoutTests(unittest.IsolatedAsyncioTestCase):
         await send(now-150,76)
         self.assertNotEqual(self.live.stat().st_ino,inode)
         await send(now-500,82)
-        self.assertEqual(self.live.stat().st_mode&0o777,0o600)
+        if os.name != "nt":
+            self.assertEqual(self.live.stat().st_mode&0o777,0o600)
         self.assertEqual(json.loads(self.live.read_bytes()),dict(kind='live-pulse-v1',at=now-150,bpm=76))
         self.assertEqual(list(self.home.iterdir()),[self.live])
 

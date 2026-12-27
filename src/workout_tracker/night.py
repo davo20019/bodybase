@@ -102,7 +102,7 @@ def _ring(home, start, end):
 
 
 def _clock(t):
-    return datetime.fromtimestamp(t).strftime("%-I:%M %p")
+    return datetime.fromtimestamp(t).strftime("%I:%M %p").lstrip("0")
 
 
 def _analyze(session, base):

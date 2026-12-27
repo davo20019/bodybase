@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 from uuid import UUID
 
 from morning import generate, with_baseline, TEMPLATE
@@ -15,7 +16,7 @@ HERE = Path(__file__).parent
 
 def receiver_status(home):
     def running(name):
-        if home != HOME:
+        if home != HOME or sys.platform != 'darwin':
             return None
         try:
             check = subprocess.run(['/bin/launchctl', 'list', 'dev.loor.pulse.' + name],

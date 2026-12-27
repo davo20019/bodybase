@@ -10,6 +10,7 @@ import secrets
 import tempfile
 import time
 
+from .platform_io import lock_directory, open_photo, sync_dir as durable
 from .meals import folder, read, NUTRIENTS
 
 LEASE_SECONDS = 600
@@ -44,14 +45,6 @@ def validated(result):
     return result
 
 
-def durable(path):
-    fd = os.open(path, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
 def write(path, data):
     if not isinstance(data, bytes):
         data = json.dumps(data, allow_nan=False).encode()
@@ -61,6 +54,7 @@ def write(path, data):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
+            f.close()
             os.replace(tmp,path)
             durable(path.parent)
         finally:
@@ -121,17 +115,10 @@ def metadata(path):
 
 @contextmanager
 def exclusive(home, key):
-    # Dashboard edits and independent stdio processes lock the same immutable
-    # directory inode. Replacing a JSON file never releases this lock.
-    import fcntl
     path = folder(home,key)
-    fd = os.open(path,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        fcntl.flock(fd,fcntl.LOCK_EX)
+    with lock_directory(path):
         metadata(path)
         yield path
-    finally:
-        os.close(fd)
 
 
 def review(home, doc):
@@ -203,7 +190,7 @@ def release(home, key, token):
 def photo(home, key, token):
     with exclusive(home,key) as path:
         require_claim(path,token)
-        with os.fdopen(os.open(path/'photo.jpg',os.O_RDONLY | os.O_NOFOLLOW),'rb') as f:
+        with open_photo(path/'photo.jpg') as f:
             raw = f.read(6_000_001)
         if len(raw)>6_000_000 or not raw.startswith(b'\xff\xd8') or not raw.endswith(b'\xff\xd9'):
             raise ValueError

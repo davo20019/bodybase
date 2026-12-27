@@ -3,7 +3,7 @@ No source, config, executable or launch agent in the other project is changed.
 """
 import asyncio
 from dataclasses import replace
-import fcntl
+from pulse_insights.platform_io import lock as acquire_lock
 import os
 import socket
 import sys
@@ -36,7 +36,7 @@ def main():
     address = (HOME/'address').read_text().strip()
     with (config.data_dir()/'tracker.lock').open('a') as lock:
         try:
-            fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
+            acquire_lock(lock, wait=False)
         except BlockingIOError:
             sys.exit("Workout Tracker is already open. Quit it between workouts, then try again.")
         with socket.socket() as probe:

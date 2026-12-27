@@ -1,4 +1,5 @@
 """Encrypted, expiring 16 kHz mono recordings. No plaintext audio files."""
+from pulse_insights.platform_io import sync_dir, private_file
 import base64
 import io
 import os
@@ -33,9 +34,7 @@ def commit(path,data):
     try:
         try:os.link(f.name,path)
         except FileExistsError:return False
-        fd=os.open(path.parent,os.O_RDONLY)
-        try:os.fsync(fd)
-        finally:os.close(fd)
+        sync_dir(path.parent)
         return True
     finally:os.unlink(f.name)
 
@@ -46,7 +45,7 @@ def cipher(home,create=False):
         if next((home/'audio').glob('*/*.enc'),None) is not None and not key.exists():
             raise ValueError('Missing audio key')
         commit(key,AESGCM.generate_key(bit_length=256))
-    if key.is_symlink() or key.stat().st_mode&0o077:raise ValueError('Unsafe audio key')
+    if not private_file(key):raise ValueError('Unsafe audio key')
     return AESGCM(key.read_bytes())
 
 def decrypt(aes,path):

@@ -1,3 +1,4 @@
+import os
 import asyncio
 import json
 import time
@@ -50,7 +51,8 @@ def test_needs_the_password(store, tmp_path, monkeypatch):
     body = {"sleep": [night(time.time())]}
     assert [send(body), send(body, **{"X-Workout-Token": "guess"}), send({"sleep": [{}]}, **good), send(body, **good)] \
         == [403, 403, 400, 200]
-    assert (tmp_path / "home/health-token").stat().st_mode & 0o077 == 0
+    if os.name != "nt":
+        assert (tmp_path / "home/health-token").stat().st_mode & 0o077 == 0
     server.shutdown()
 
 

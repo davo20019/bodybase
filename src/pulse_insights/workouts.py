@@ -9,7 +9,10 @@ from statistics import median
 
 
 def default_db(home):
-    return Path(os.environ.get('WORKOUT_TRACKER_HOME',home.parent/'Workout Tracker'))/'workouts.db'
+    from .platform_io import data_path
+    if home == data_path('pulse') or os.environ.get('WORKOUT_TRACKER_HOME'):
+        return data_path('tracker')/'workouts.db'
+    return home.parent/'Workout Tracker'/'workouts.db'
 
 
 def pulse_drop(samples,end):

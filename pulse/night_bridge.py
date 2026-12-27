@@ -1,4 +1,5 @@
 """Authenticated phone requests. Store summaries locally, never raw audio."""
+from pulse_insights.platform_io import sync_dir
 import hashlib, hmac, json, math, os, re, tempfile, time
 from pathlib import Path
 
@@ -22,9 +23,7 @@ def snapshot(home, name, doc):
         os.fsync(f.fileno())
     try:
         os.replace(f.name,dst)
-        fd=os.open(folder,os.O_RDONLY)
-        try: os.fsync(fd)
-        finally: os.close(fd)
+        sync_dir(folder)
     finally: Path(f.name).unlink(missing_ok=True)
 
 def save_health(home,d):

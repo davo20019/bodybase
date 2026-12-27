@@ -12,7 +12,9 @@ def clock(seconds):
 
 
 def line(w):
-    parts = [f"{time.strftime('%a %b %-d %-I:%M %p', time.localtime(w['started_at']))}  {ICON[w['kind']]} {clock(w['moving_s'])}",
+    start = time.localtime(w['started_at'])
+    when = time.strftime('%a %b',start) + f' {start.tm_mday} ' + time.strftime('%I:%M %p',start).lstrip('0')
+    parts = [f"{when}  {ICON[w['kind']]} {clock(w['moving_s'])}",
              f"{w['distance_m'] / 1000 / KM_PER_MILE:.2f} mi"]
     if w["avg_power_w"] is not None:
         parts.append(f"{w['avg_power_w']:.0f} W avg")

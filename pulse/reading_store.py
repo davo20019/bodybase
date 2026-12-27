@@ -1,4 +1,5 @@
 """Atomic owner-only files shared by the cuff and glucose receiver."""
+from pulse_insights.platform_io import sync_dir
 import json
 import os
 import tempfile
@@ -43,8 +44,4 @@ def store_reading(folder, record, *, allow_mark=False):
                     os.replace(tmp, target)
                 finally:
                     tmp.unlink(missing_ok=True)
-        fd = os.open(folder, os.O_RDONLY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        sync_dir(folder)

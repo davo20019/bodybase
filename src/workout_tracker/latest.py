@@ -8,10 +8,11 @@ AGAIN = 1800  # seconds; the same weight again this soon is the same weigh-in
 
 def _at(ms):
     t = datetime.fromtimestamp(ms / 1000)
-    clock, today = t.strftime("%-I:%M %p"), datetime.now()
+    clock, today = t.strftime("%I:%M %p").lstrip("0"), datetime.now()
     if t.date() == today.date():
         return f"at {clock}"
-    return f"on {t.strftime('%b %-d' if t.year == today.year else '%b %-d, %Y')} at {clock}"
+    day = f"{t:%b} {t.day}" + ("" if t.year == today.year else f", {t.year}")
+    return f"on {day} at {clock}"
 
 
 def blood_sugar():

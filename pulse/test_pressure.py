@@ -1,4 +1,5 @@
 """Synthetic data only. Exercise the paired receiver's storage and acknowledgement boundaries."""
+import os
 import asyncio
 import base64
 import concurrent.futures
@@ -41,8 +42,10 @@ class PressureTests(unittest.IsolatedAsyncioTestCase):
         target=self.folder/f"{self.item['at']}.json"
         self.assertEqual(list(self.folder.iterdir()),[target])
         self.assertEqual(json.loads(target.read_bytes()),self.item)
-        self.assertEqual(target.stat().st_mode & 0o777,0o600)
-        self.assertEqual(self.folder.stat().st_mode & 0o777,0o700)
+        if os.name != "nt":
+            self.assertEqual(target.stat().st_mode & 0o777,0o600)
+        if os.name != "nt":
+            self.assertEqual(self.folder.stat().st_mode & 0o777,0o700)
 
     def test_failed_rename(self):
         with patch('reading_store.os.replace',side_effect=OSError):

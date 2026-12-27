@@ -1,3 +1,4 @@
+import os
 import gzip, json, math, random, tempfile, unittest
 from pathlib import Path
 from test_optical_rate import breath_fixture
@@ -47,7 +48,8 @@ class ComparisonTests(unittest.TestCase):
                 self.assertEqual([m[k]['rate'] for k in ['camera','mic','ppg','motion']],[12+i*3,13+i*3,12+i*3,None])
                 self.assertEqual((m['accepted'],m['spread']),(3,1))
             self.assertEqual(data,analyze(home,home/'sessions'/sid,{})['extras']['optical']['comparison'])
-            self.assertEqual((home/'breath-checks'/(KEY+'.json')).stat().st_mode&0o777,0o600)
+            if os.name != "nt":
+                self.assertEqual((home/'breath-checks'/(KEY+'.json')).stat().st_mode&0o777,0o600)
             with self.assertRaises(ValueError):save(home,signals(2500))
     def test_validation(self):
         with tempfile.TemporaryDirectory() as temp:

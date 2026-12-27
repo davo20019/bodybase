@@ -12,7 +12,9 @@ from pathlib import Path
 
 from .config import data_dir
 
-FOLDER = Path.home() / "Library/Application Support/Workout Pulse/sessions"
+from pulse_insights.platform_io import data_path
+
+FOLDER = data_path("pulse") / "sessions"
 HEART, ACCELEROMETER, LIGHT, OFF_BODY = 21, 1, 5, 34  # Android sensor types
 VERSION = 1  # of the cached summaries
 LIVE = FOLDER.parent / "live-pulse.json"  # the newest heart rate the watch sent over Wi-Fi during a workout

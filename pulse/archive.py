@@ -1,4 +1,5 @@
 """Private, append-only gzip chunks. Ack only after durable storage."""
+from pulse_insights.platform_io import sync_dir
 import gzip
 import json
 import os
@@ -38,11 +39,7 @@ def store(base,blob):
         os.fsync(f.fileno())
     try:
         os.replace(f.name,dst)
-        fd=os.open(folder,os.O_RDONLY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        sync_dir(folder)
     finally:
         Path(f.name).unlink(missing_ok=True)
 
