@@ -43,7 +43,7 @@
 <p>Watch batches normally arrive every 30 minutes during Night and when you stop. Pixel health imports can arrive later. These timestamps show deliveries, not current device connections.</p><div id="soundSlot"></div></article></section>
 <section id="meals" hidden>
 <article id="mealEmpty" hidden><h2>Log your first meal</h2>
-<p>On your Pixel, open BodyReadout → Health data → Meal photo. Take a photo or choose one, confirm the first bite time and save. It will appear here after Wi-Fi sync.</p></article>
+<p>On your Pixel, open BodyReadout → Log a meal. Take a photo or choose one, confirm the first bite time and save. It will appear here after Wi-Fi sync.</p></article>
 <div id="mealDetail" hidden>
 <div class="row"><select id="mealList" aria-label="Choose meal"></select><small id="mealCount"></small></div>
 <article>
@@ -67,6 +67,17 @@
 </article></div>
 <p id="mealError" role="status"></p>
 </section>
+<section id="phone" hidden>
+<p id="phoneError" role="status"></p>
+<article id="phoneEmpty" hidden><h2>Phone use is off</h2>
+<p>On your phone, open BodyReadout → Settings → Phone use and turn it on.</p></article>
+<div id="phoneDetail" hidden>
+<article><h2>Time on your phone</h2><p id="phoneAverage"></p><div id="phoneDays"></div></article>
+<article><h2 id="phoneDay"></h2><p id="phoneTotal"></p><div class="scroll"><table><thead><tr><th>App</th><th>Time</th></tr></thead><tbody id="phoneApps"></tbody></table></div></article>
+<article><h2>Before and during sleep</h2><p>Sleep times come from your watch. A pattern here does not show a cause.</p>
+<p id="phoneNightEmpty">Nights appear once both your sleep and your phone use have arrived.</p>
+<div class="scroll" id="phoneNightTable"><table><thead><tr><th>Woke on</th><th>Asleep</th><th>Hour before</th><th>Apps before</th><th>During sleep</th></tr></thead><tbody id="phoneNights"></tbody></table></div></article>
+</div></section>
 <section id="composition" hidden>
 <div class="row"><select id="weighDate" aria-label="Select weigh-in"></select>
 <button id="bodySetup">Set up estimates</button></div>

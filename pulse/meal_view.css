@@ -18,3 +18,8 @@
 #mealFields label:nth-child(-n+3){grid-column:1/-1}
 #mealFields input{color:var(--ink);width:100%}
 @media(max-width:800px){.mealSplit{grid-template-columns:1fr}.mealNumbers>div{padding:10px 6px}}
+#phoneDays{display:grid;gap:4px;margin-top:12px}
+#phoneDays button{display:grid;grid-template-columns:130px 1fr 110px;gap:12px;align-items:center;text-align:left;background:transparent;border-color:transparent;color:var(--ink)}
+#phoneDays button[aria-pressed=true]{background:#183838;border-color:#304358}
+#phoneDays button span:last-child{text-align:right}
+#phoneDays i{display:block;height:12px;border-radius:3px;background:var(--mint)}

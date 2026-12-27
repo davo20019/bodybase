@@ -6,6 +6,8 @@ import json
 import scale_data
 import cpap
 from pulse_insights import meals, meal_store, air_summary
+from pulse_insights.workouts import default_db
+from bodyreadout import phone_use
 import math
 import zlib
 import os
@@ -198,6 +200,8 @@ def server(home=HOME):
                         if path.is_symlink():raise ValueError
                         return self.reply(path.read_bytes(),jpeg=True)
                     except (OSError,ValueError):return self.reply({},404)
+                if self.path==prefix+'phone-data':
+                    return self.reply(phone_use.report(30,home,default_db(home) if home==HOME else home/'workouts.db'))
                 if self.path==prefix+'body-data':return self.reply(scale_data.history(home))
                 if self.path==prefix+'ecg-list':return self.reply(ecg_index(home))
                 if self.path.startswith(prefix+'lab/'):

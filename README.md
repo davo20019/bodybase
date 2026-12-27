@@ -197,6 +197,7 @@ claude mcp add --scope user bodyreadout -- "$PWD/.venv/bin/bodyreadout" mcp
 | How do my nights compare? | `compare_nights`, `pulse_nights`, `pulse_trends`, `sleep_and_recovery` |
 | Which parts of a recording have usable data? | `watch_recordings`, `watch_minutes`, `watch_raw` |
 | Which glucose readings line up with a meal? | `meal_glucose` returns food, estimated nutrients and matched readings. It excludes images and private notes. |
+| Do I sleep differently after using my phone late? | `phone_use` returns time by day and app, unlocks, and use before and during measured sleep. Empty unless you turned it on. |
 | How are my home measurements trending? | `blood_pressure`, `blood_sugar`, `body_weight` |
 
 `pulse_nights` and `pulse_trends` read the Mac’s generated summary index. Refresh the report if their results are stale. `sleep_and_recovery` reads separately imported sleep and recovery records. The optional [Health Connect to Webhook](https://github.com/mcnaveen/health-connect-webhook) integration uses `bodyreadout sleep-setup`. Keep the printed token private.
@@ -221,7 +222,7 @@ Replace the path in your private client configuration. The `read_only_tools` lis
 command = "/absolute/path/to/bodyreadout/.venv/bin/bodyreadout"
 args = ["mcp"]
 watch = ["bodyreadout://arrivals"]
-read_only_tools = ["live_workout", "training_summary", "list_workouts", "workout_minutes", "workout_recovery", "compare_nights", "pulse_nights", "pulse_trends", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "blood_pressure", "blood_sugar", "body_weight"]
+read_only_tools = ["live_workout", "training_summary", "list_workouts", "workout_minutes", "workout_recovery", "compare_nights", "pulse_nights", "pulse_trends", "sleep_and_recovery", "watch_recordings", "watch_minutes", "watch_raw", "blood_pressure", "blood_sugar", "body_weight", "phone_use"]
 ```
 
 </details>

@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id)
 const icons={
  meals:'M4 3v5q0 3 3 3t3-3V3 M7 3v18 M18 3q-5 2-4 10h4 M18 3v18',
  composition:'M6 3H18Q21 3 21 6V18Q21 21 18 21H6Q3 21 3 18V6Q3 3 6 3Z M7 8Q12 4 17 8L15 12H9Z M12 12L13 9',
+ phone:'M8 2H16Q18 2 18 4V20Q18 22 16 22H8Q6 22 6 20V4Q6 2 8 2Z M10 18H14',
  overview:'M3 4h7v7H3z M14 4h7v5h-7z M3 15h7v6H3z M14 13h7v8h-7z',
  timeline:'M2 12h5l3-8 4 16 3-8h5',
  trends:'M3 20V4 M3 20h18 M6 15l5-6 4 3 6-8 M16 4h5v5',
@@ -34,6 +35,7 @@ const views={
  archive:['Recordings','Explore watch sessions, audio clips and oxygen imports.'],
  meals:['Meals','Review meals alongside glucose readings from your meter and manual entries.'],
  composition:['Body composition','RENPHO ES-CS20M  ·  Measurements from the scale and estimates calculated on this Mac.'],
+ phone:['Phone use','See how phone time lines up with your sleep.'],
  ecg:['ECG research','Watch recordings · Signal quality and beat timing for research only.'],
  journal:['Journal','Add notes or reopen an entry by selecting its wake date.'],
  devices:['Devices','Check the Mac receivers and the last files delivered by each device.']
@@ -109,7 +111,7 @@ function route(){
  $('report').querySelector('.cols').hidden=!quality
  $('baseline').hidden=view!=='trends'||!night||night.phoneOnly||at<0
  $('edit').hidden=!(quality&&night?.final)
- for(const name of ['devices','trends','archive','journal','ecg','meals','composition'])$(name).hidden=view!==name
+ for(const name of ['devices','trends','archive','journal','ecg','meals','phone','composition'])$(name).hidden=view!==name
  if(!timeline){document.dispatchEvent(new Event('stop-replay'))}
  if(innerWidth<991)$('nav').querySelector('[aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
  if(overview&&night)lake()
@@ -118,6 +120,7 @@ function route(){
  if(['archive','journal'].includes(view))document.dispatchEvent(new Event('archive-visible'))
  if(view==='ecg' && typeof ECGView!=='undefined')ECGView.open()
  if(view==='meals')MealView.open()
+ if(view==='phone')PhoneView.open()
  if(view==='composition')BodyView.open()
  if(view==='trends')trends()
  window.scrollTo(0,0)

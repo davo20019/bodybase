@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
     private LinearLayout connect,questions;
     private Reading sugarNow,pressureNow,weightNow;
     private NightUi.Row whose,timing;
-    private NightUi.Row meter,cuff,scale,replay,expiry,watchRow,series,skin,breathing,auto,extrasRow,share;
+    private NightUi.Row meter,cuff,scale,usage,replay,expiry,watchRow,series,skin,breathing,auto,extrasRow,share;
     private TextView retry;
     private Switch together;
     private EditText pin;
@@ -289,8 +289,10 @@ public final class MainActivity extends Activity {
             "Automatic workout heart rate",WorkoutRelay.enabled(this),on->{
                 getSharedPreferences("controls",0).edit().putBoolean("workoutRelay",on).apply();WorkoutRelay.refresh(this);
             });
-        toggle(u.row(help,R.drawable.ic_clock,ACCENT,"Notice when I’m up","Using your phone in the morning ends the night. Your Mac never sees what you do on it.",null),
+        toggle(u.row(help,R.drawable.ic_clock,ACCENT,"Notice when I’m up","Using your phone in the morning ends the night.",null),
             "Use morning phone activity to help stop Night",MorningApp.enabled(this),on->MorningApp.enable(this,on));
+
+        usage=u.row(help,R.drawable.ic_phone,ACCENT,"Phone use","How phone time lines up with your sleep",v->device(UsageActivity.class,true));
 
         u.heading(body,"Sound and privacy",false);
         u.note(body,"Saved sound is encrypted. Listening stops after 12 hours, or at 15% battery when unplugged.",10);
@@ -308,6 +310,8 @@ public final class MainActivity extends Activity {
         cuff.lock(active);
         boolean review=ScaleStore.get(this).review()!=null;
         scale.state(review?"Review":!ScaleService.state.isEmpty()?"On":ScaleService.prefs(this).contains("address")?"Paused":"Set up",review?WARN:ACCENT);
+        boolean sharing=UsageLog.enabled(this);
+        usage.state(!sharing?"Off":UsageLog.allowed(this)?"On":"Needs you",sharing&&!UsageLog.allowed(this)?WARN:ACCENT);
         if(api<34)return;
         SharedPreferences sync=OxygenJob.prefs(this);
         boolean enabled=OxygenJob.enabled(this), ready=OxygenJob.ready(this);
@@ -507,6 +511,6 @@ public final class MainActivity extends Activity {
         else Listen.message="Allow microphone to start";
     }
     Runnable tick=new Runnable(){public void run(){if(paired||current==0)refresh();h.postDelayed(this,800);}};
-    public void onResume(){super.onResume();Latest.refresh(this);WorkoutRelay.refresh(this);audio=ListenPolicy.load(getSharedPreferences("controls",0));h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
+    public void onResume(){super.onResume();Latest.refresh(this);UsageJob.now(this);WorkoutRelay.refresh(this);audio=ListenPolicy.load(getSharedPreferences("controls",0));h.post(tick);refresh();if(auto!=null && !Listen.running && OxygenJob.ready(this))OxygenJob.request(this);}
     public void onPause(){h.removeCallbacks(tick);super.onPause();}
 }

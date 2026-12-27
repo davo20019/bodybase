@@ -73,7 +73,7 @@ def page(home, day=None, playback=None):
                    training=workouts(default_db(home) if home==HOME else home/'workouts.db'))
     assets = {'METRICS': safe_json(metrics),'DATA': safe_json(with_baseline(doc, history) if doc else None),
               'STYLE': (HERE/'dashboard.css').read_text()+(HERE/'body.css').read_text()+(HERE/'meal_view.css').read_text()+(ecg/'viewer.css').read_text(),
-              'APP': '\n;\n'.join(f.read_text() for f in (ecg/'analysis.js',ecg/'viewer.js',HERE/'body.js',HERE/'meal_view.js',HERE/'dashboard.js')),
+              'APP': '\n;\n'.join(f.read_text() for f in (ecg/'analysis.js',ecg/'viewer.js',HERE/'body.js',HERE/'meal_view.js',HERE/'phone_use.js',HERE/'dashboard.js')),
               'HISTORY': safe_json(history), 'NIGHT': body, 'REPORT': script}
     template = (HERE/'review.html').read_text()
     return re.sub(r'@@([A-Z]+)@@', lambda match: assets[match[1]], template).encode()

@@ -2,6 +2,7 @@
 from pulse_insights.platform_io import sync_dir
 import replay
 from pulse_insights import meal_store
+from bodyreadout import phone_use
 from pressure import store_pressure
 from reading_store import latest, store_reading
 from scale_data import store_scale, validate_weight
@@ -27,6 +28,8 @@ def save(root, data):
         return cpap.store(root,data)
     if isinstance(data,dict) and data.get('kind') in meal_store.KINDS:
         return meal_store.store(root,data)
+    if isinstance(data,dict) and data.get('kind') in (phone_use.KIND,phone_use.FORGET):
+        return phone_use.save(root,data)
     if isinstance(data,dict) and data.get('kind')=='breathing-v1':
         from breath_compare import store_check
         return store_check(root,data)

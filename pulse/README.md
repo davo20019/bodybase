@@ -54,6 +54,14 @@ The QN 0x04 approximation and related estimates use [renpho-escs20m](https://git
 
 The phone keeps only the newest blood sugar, blood pressure and weight, for its Today screen. When you open it on home Wi-Fi, it asks the paired Mac for them. That screen is hidden from screenshots and the recent apps list.
 
+## Phone use
+
+Off by default. In BodyReadout for Android, open **Settings → Phone use → Turn on** and allow usage access. The phone reads Android's own record of which apps were open and sends it to the paired Mac about every four hours on Wi-Fi. It never reads what is on the screen. Android keeps about a week, so the first delivery includes recent days.
+
+The Mac keeps one file per day under `BodyReadout Health/phone-use/`, without application-level encryption. The dashboard shows it under **Phone use**, next to sleep times already imported from Samsung Health. App names are personal: a connected AI can read them with `phone_use`. Tap an app on the phone to hide it. Its time still counts, and its name is removed from the phone and from past days on the Mac. Turning this off offers to delete every day on the Mac.
+
+Totals can differ from Digital Wellbeing. The home screen is not counted.
+
 ## Meal photos
 
 In BodyReadout for Android 1.26, open **Today → Log a meal**. Add up to four photos of one meal: the food first, then any nutrition labels. You can also share one image to BodyReadout. Describe ingredients, amounts and leftovers in the notes, or tap **Speak** and say them. Speech becomes text on the phone. The audio is not saved or sent, and there is no cloud fallback.
