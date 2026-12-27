@@ -63,12 +63,10 @@ def test_only_recordings_can_be_opened(base, name):
 
 
 def test_reads_what_the_watch_app_receiver_stores(base):
-    """Checked against the real receiver, when it is on this computer."""
+    """Checked against the real receiver."""
     import importlib.util
     from pathlib import Path
-    path = Path(__file__).parents[2] / "galaxy-watch8/archive.py"
-    if not path.exists():
-        pytest.skip("receiver not here")
+    path = Path(__file__).parents[1] / "pulse/archive.py"
     spec = importlib.util.spec_from_file_location("archive", path)
     archive = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(archive)
