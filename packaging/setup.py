@@ -11,6 +11,8 @@ setup(
                      "pychromecast", "zeroconf", "androidtvremote2", "cryptography"],
         # A namespace package, which "packages" can't handle.
         "includes": ["_cffi_backend", "google.protobuf.message", "google.protobuf.internal.builder", "google._upb._message"],
+        # Only the meal tools use Pillow, and they don't run in the app. Its libraries can't be signed again.
+        "excludes": ["PIL"],
         "plist": {
             "CFBundleName": "Workout Tracker",
             "CFBundleIdentifier": "io.github.davo20019.workout-tracker",
