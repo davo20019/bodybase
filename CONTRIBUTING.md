@@ -22,7 +22,7 @@ cargo build --manifest-path integrations/aidaemon-meals/ci/Cargo.toml
 python integrations/aidaemon-meals/verify.py --off
 ```
 
-The optional live AIDaemon adapter needs the matching AIDaemon source at the path in its Cargo manifest. It is outside the public test matrix. Never supply provider credentials to CI. The Mac lane compiles the Swift launcher and type-checks the icon generator. Run `actionlint .github/workflows/*.yml` after workflow edits.
+The optional live AIDaemon adapter needs the matching AIDaemon source at the path in its Cargo manifest. It is outside the public test matrix. Never supply provider credentials to CI. The Mac lane builds and smoke-tests the menu bar bundle without installing it, compiles the Swift launcher and type-checks the icon generator. Run `actionlint .github/workflows/*.yml` after workflow edits.
 
 Stage specific files. Inspect `git diff --cached`, run `git diff --cached --check` and `python tools/check_pulse_sources.py`. After committing, check the full outgoing range with `python tools/check_pulse_sources.py origin/main..HEAD` against an up-to-date base. Stop on a finding. The checker prints file names only. Review the contents privately and resolve the cause. Keep the explicit path list narrow.
 
