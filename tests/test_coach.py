@@ -143,3 +143,18 @@ def test_the_tool_uses_the_same_names_as_the_signal():
     ai = pytest.importorskip("workout_tracker.ai")
     tool = next(t for t in asyncio.run(ai.server.list_tools()) if t.name == "show_on_workout_screen")
     assert list(tool.model_dump(by_alias=True)["inputSchema"]["properties"]) == ["id", "beat", "message"]
+
+
+def test_a_refused_line_is_an_error_with_the_reason(ride, monkeypatch):
+    """Through a real connection, as an assistant sees it."""
+    mcp = pytest.importorskip("mcp")
+    from workout_tracker import ai
+    ride(0, 60, 100)
+    monkeypatch.setattr(coach.time, "time", lambda: START + 59)
+
+    async def go():
+        async with mcp.Client(ai.server) as client:
+            return [await client.call_tool("show_on_workout_screen", {"id": ID, "beat": 1, "message": m}) for m in ("Go harder", "Steady.")]
+    refused, shown = asyncio.run(go())
+    assert refused.is_error and refused.content[0].text.startswith("Not shown: suggestions")
+    assert not shown.is_error and shown.content[0].text == "Shown: Steady."
