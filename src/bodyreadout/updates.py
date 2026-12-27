@@ -7,7 +7,7 @@ import time
 
 from . import __version__, config
 
-REPOSITORY = "davo20019/bodybase"
+REPOSITORY = "davo20019/bodyreadout"
 RELEASES = f"https://github.com/{REPOSITORY}/releases"
 INTERVAL = 86400
 
@@ -16,7 +16,7 @@ def check():
     connection = http.client.HTTPSConnection('api.github.com', timeout=5)
     try:
         connection.request('GET', f'/repos/{REPOSITORY}/releases/latest',
-                           headers={'User-Agent':'Bodybase', 'Accept':'application/vnd.github+json'})
+                           headers={'User-Agent':'BodyReadout', 'Accept':'application/vnd.github+json'})
         response = connection.getresponse()
         if response.status == 404:
             return 'No public release found.'
@@ -28,8 +28,8 @@ def check():
                 or not re.fullmatch(r'v[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}',tag)):
             raise ValueError('Unknown release format')
         if tuple(map(int,tag[1:].split('.'))) > tuple(map(int,__version__.split('.'))):
-            return f'Bodybase {tag} available. {RELEASES}/tag/{tag}'
-        return f'Bodybase {__version__} is current.'
+            return f'BodyReadout {tag} available. {RELEASES}/tag/{tag}'
+        return f'BodyReadout {__version__} is current.'
     except (OSError,http.client.HTTPException,ValueError,AttributeError):
         return 'Unable to check for updates.'
     finally:

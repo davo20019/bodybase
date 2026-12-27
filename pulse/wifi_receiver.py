@@ -1,4 +1,4 @@
-"""Workout Pulse receiver. Authenticated local TLS, latest automatic workout pulse only."""
+"""BodyReadout receiver. Authenticated local TLS, latest automatic workout pulse only."""
 from pulse_insights.platform_io import sync_dir
 import argparse
 import hashlib
@@ -210,7 +210,7 @@ async def serve(host, pem, token, consume=None, check=None, home=HOME, port=PORT
             if 'last_screen' in locals():
                 print('Watch disconnected', time.strftime('%H:%M:%S'))
     server = await asyncio.start_server(handle,host,port,ssl=ctx,ssl_handshake_timeout=5,limit=256)
-    print("Listening for Workout Pulse on this Mac. Press Ctrl-C to stop.")
+    print("Listening for BodyReadout on this Mac. Press Ctrl-C to stop.")
     monitor = asyncio.create_task(workout.monitor())
     try:
         async with server:

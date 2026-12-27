@@ -19,7 +19,7 @@ def receiver_status(home):
         if home != HOME or sys.platform != 'darwin':
             return None
         try:
-            check = subprocess.run(['/bin/launchctl', 'list', 'dev.loor.pulse.' + name],
+            check = subprocess.run(['/bin/launchctl', 'list', 'io.github.davo20019.bodyreadout.' + name],
                                    timeout=1, capture_output=True, text=True)
             if check.returncode:
                 return None

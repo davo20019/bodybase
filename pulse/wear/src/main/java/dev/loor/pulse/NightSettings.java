@@ -34,7 +34,7 @@ public final class NightSettings extends Activity {
     @Override public void onRequestPermissionsResult(int n,String[] p,int[] g){super.onRequestPermissionsResult(n,p,g);show();}
     private void settings(String action){
         try{startActivity(new Intent(action,Uri.parse("package:"+getPackageName())));}
-        catch(RuntimeException e){Toast.makeText(this,"Open Settings → Apps → Workout Pulse",Toast.LENGTH_LONG).show();}
+        catch(RuntimeException e){Toast.makeText(this,"Open Settings → Apps → BodyReadout",Toast.LENGTH_LONG).show();}
     }
     private void ask(String permission){
         String key="asked."+permission;
@@ -62,7 +62,7 @@ public final class NightSettings extends Activity {
                 OpticalTrial.start(this,true);
                 startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
                 finish();
-            }catch(RuntimeException e){Toast.makeText(this,"Open Workout Pulse to retry",Toast.LENGTH_LONG).show();}
+            }catch(RuntimeException e){Toast.makeText(this,"Open BodyReadout to retry",Toast.LENGTH_LONG).show();}
         });
         label("Enter both counts on your Mac under Recordings. No microphone.",0xffc2d7e0,.049f);
         button("Back",this::show);

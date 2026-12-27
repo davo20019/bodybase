@@ -118,7 +118,7 @@ public final class ScaleService extends Service {
         nm.createNotificationChannel(new NotificationChannel("scale","Scale connection",NotificationManager.IMPORTANCE_LOW));
         var open=PendingIntent.getActivity(this,74,new Intent(this,ScaleActivity.class),PendingIntent.FLAG_IMMUTABLE);
         startForeground(74,new Notification.Builder(this,"scale").setSmallIcon(R.drawable.ic_scale)
-            .setContentTitle("Pulse Night").setContentText("Listening for RENPHO ES-CS20M")
+            .setContentTitle("BodyReadout").setContentText("Listening for RENPHO ES-CS20M")
             .setVisibility(Notification.VISIBILITY_SECRET).setOngoing(true).setContentIntent(open).build());
         if(!selected.equals(address)){stopScan();finishLink(null,0);address=selected;}
         listen();
@@ -151,7 +151,7 @@ public final class ScaleService extends Service {
             if(!current(g))return;
             if(status!=0||next==BluetoothProfile.STATE_DISCONNECTED){finishLink("Disconnected before final weight",1200);return;}
             if(next!=BluetoothProfile.STATE_CONNECTED)return;
-            wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"PulseNight:Scale");
+            wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"BodyReadout:Scale");
             wake.acquire(32000);
             try{if(!g.discoverServices())throw new IllegalStateException();}
             catch(RuntimeException e){finishLink("Could not check scale",2000);}

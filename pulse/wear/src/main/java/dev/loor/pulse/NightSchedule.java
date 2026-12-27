@@ -83,6 +83,6 @@ public final class NightSchedule extends BroadcastReceiver {
         try{
             c.startForegroundService(new Intent(c,PulseService.class).putExtra("scheduled",true)
                 .putExtra("wifi",true).putExtra("record",true).putExtra("night",true));
-        }catch(RuntimeException e){warn(c,"Open Workout Pulse and start Night");}
+        }catch(RuntimeException e){warn(c,"Open BodyReadout and start Night");}
     }
 }

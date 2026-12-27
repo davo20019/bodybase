@@ -15,19 +15,19 @@ with tempfile.TemporaryDirectory() as tmp:
  t=Path(tmp)
  agent=t/'test-agent'
  a=t if args.off else args.live_provider.resolve()
- shutil.copy2(here/('ci/target/debug/relay-check' if args.off else 'target/debug/aidaemon-bodybase-meals'),agent)
+ shutil.copy2(here/('ci/target/debug/relay-check' if args.off else 'target/debug/aidaemon-bodyreadout-meals'),agent)
  if not args.off: (t/'allow-chatgpt-photos').touch()
  server=t/'test-mcp'
  server.write_text('#!'+sys.executable+'''
 from pathlib import Path
-from workout_tracker import watch,cli,ai,meal_mcp
+from bodyreadout import watch,cli,ai,meal_mcp
 watch.FOLDER=Path(__file__).parent/'sessions'
 ai.CHECK,ai.GATHER,meal_mcp.CHECK_SECONDS=.2,.3,.2
 cli.main()
 ''')
  server.chmod(0o700)
  doc=dict(kind='meal-v1',id=str(uuid.uuid4()),at=int(time.time()*1000),note='private-test-note',jpeg=base64.b64encode(photo.getvalue()).decode())
- p=subprocess.Popen([agent,a,server],cwd=t,stdout=subprocess.PIPE,stdin=subprocess.PIPE,stderr=subprocess.PIPE,env=dict(os.environ,WORKOUT_TRACKER_HOME=tmp,BODYBASE_PULSE_HOME=tmp),text=True)
+ p=subprocess.Popen([agent,a,server],cwd=t,stdout=subprocess.PIPE,stdin=subprocess.PIPE,stderr=subprocess.PIPE,env=dict(os.environ,BODYREADOUT_HOME=tmp,BODYREADOUT_HEALTH_HOME=tmp),text=True)
  lines=queue.Queue()
  threading.Thread(target=lambda:[lines.put(json.loads(x)) for x in p.stdout],daemon=True).start()
  events=[]
@@ -49,7 +49,7 @@ cli.main()
   assert not {'get_meal_photo','claim_meal','save_meal_analysis','release_meal'} & tools
   assert send('tools/call',dict(name='get_meal_photo',arguments={}))['isError']
   for key in ['arrivals','meals/pending']:
-   assert send('resources/subscribe',dict(uri='bodybase://'+key))=={}
+   assert send('resources/subscribe',dict(uri='bodyreadout://'+key))=={}
   time.sleep(1)
   meal_store.store(t,doc)
   (t/'glucose').mkdir()
@@ -59,14 +59,14 @@ cli.main()
    time.sleep(3)
    assert not (path/'claim.json').exists() and not (path/'analysis.json').exists()
    assert len(meal_store.pending(t))==1
-   assert send('resources/read',dict(uri='bodybase://latest/blood_sugar'))['contents']
+   assert send('resources/read',dict(uri='bodyreadout://latest/blood_sugar'))['contents']
    print('Private mode leaves photo pending and health resources available')
    sys.exit(0)
   for _ in range(100):
    time.sleep(1)
-   assert send('resources/read',dict(uri='bodybase://latest/blood_sugar'))['contents']
+   assert send('resources/read',dict(uri='bodyreadout://latest/blood_sugar'))['contents']
    if (path/'analysis.json').exists() and len({e['params']['uri'] for e in events})>=2:break
-  assert {e['params']['uri'] for e in events}=={'bodybase://arrivals','bodybase://meals/pending'}
+  assert {e['params']['uri'] for e in events}=={'bodyreadout://arrivals','bodyreadout://meals/pending'}
   result=json.loads((path/'analysis.json').read_text())
   assert result['agent']=='AIDaemon' and 'private-test-note' not in str(result)
   assert len(meals.history(t)['meals'])==1 and not meal_store.pending(t)

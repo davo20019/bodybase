@@ -12,8 +12,8 @@ permissions:
 env:
   PYTHONUTF8: '1'
   PYTHONDONTWRITEBYTECODE: '1'
-  WORKOUT_TRACKER_HOME: ${{ github.workspace }}/.local/ci/tracker
-  BODYBASE_PULSE_HOME: ${{ github.workspace }}/.local/ci/pulse
+  BODYREADOUT_HOME: ${{ github.workspace }}/.local/ci/tracker
+  BODYREADOUT_HEALTH_HOME: ${{ github.workspace }}/.local/ci/pulse
 
 jobs:
   privacy:
@@ -67,14 +67,14 @@ jobs:
       - run: python -m pip check
       - run: python -m pytest -q tests
       - run: python -m pytest -q pulse
-      - run: workout-tracker list
+      - run: bodyreadout list
       - run: python -m build --wheel
       - name: Build and verify native Mac apps
         if: runner.os == 'macOS'
         run: |
           python -m pip install py2app
           bash packaging/build.sh "$(command -v python)"
-          swiftc -swift-version 5 pulse/desktop/PulseNight.swift -o "$RUNNER_TEMP/PulseNight"
+          swiftc -swift-version 5 pulse/desktop/BodyReadoutDashboard.swift -o "$RUNNER_TEMP/BodyReadoutDashboard"
           swiftc -swift-version 5 -typecheck pulse/desktop/icon.swift
       - name: Exercise provider-free MCP relay
         if: runner.os == 'Linux' && matrix.python == '3.13'

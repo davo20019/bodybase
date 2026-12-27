@@ -1,4 +1,4 @@
-"""Interactive Mac setup for Workout Tracker. Never stores test readings."""
+"""Interactive Mac setup for BodyReadout. Never stores test readings."""
 import asyncio
 import json
 import os
@@ -6,13 +6,13 @@ from pathlib import Path
 import tempfile
 import tomllib
 
-from workout_tracker import ble, config
+from bodyreadout import ble, config
 
 HR_SERVICE = "0000180d-0000-1000-8000-00805f9b34fb"
 
 
 def options(found):
-    # Match the same two names Workout Tracker will look for at workout time.
+    # Match the same two names BodyReadout will look for at workout time.
     rows = []
     for dev, ad in found.values():
         if HR_SERVICE not in ad.service_uuids:
@@ -75,8 +75,8 @@ def save(path, raw, name):
 async def main():
     path = config.data_dir() / "config.toml"
     raw = path.read_bytes()
-    print("Galaxy Watch8   /   Workout Tracker\n")
-    print("On your watch, open Workout Pulse and tap BLE (Start on unpaired installations).")
+    print("Galaxy Watch8   /   BodyReadout\n")
+    print("On your watch, open BodyReadout and tap BLE (Start on unpaired installations).")
     print("Use a private space. Approve only your own connection. Bluetooth names are not proof of identity.")
     print("This test discards the readings. Your Mac may ask to let Terminal use Bluetooth.")
     input("Press Return when the watch is broadcasting, or Ctrl-C to cancel. ")
@@ -103,13 +103,13 @@ async def main():
         print("This name is already set up. Start broadcasting before each workout.")
         return
     updated(raw, name)
-    print("Workout Tracker will store heart rate during workouts. Its dashboard can show")
+    print("BodyReadout will store heart rate during workouts. Its dashboard can show")
     print("that information to others on your local network. Use a trusted network.")
-    if input(f'Save "{name}" in Workout Tracker? Type YES to save. ').strip() != "YES":
+    if input(f'Save "{name}" in BodyReadout? Type YES to save. ').strip() != "YES":
         print("No changes made.")
         return
     print("Original settings backed up at", save(path, raw, name))
-    print("Quit and reopen Workout Tracker between workouts. Restart the watch broadcast")
+    print("Quit and reopen BodyReadout between workouts. Restart the watch broadcast")
     print("before each session. Tap Allow when the tracker connects after you start moving.")
 
 

@@ -77,6 +77,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$(git rev-parse HEAD)"
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Bodybase $GITHUB_REF_NAME" \
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "BodyReadout $GITHUB_REF_NAME" \
             --generate-notes --notes-file release/RELEASE.md \
-            release/{PulseNight.apk,WorkoutPulse.apk,SHA256SUMS,RELEASE.md} release/*.whl release/*.zip
+            release/{BodyReadoutPhone.apk,BodyReadoutWatch.apk,SHA256SUMS,RELEASE.md} release/*.whl release/*.zip

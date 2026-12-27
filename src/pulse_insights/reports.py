@@ -32,7 +32,7 @@ def insights(home,limit=14):
     return dict(cpap_summaries=air_summary.recent(home,max(1,min(90,limit))),
                 nights=[{k:r.get(k) for k in keys} for r in recent],
                 last_report=rows[-1]['date'] if rows else None,
-                notes=NOTES, status='ok' if any('metrics' in r for r in recent) else 'Refresh Pulse Night on the Mac')
+                notes=NOTES, status='ok' if any('metrics' in r for r in recent) else 'Refresh BodyReadout Dashboard on the Mac')
 
 
 def history(home):

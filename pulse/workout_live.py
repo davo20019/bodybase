@@ -1,4 +1,4 @@
-"""Read-only Bodybase workout detection and phone relay. No equipment APIs."""
+"""Read-only BodyReadout workout detection and phone relay. No equipment APIs."""
 import asyncio
 import hashlib
 import hmac

@@ -6,14 +6,14 @@ import sys
 
 
 def data_path(component):
-    name = {'pulse': 'Workout Pulse', 'tracker': 'Workout Tracker'}[component]
-    override = os.environ.get('BODYBASE_PULSE_HOME' if component == 'pulse' else 'WORKOUT_TRACKER_HOME')
+    name = {'pulse': 'BodyReadout Health', 'tracker': 'BodyReadout'}[component]
+    override = os.environ.get('BODYREADOUT_HEALTH_HOME' if component == 'pulse' else 'BODYREADOUT_HOME')
     if override:
         return Path(override).expanduser()
     if sys.platform == 'darwin':
         return Path.home() / 'Library/Application Support' / name
     if sys.platform == 'win32':
-        return Path(os.environ.get('LOCALAPPDATA') or Path.home()/'AppData/Local') / 'Bodybase' / name
+        return Path(os.environ.get('LOCALAPPDATA') or Path.home()/'AppData/Local') / 'BodyReadout' / name
     root = os.environ.get('XDG_DATA_HOME')
     return (Path(root) if root and Path(root).is_absolute() else Path.home()/'.local/share') / name.lower().replace(' ', '-')
 
@@ -63,7 +63,7 @@ def lock_directory(path):
     if is_link(path):
         raise ValueError('Linked directory')
     if os.name == 'nt':
-        marker = path/'.bodybase.lock'
+        marker = path/'.bodyreadout.lock'
         if is_link(marker):
             raise ValueError('Linked lock')
         with marker.open('a+b') as handle:

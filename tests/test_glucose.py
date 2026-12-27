@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from workout_tracker import glucose
+from bodyreadout import glucose
 
 
 def save(folder, name, ago, **fields):

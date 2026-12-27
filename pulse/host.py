@@ -44,7 +44,7 @@ def show_code(home, ip, cert):
     with tempfile.NamedTemporaryFile(dir=home, delete=False) as f:
         image.save(f, format='PNG')
     os.replace(f.name, path)
-    print('Open the pairing image locally and scan it in Pulse Night:', path)
+    print('Open the pairing image locally and scan it in BodyReadout:', path)
     print('One-time phone code (20 minutes):', phone_receiver.issue(home))
 
 

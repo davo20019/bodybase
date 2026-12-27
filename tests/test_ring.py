@@ -3,7 +3,7 @@ import json
 import pytest
 from test_watch import ID, part
 
-from workout_tracker import night, ring
+from bodyreadout import night, ring
 
 
 def recording(rows, mark=ring.MARK, count=None):
@@ -27,7 +27,7 @@ def test_unfinished_or_strange_files_are_refused(blob, name):
 
 def test_ring_joins_the_night(tmp_path, monkeypatch):
     from datetime import datetime
-    monkeypatch.setenv("WORKOUT_TRACKER_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BODYREADOUT_HOME", str(tmp_path / "home"))
     part(tmp_path / "sessions", 0, [f"{t * 1_000_000_000} 0 3 60.0" for t in range(4000)])
     name = datetime.fromtimestamp(1_800_000_000).strftime("%Y%m%d%H%M%S")
     (tmp_path / "ring").mkdir()

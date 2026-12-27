@@ -5,7 +5,7 @@ import shutil
 import socket
 import subprocess
 
-APK = Path(__file__).resolve().parent / "WorkoutPulse.apk"
+APK = Path(__file__).resolve().parent / "BodyReadoutWatch.apk"
 APP = 'dev.loor.pulse'
 LAN = [ipaddress.ip_network(x) for x in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')]
 
@@ -36,7 +36,7 @@ def install(target):
     model = watch('shell', 'getprop', 'ro.product.model')
     if int(watch('shell', 'getprop', 'ro.build.version.sdk')) < 33:
         raise ValueError('The watch requires Android API 33 or newer.')
-    if input(f'Install Workout Pulse on {model!r} at {target}? [y/N] ').lower() != 'y':
+    if input(f'Install BodyReadout on {model!r} at {target}? [y/N] ').lower() != 'y':
         print('Cancelled.')
         return
     result = watch('install', '-r', str(APK), timeout=90)
@@ -61,8 +61,8 @@ def pair_wifi(target):
 
 def main():
     if not APK.exists() or not shutil.which("adb"):
-        raise RuntimeError("WorkoutPulse.apk or Android platform tools missing.")
-    print('Workout Pulse    /    Computer to watch installation\n')
+        raise RuntimeError("BodyReadoutWatch.apk or Android platform tools missing.")
+    print('BodyReadout    /    Computer to watch installation\n')
     print('Connect both to the same trusted home Wi-Fi. Leave the Pixel paired normally.')
     print('Watch → Settings → About watch → Software information → tap Software version 5 times.')
     print('In Settings → Developer options, enable ADB debugging and Wireless debugging.')

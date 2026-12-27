@@ -35,7 +35,7 @@ async def run(name):
         if found:
             break
     if not found:
-        raise RuntimeError("No matching watch. Check that Workout Pulse says Ready and try again.")
+        raise RuntimeError("No matching watch. Check that BodyReadout says Ready and try again.")
     if not name:
         for i, (_, s) in enumerate(found, 1):
             print(i, s)

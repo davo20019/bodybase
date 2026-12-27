@@ -3,15 +3,15 @@ import asyncio
 import pytest
 from conftest import BIKE
 
-from workout_tracker import coach, live
-from workout_tracker.store import Store
+from bodyreadout import coach, live
+from bodyreadout.store import Store
 
 START = 1_800_000_000
 
 
 @pytest.fixture
 def ride(tmp_path, monkeypatch):
-    monkeypatch.setenv("WORKOUT_TRACKER_HOME", str(tmp_path))
+    monkeypatch.setenv("BODYREADOUT_HOME", str(tmp_path))
     store = Store(tmp_path / "workouts.db")
     w = store.start(BIKE, START)
 
@@ -114,7 +114,7 @@ def test_plain_pushing_is_refused(ride, text):
 
 
 def test_only_one_tool_can_change_something():
-    ai = pytest.importorskip("workout_tracker.ai")
+    ai = pytest.importorskip("bodyreadout.ai")
     marked = {t.name: a for t in asyncio.run(ai.server.list_tools()) if (a := t.model_dump(by_alias=True, exclude_none=True).get("annotations"))}
     assert marked.pop("live_workout")["readOnlyHint"] is True
     assert marked == {"show_on_workout_screen": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}}
@@ -122,7 +122,7 @@ def test_only_one_tool_can_change_something():
 
 def test_a_subscriber_hears_each_beat_once(monkeypatch):
     anyio = pytest.importorskip("anyio")
-    ai = pytest.importorskip("workout_tracker.ai")
+    ai = pytest.importorskip("bodyreadout.ai")
     heard, beats = [], iter([1, 1, 2, 2, 3])
 
     class Session:
@@ -140,7 +140,7 @@ def test_a_subscriber_hears_each_beat_once(monkeypatch):
 
 
 def test_the_tool_uses_the_same_names_as_the_signal():
-    ai = pytest.importorskip("workout_tracker.ai")
+    ai = pytest.importorskip("bodyreadout.ai")
     tool = next(t for t in asyncio.run(ai.server.list_tools()) if t.name == "show_on_workout_screen")
     assert list(tool.model_dump(by_alias=True)["inputSchema"]["properties"]) == ["id", "beat", "message"]
 
@@ -148,7 +148,7 @@ def test_the_tool_uses_the_same_names_as_the_signal():
 def test_a_refused_line_is_an_error_with_the_reason(ride, monkeypatch):
     """Through a real connection, as an assistant sees it."""
     mcp = pytest.importorskip("mcp")
-    from workout_tracker import ai
+    from bodyreadout import ai
     ride(0, 60, 100)
     monkeypatch.setattr(coach.time, "time", lambda: START + 59)
 

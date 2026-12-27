@@ -1,4 +1,4 @@
-"""Makes the files in src/workout_tracker/routes from OpenStreetMap and open elevation data.
+"""Makes the files in src/bodyreadout/routes from OpenStreetMap and open elevation data.
 
 Only needed to add or change a route: pip install pillow, then run this.
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PIL import Image
 
-OUT = Path(__file__).parent.parent / "src/workout_tracker/routes"
+OUT = Path(__file__).parent.parent / "src/bodyreadout/routes"
 STEP, ZOOM = 25, 14  # metres between points; about 7 m per elevation pixel here
 ROUTES = [  # start and end as longitude, latitude; the same place twice makes a loop
     dict(id="acadia", name="Acadia: Park Loop Road", kind="bike", road="^Park Loop Road",
@@ -36,7 +36,7 @@ def distance(a, b):
 def fetch(url, data=None):
     for wait in (5, 20, 60):
         try:
-            request = urllib.request.Request(url, data, {"User-Agent": "workout-tracker route builder"})
+            request = urllib.request.Request(url, data, {"User-Agent": "bodyreadout route builder"})
             return urllib.request.urlopen(request, timeout=120).read()
         except OSError as e:
             print("  retrying:", e)

@@ -1,7 +1,7 @@
 import pytest
 from conftest import BIKE, T0
 
-from workout_tracker import routes
+from bodyreadout import routes
 
 
 @pytest.fixture

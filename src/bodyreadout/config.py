@@ -5,7 +5,7 @@ from pathlib import Path
 
 KINDS = ("bike", "treadmill")
 TEMPLATE = """\
-# Workout Tracker settings. Restart the tracker after editing.
+# BodyReadout settings. Restart the tracker after editing.
 
 # Used only to estimate treadmill calories. Remove the # and set yours.
 # weight_lb = 170
@@ -20,17 +20,17 @@ TEMPLATE = """\
 # Where to keep daily copies of your workouts. The default is a folder on this
 # computer, which won't help if its disk fails. Better: a folder on another drive,
 # or one that syncs to the cloud.
-# backup_folder = "~/Library/Mobile Documents/com~apple~CloudDocs/Workout Tracker"
+# backup_folder = "~/Library/Mobile Documents/com~apple~CloudDocs/BodyReadout"
 
 # Google TV to open the page on when you start moving. Pair it once first:
-# workout-tracker pair-tv
+# bodyreadout pair-tv
 # tv = "Living room TV"
 
 # A watch or chest strap that broadcasts heart rate over Bluetooth. Its name is
-# shown by: workout-tracker scan. It is used only while you're working out.
+# shown by: bodyreadout scan. It is used only while you're working out.
 # heart_rate = "Galaxy Watch"
 
-# One block per machine. `name` is its Bluetooth name (run: workout-tracker scan).
+# One block per machine. `name` is its Bluetooth name (run: bodyreadout scan).
 # [[machines]]
 # kind = "bike"            # bike or treadmill
 # name = "MY-BIKE"

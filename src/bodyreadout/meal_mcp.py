@@ -1,4 +1,4 @@
-"""Optional meal tools registered on the Bodybase MCP server."""
+"""Optional meal tools registered on the BodyReadout MCP server."""
 import base64
 import json
 from typing import Literal
@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pulse_insights import meal_store as store
 from . import watch
 
-PENDING = 'bodybase://meals/pending'
+PENDING = 'bodyreadout://meals/pending'
 CHECK_SECONDS = 5
 GUIDE = (
     'Use list_pending_meals, claim_meal, get_meal_photo, then save_meal_analysis. '

@@ -19,8 +19,8 @@ sign_app() {
         sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
     [[ "$actual" == "$(printf '%s' "$ANDROID_CERT_SHA256" | tr A-F a-f)" ]]
 }
-sign_app unsigned/night-phone/app/build/outputs/apk/release/app-release-unsigned.apk release/PulseNight.apk
-sign_app unsigned/wear/build/outputs/apk/release/wear-release-unsigned.apk release/WorkoutPulse.apk
+sign_app unsigned/night-phone/app/build/outputs/apk/release/app-release-unsigned.apk release/BodyReadoutPhone.apk
+sign_app unsigned/wear/build/outputs/apk/release/wear-release-unsigned.apk release/BodyReadoutWatch.apk
 cd release
 shasum -a 256 ./*.apk ./*.whl ./*.zip RELEASE.md > SHA256SUMS
 shasum -a 256 -c SHA256SUMS

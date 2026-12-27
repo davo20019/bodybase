@@ -1,4 +1,4 @@
-"""Read-only recovery estimates from Bodybase samples. The endpoint is last movement."""
+"""Read-only recovery estimates from BodyReadout samples. The endpoint is last movement."""
 from collections import defaultdict
 from contextlib import closing
 from datetime import datetime
@@ -10,9 +10,9 @@ from statistics import median
 
 def default_db(home):
     from .platform_io import data_path
-    if home == data_path('pulse') or os.environ.get('WORKOUT_TRACKER_HOME'):
+    if home == data_path('pulse') or os.environ.get('BODYREADOUT_HOME'):
         return data_path('tracker')/'workouts.db'
-    return home.parent/'Workout Tracker'/'workouts.db'
+    return home.parent/'BodyReadout'/'workouts.db'
 
 
 def pulse_drop(samples,end):
@@ -41,7 +41,7 @@ def pulse_drop(samples,end):
 
 def workouts(path,limit=30):
     if not path.is_file():
-        return dict(status='No Bodybase workout database', sessions=[])
+        return dict(status='No BodyReadout workout database', sessions=[])
     try:
         with closing(sqlite3.connect(path.absolute().as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
             db.execute('PRAGMA query_only=ON')

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from workout_tracker import weight
+from bodyreadout import weight
 
 
 def save(folder, when, name=None, **fields):

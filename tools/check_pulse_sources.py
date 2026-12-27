@@ -17,13 +17,13 @@ def git(*args, data=None):
 # Explicitly reviewed third-party assets and public example routes only.
 PINNED = {
     'pulse/gradle/wrapper/gradle-wrapper.jar': '61285a659d17295f1de7c53e24fdf13ad755c379',
-    'src/workout_tracker/routes/acadia.json': '0d8133ecf0e924e4f712270b371b0d841a4ae37e',
-    'src/workout_tracker/routes/blue-ridge.json': 'ab3bc268b6b3c45756cd0a26d07441d552401187',
-    'src/workout_tracker/routes/grand-canyon.json': '2d2cc082926bc3945ad83301eb8ab176f3ec66ff',
+    'src/bodyreadout/routes/acadia.json': '0d8133ecf0e924e4f712270b371b0d841a4ae37e',
+    'src/bodyreadout/routes/blue-ridge.json': 'ab3bc268b6b3c45756cd0a26d07441d552401187',
+    'src/bodyreadout/routes/grand-canyon.json': '2d2cc082926bc3945ad83301eb8ab176f3ec66ff',
     # Ten seconds of plain black, made with ffmpeg. No camera, no sound.
-    'src/workout_tracker/static/still.mp4': '604531eb19045d2b531a77c9234b9239665d3a78',
-    'src/workout_tracker/static/maplibre-gl.js': 'eb76da6a7e782d558e7f88b20c4e8c9ed2f75233',
-    'src/workout_tracker/static/maplibre-gl.css': 'aa4f4650fdf926d084d170399123c2de9244bf53',
+    'src/bodyreadout/static/still.mp4': '604531eb19045d2b531a77c9234b9239665d3a78',
+    'src/bodyreadout/static/maplibre-gl.js': 'eb76da6a7e782d558e7f88b20c4e8c9ed2f75233',
+    'src/bodyreadout/static/maplibre-gl.css': 'aa4f4650fdf926d084d170399123c2de9244bf53',
 }
 PUBLIC = {
     'CONTRIBUTING.md', 'SECURITY.md', '.github/pull_request_template.md',
@@ -34,13 +34,13 @@ PUBLIC = {
     'pulse/BUILD.md', 'pulse/ecg-research/README.md', 'pulse/requirements.txt',
     'pulse/third_party/renpho/LICENSE', 'pulse/ecg-research/LICENSE',
     'pulse/gradlew', 'pulse/gradle/wrapper/gradle-wrapper.properties',
-    'pulse/night-phone/gradle.properties', 'src/workout_tracker/static/maplibre-gl.LICENSE.txt',
+    'pulse/night-phone/gradle.properties', 'src/bodyreadout/static/maplibre-gl.LICENSE.txt',
     'pulse/night-phone/app/src/main/assets/notices/flutter_roche_accu_chek_ble-MIT.txt',
     'pulse/night-phone/app/src/main/assets/notices/renpho-escs20m-MIT.txt',
     'pulse/morning.html', 'pulse/review.html',
     *(f'integrations/aidaemon-meals/{name}' for name in
       ('README.md', 'Cargo.toml', 'ci/Cargo.toml', 'src/main.rs', 'install.py', 'verify.py')),
-    *(f'src/workout_tracker/static/{name}.html' for name in ('history','routes','strength','tv')),
+    *(f'src/bodyreadout/static/{name}.html' for name in ('history','routes','strength','tv')),
 }
 AIR11 = 'pulse/night-phone/app/src/main/java/dev/loor/night/Air11.java'
 GROUP = 'a5f6ed3cab1c9d28a1e9a3697cf26421' \
@@ -81,6 +81,9 @@ def inspect(history=None):
         for row in filter(bool,tree.split(b'\0')):
             meta, name = row.split(b'\t',1)
             path=name.decode()
+            if history:
+                # The package's name before the rename. The same rules apply.
+                path=path.replace('src/workout_tracker/','src/bodyreadout/',1)
             mode, second, third = meta.decode().split()
             oid=third if history else second
             if mode not in ('100644','100755'):

@@ -82,7 +82,7 @@ public final class CuffActivity extends Activity {
         if(p.getBoolean("skipped",false))issue+=(issue.isEmpty()?"":"\n")+"A reading was skipped because the result or time was invalid.";
         ui.set(warning,issue);warning.setVisibility(issue.isEmpty()?View.GONE:View.VISIBLE);
         ui.set(mainButton,scanning?"Stop search":active?"Pause cuff listener":"Find cuff");
-        ui.set(guide,active?"You can close Pulse Night. Only this paired cuff can send readings.":
+        ui.set(guide,active?"You can close BodyReadout. Only this paired cuff can send readings.":
             "Hold START on the cuff until Pr appears, then release it. Tap Find cuff, select your monitor and confirm pairing if Android asks.");
         retry.setVisibility(pending==0?View.GONE:View.VISIBLE);
         resume.setVisibility(!scanning&&!active&&p.contains("address")&&CuffService.allowed(this)&&!Listen.running?View.VISIBLE:View.GONE);

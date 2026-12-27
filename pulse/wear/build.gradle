@@ -2,9 +2,9 @@ plugins { id 'com.android.application' }
 
 
 def publicBuild = project.hasProperty('publicBuild')
-def sdkFile = file(System.getenv("BODYBASE_SENSOR_AAR") ?: "libs/samsung-health-sensor-api-1.4.1.aar")
+def sdkFile = file(System.getenv("BODYREADOUT_SENSOR_AAR") ?: "libs/samsung-health-sensor-api-1.4.1.aar")
 def hasSamsung = !publicBuild && sdkFile.isFile()
-if (!publicBuild && System.getenv('BODYBASE_SENSOR_AAR') && !hasSamsung) {
+if (!publicBuild && System.getenv('BODYREADOUT_SENSOR_AAR') && !hasSamsung) {
     throw new GradleException('Missing configured Samsung AAR')
 }
 
@@ -19,8 +19,8 @@ android {
         applicationId 'dev.loor.pulse'
         minSdk 33
         targetSdk 36
-        versionCode 21
-        versionName '2.7.1'
+        versionCode 22
+        versionName '2.7.2'
     }
     buildTypes { release { if (!publicBuild && project.hasProperty("localSigning")) signingConfig signingConfigs.debug } }
     compileOptions {

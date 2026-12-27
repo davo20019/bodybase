@@ -152,7 +152,7 @@ async def run(root=HOME,port=PORT):
         except (ValueError,OSError,asyncio.TimeoutError,asyncio.IncompleteReadError,asyncio.LimitOverrunError,RecursionError,TypeError): pass
         finally:writer.close()
     server=await asyncio.start_server(receive,(root/'address').read_text().strip(),port,ssl=ctx,ssl_handshake_timeout=5,limit=6000001)
-    print('Listening for Pulse Night')
+    print('Listening for BodyReadout')
     cleanup=asyncio.create_task(expire(root))
     try:
         async with server:await server.serve_forever()

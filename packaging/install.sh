@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 PY="$(cd .. && pwd)/.venv/bin/python"
-APP="$HOME/Applications/Workout Tracker.app"
-LABEL=io.github.davo20019.workout-tracker
+APP="$HOME/Applications/BodyReadout.app"
+LABEL=io.github.davo20019.bodyreadout
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
 bash build.sh "$PY"
@@ -12,7 +12,7 @@ bash build.sh "$PY"
 launchctl bootout "gui/$UID/$LABEL" 2>/dev/null || true
 mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents"
 rm -rf "$APP"
-ditto "dist/Workout Tracker.app" "$APP"
+ditto "dist/BodyReadout.app" "$APP"
 rm -rf build dist
 
 # KeepAlive: restart after a crash, but stay closed after Quit.
@@ -21,7 +21,7 @@ cat > "$PLIST" <<PLISTEND
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL</string>
-  <key>ProgramArguments</key><array><string>$APP/Contents/MacOS/Workout Tracker</string></array>
+  <key>ProgramArguments</key><array><string>$APP/Contents/MacOS/BodyReadout</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>ThrottleInterval</key><integer>30</integer>

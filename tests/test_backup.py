@@ -5,10 +5,10 @@ import sqlite3
 import pytest
 from conftest import BIKE, T0, replay
 
-from workout_tracker import backup
-from workout_tracker.config import Config
-from workout_tracker.service import Service
-from workout_tracker.sessions import Session
+from bodyreadout import backup
+from bodyreadout.config import Config
+from bodyreadout.service import Service
+from bodyreadout.sessions import Session
 
 DAY = 86400
 

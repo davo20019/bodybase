@@ -1,3 +1,3 @@
-from workout_tracker.app import main
+from bodyreadout.app import main
 
 main()

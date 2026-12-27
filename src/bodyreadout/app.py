@@ -9,7 +9,7 @@ import threading
 import time
 from logging.handlers import RotatingFileHandler
 
-from workout_tracker import updates
+from bodyreadout import updates
 import rumps
 from CoreBluetooth import CBManager
 
@@ -28,7 +28,7 @@ def setup_logging():
 
 class App(rumps.App):
     def __init__(self, service):
-        super().__init__("Workout Tracker", title="🏋️", quit_button=None)
+        super().__init__("BodyReadout", title="🏋️", quit_button=None)
         self.service = service
         self.bluetooth = rumps.MenuItem("Allow Bluetooth in System Settings…", callback=self.open_privacy)
         self.rows = [rumps.MenuItem(f"machine-{i}") for i, _ in enumerate(service.monitors)]
@@ -45,7 +45,7 @@ class App(rumps.App):
                      rumps.MenuItem("Strength", callback=lambda _: self.open_page("strength")), self.backup, *tv, None, self.toggle,
                      rumps.MenuItem("Open data folder", callback=self.open_data),
                      rumps.MenuItem("Quit", callback=self.on_quit)]
-        self.update = rumps.MenuItem("Bodybase releases", callback=lambda _: subprocess.Popen(["/usr/bin/open", updates.RELEASES]))
+        self.update = rumps.MenuItem("BodyReadout releases", callback=lambda _: subprocess.Popen(["/usr/bin/open", updates.RELEASES]))
         self.menu.add(self.update)
         self.update._menuitem.setHidden_(True)
         self.available = None
@@ -124,7 +124,7 @@ def main():
         settings = config.load()
     except (ValueError, KeyError) as e:
         log.error("config.toml: %r", e)
-        rumps.alert("Workout Tracker: problem in config.toml", f"{e}\n\nFix the file, then open the app again.")
+        rumps.alert("BodyReadout: problem in config.toml", f"{e}\n\nFix the file, then open the app again.")
         sys.exit(0)
     service = Service(settings)
     # Keeps the Mac awake only while this app runs. Changes no settings.

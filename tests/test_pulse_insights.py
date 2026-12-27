@@ -7,10 +7,10 @@ from conftest import BIKE, T0, replay
 from pulse_insights import fragmentation, nightly, oxygen, recovery, trends
 from pulse_insights.workouts import pulse_drop, workouts
 from pulse_insights.reports import insights
-from workout_tracker.config import Config
-from workout_tracker.sessions import Session
-from workout_tracker.service import Service
-from workout_tracker.store import Store
+from bodyreadout.config import Config
+from bodyreadout.sessions import Session
+from bodyreadout.service import Service
+from bodyreadout.store import Store
 
 
 def test_contiguous_only():

@@ -45,8 +45,8 @@ mac.txt
 /pulse/**/reports/
 /pulse/**/exports/
 /pulse/**/sessions/
-**/Workout Pulse/
-**/Workout Tracker/
+**/Application Support/BodyReadout Health/
+**/Application Support/BodyReadout/
 *.m4r
 *.flac
 *.caf
@@ -124,7 +124,7 @@ mac.txt
 !/pulse/BUILD.md
 !/pulse/requirements.txt
 !/pulse/night-phone/app/src/main/assets/notices/*-MIT.txt
-!/src/workout_tracker/static/maplibre-gl.LICENSE.txt
+!/src/bodyreadout/static/maplibre-gl.LICENSE.txt
 
 # Structured exports and test captures. Use generated examples for tests.
 *.jsonl
@@ -139,7 +139,7 @@ mac.txt
 *.heic
 *.mov
 *.mp4
-!src/workout_tracker/static/still.mp4
+!src/bodyreadout/static/still.mp4
 *.png
 *.jpg
 *.jpeg
@@ -158,9 +158,9 @@ mac.txt
 *.crt
 *.cer
 *.pfx
-!/src/workout_tracker/routes/acadia.json
-!/src/workout_tracker/routes/blue-ridge.json
-!/src/workout_tracker/routes/grand-canyon.json
+!/src/bodyreadout/routes/acadia.json
+!/src/bodyreadout/routes/blue-ridge.json
+!/src/bodyreadout/routes/grand-canyon.json
 integrations/*/target/
 integrations/*/Cargo.lock
 /integrations/aidaemon-meals/ci/target/

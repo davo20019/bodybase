@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest a change to Bodybase
+about: Suggest a change to BodyReadout
 title: ""
 ---
 

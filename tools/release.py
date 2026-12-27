@@ -14,11 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def metadata(tag, root):
     version = tomllib.loads((root/'pyproject.toml').read_text())['project']['version']
     if not re.fullmatch(r'v\d+\.\d+\.\d+', tag) or tag != 'v'+version:
-        raise ValueError('Tag must match the Bodybase package version')
-    if f'__version__ = "{version}"' not in (root/'src/workout_tracker/__init__.py').read_text():
+        raise ValueError('Tag must match the BodyReadout package version')
+    if f'__version__ = "{version}"' not in (root/'src/bodyreadout/__init__.py').read_text():
         raise ValueError('Tracker version mismatch')
-    lines = [f'# Bodybase {version}', '', '## Included versions', '', f'- Tracker and host {version}']
-    for name,module in [('Pulse Night','night-phone/app'),('Workout Pulse','wear')]:
+    lines = [f'# BodyReadout {version}', '', '## Included versions', '', f'- Tracker and host {version}']
+    for name,module in [('BodyReadout for Android','night-phone/app'),('BodyReadout for Wear OS','wear')]:
         gradle = (root/'pulse'/module/'build.gradle').read_text()
         app = re.search(r"versionName '([0-9.]+)'",gradle)[1]
         code = re.search(r'versionCode (\d+)',gradle)[1]
@@ -45,7 +45,7 @@ def package(tag, output):
         raise ValueError('Invalid release tag')
     output = output.resolve()
     output.mkdir(parents=True,exist_ok=False)
-    name = 'bodybase-'+tag
+    name = 'bodyreadout-'+tag
     archive = output/(name+'.zip')
     subprocess.run(['git','archive','--format=zip','--prefix='+name+'/', '-o',archive,'HEAD'],cwd=ROOT,check=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -55,7 +55,7 @@ def package(tag, output):
         notes = metadata(tag,root)
         subprocess.run([sys.executable,'-m','build','--wheel','--outdir',output],cwd=root,check=True)
     wheel, = output.glob('*.whl')
-    if not wheel.name.startswith('workout_tracker-'+tag[1:]+'-'):
+    if not wheel.name.startswith('bodyreadout-'+tag[1:]+'-'):
         raise ValueError('Unexpected wheel')
     (output/'RELEASE.md').write_text(notes,encoding='utf-8')
 

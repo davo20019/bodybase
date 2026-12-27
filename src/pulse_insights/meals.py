@@ -58,7 +58,7 @@ def match(meals, readings):
 
 def history(home, limit=60, *, private=False):
     from .meal_store import active
-    from workout_tracker.glucose import readings
+    from bodyreadout.glucose import readings
     rows = []
     for path in (home/'meals').glob('*'):
         try:

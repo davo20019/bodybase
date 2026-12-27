@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from workout_tracker import pressure
+from bodyreadout import pressure
 
 
 def save(folder, when, top, bottom, name=None, **extra):

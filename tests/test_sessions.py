@@ -1,8 +1,8 @@
 import pytest
 from conftest import BIKE, T0, TREADMILL, replay
 
-from workout_tracker.live import recent
-from workout_tracker.sessions import Session, summarize
+from bodyreadout.live import recent
+from bodyreadout.sessions import Session, summarize
 
 
 def run(machine, store, readings, weight_kg=None):
@@ -91,7 +91,7 @@ def test_connection_gap_is_not_counted_as_moving():
 def test_database_from_first_release_is_upgraded(tmp_path):
     import sqlite3
 
-    from workout_tracker.store import SAMPLE, Store
+    from bodyreadout.store import SAMPLE, Store
     old = sqlite3.connect(tmp_path / "old.db")
     old.execute(f"CREATE TABLE samples (workout_id INTEGER, t REAL, {', '.join(f'{c} REAL' for c in SAMPLE)}, "
                 "PRIMARY KEY (workout_id, t)) WITHOUT ROWID")

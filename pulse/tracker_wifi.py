@@ -1,4 +1,4 @@
-"""Optional companion launch mode. Uses Workout Tracker's existing service API.
+"""Optional companion launch mode. Uses BodyReadout's existing service API.
 No source, config, executable or launch agent in the other project is changed.
 """
 import asyncio
@@ -9,8 +9,8 @@ import socket
 import sys
 import time
 
-from workout_tracker import config
-from workout_tracker.service import Service
+from bodyreadout import config
+from bodyreadout.service import Service
 from wifi_receiver import HOME, PORT, serve, credentials
 
 
@@ -38,7 +38,7 @@ def main():
         try:
             acquire_lock(lock, wait=False)
         except BlockingIOError:
-            sys.exit("Workout Tracker is already open. Quit it between workouts, then try again.")
+            sys.exit("BodyReadout is already open. Quit it between workouts, then try again.")
         with socket.socket() as probe:
             try:
                 probe.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)

@@ -1,7 +1,8 @@
-# Bodybase changes
+# BodyReadout changes
 
 ## 0.5.0
 
+- Rename Bodybase to BodyReadout everywhere: the phone and watch apps, the Mac apps (BodyReadout and BodyReadout Dashboard), the package, command, data folders, environment variables and MCP addresses. Android package IDs and the pairing protocol are unchanged, so existing pairings keep working.
 - Bring workout tracking, private browser review, the MCP server and both companion apps into one release.
 - Add experimental Linux and Windows hosting with platform-specific data folders and a combined receiver command.
 - Pair phones by scanning a local QR and entering a separate code. Existing pairings remain stored on the phone.

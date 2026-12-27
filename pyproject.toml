@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "workout-tracker"
+name = "bodyreadout"
 version = "0.5.0"
 description = "Automatic, read-only workout logging for Bluetooth bikes and treadmills"
 readme = "README.md"
@@ -18,13 +18,13 @@ tv = ["pychromecast>=14,<15", "androidtvremote2>=0.3,<0.4"]
 dev = ["pytest", "py2app; sys_platform == 'darwin'"]
 
 [project.scripts]
-workout-tracker = "workout_tracker.cli:main"
+bodyreadout = "bodyreadout.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-workout_tracker = ["static/*", "routes/*.json"]
+bodyreadout = ["static/*", "routes/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

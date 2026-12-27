@@ -47,8 +47,8 @@ public final class MeterActivity extends Activity {
         alerts=button(body,"Enable timing notifications",false,()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
         u.heading(body,"How it works",false);
-        u.note(body,"The first sync imports saved tests. After that, Pulse Night asks for new tests when your meter connects. Keep Bluetooth on and the Pixel nearby.",9);
-        u.note(body,"Check that the meter and phone show the same local time. Pulse Night never changes the meter clock or deletes tests.",12);
+        u.note(body,"The first sync imports saved tests. After that, BodyReadout asks for new tests when your meter connects. Keep Bluetooth on and the Pixel nearby.",9);
+        u.note(body,"Check that the meter and phone show the same local time. BodyReadout never changes the meter clock or deletes tests.",12);
         u.note(body,"Unmarked tests sync immediately. Add timing here or from the notification whenever you like.",12);
         setContentView(scroll);
         if(b==null&&getIntent().getBooleanExtra("inbox",false))inbox();
@@ -70,7 +70,7 @@ public final class MeterActivity extends Activity {
         retry.setVisibility(pending>0&&paired?View.VISIBLE:View.GONE);
         missing.setVisibility(open==0?View.GONE:View.VISIBLE);u.set(missing,"Add timing  ·  "+open+" unmarked");
         u.set(choose,on&&!MeterService.state.isEmpty()?"Pause automatic import":"Choose paired meter");
-        u.set(guide,on?"Automatic import uses only the selected meter. You can close Pulse Night.":
+        u.set(guide,on?"Automatic import uses only the selected meter. You can close BodyReadout.":
             "Pair once in Android Bluetooth settings using the PIN on the meter. Then choose your Accu-Chek Guide below.");
         bluetooth.setVisibility(on?View.GONE:View.VISIBLE);
         NotificationManager nm=getSystemService(NotificationManager.class);

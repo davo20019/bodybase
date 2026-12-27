@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from workout_tracker import config
+from bodyreadout import config
 
 
 def test_template_is_valid_and_empty(tmp_path):
@@ -29,6 +29,6 @@ def test_unknown_kind_is_rejected(tmp_path):
 def test_non_ascii_settings_load_in_an_ascii_locale(tmp_path):
     # Packaged macOS apps start with an ASCII locale.
     (tmp_path / "config.toml").write_text("# N\u00b7m\n", encoding="utf-8")
-    env = {**os.environ, "WORKOUT_TRACKER_HOME": str(tmp_path), "LC_ALL": "C",
+    env = {**os.environ, "BODYREADOUT_HOME": str(tmp_path), "LC_ALL": "C",
            "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
-    subprocess.run([sys.executable, "-c", "from workout_tracker import config; config.load()"], env=env, check=True)
+    subprocess.run([sys.executable, "-c", "from bodyreadout import config; config.load()"], env=env, check=True)

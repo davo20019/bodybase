@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pulse Night · Workout Pulse</title>
+<title>BodyReadout Dashboard</title>
 <style>@@STYLE@@</style>
 </head><body>
 <div id="rail">
-<a class="brand" href="./" aria-label="Pulse Night, latest overview">
+<a class="brand" href="./" aria-label="BodyReadout Dashboard, latest overview">
 <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M17 2A16 16 0 1 0 33 21A15 15 0 0 1 17 2Z"/><path d="M16 12H20L22 7L25 17L27 12H34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
-<span>Pulse Night</span></a>
+<span>BodyReadout Dashboard</span></a>
 <nav id="nav" aria-label="Main"></nav>
 <a class="local" href="#devices"><span data-icon="lock"></span>Private on this Mac</a></div>
 <main>
@@ -43,7 +43,7 @@
 <p>Watch batches normally arrive every 30 minutes during Night and when you stop. Pixel health imports can arrive later. These timestamps show deliveries, not current device connections.</p><div id="soundSlot"></div></article></section>
 <section id="meals" hidden>
 <article id="mealEmpty" hidden><h2>Log your first meal</h2>
-<p>On your Pixel, open Pulse Night → Health data → Meal photo. Take a photo or choose one, confirm the first bite time and save. It will appear here after Wi-Fi sync.</p></article>
+<p>On your Pixel, open BodyReadout → Health data → Meal photo. Take a photo or choose one, confirm the first bite time and save. It will appear here after Wi-Fi sync.</p></article>
 <div id="mealDetail" hidden>
 <div class="row"><select id="mealList" aria-label="Choose meal"></select><small id="mealCount"></small></div>
 <article>
@@ -92,7 +92,7 @@
 <article><h2>Weigh-ins</h2><div class="scroll"><table><thead><tr><th>Local time</th><th>Weight · kg</th><th>R1 · Ω</th><th>R2 · Ω</th><th>Fat · %</th><th>Lean · kg</th></tr></thead><tbody id="bodyHistory"></tbody></table></div></article>
 <footer>Impedance depends on hydration and foot contact. Compare measurements taken under similar conditions. Estimates use an open-source approximation and can differ from RENPHO. Bone mass is an estimate, not a bone density test.</footer>
 </div></section>
-<section id="ecg" hidden><p>Reopen Pulse Night to load the ECG viewer.</p></section>
+<section id="ecg" hidden><p>Reopen BodyReadout Dashboard to load the ECG viewer.</p></section>
 <section id="archive" hidden><div class="row"><h2>Recording library</h2><button id="refresh">Refresh library</button></div><article><div id="audioArchive" hidden></div><h2>Watch recordings</h2>
 <div id="recordings"><p class="block">Checking for recordings…</p></div>
 </article>
@@ -189,7 +189,7 @@ function pointsTable(host,points,r,series=false){
 function oxygenArchive(docs){
  const host=$('imports')
  if(!docs.length){
-  host.innerHTML='<p class="block">No oxygen readings have arrived. For a spot check, choose Record → Blood oxygen on the watch. For overnight data, open Pulse Night on your Pixel and tap Check now.</p>'
+  host.innerHTML='<p class="block">No oxygen readings have arrived. For a spot check, choose Record → Blood oxygen on the watch. For overnight data, open BodyReadout on your Pixel and tap Check now.</p>'
   return
  }
  host.innerHTML='<p class="block">Watch, Samsung Health and Health Connect · exact timestamps</p><select id="oxdate" aria-label="Imported oxygen window"></select><div id="oxread"></div>'

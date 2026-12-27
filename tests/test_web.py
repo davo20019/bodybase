@@ -6,9 +6,9 @@ import urllib.request
 import pytest
 from conftest import BIKE, T0, TREADMILL, replay
 
-from workout_tracker import live, web
-from workout_tracker.config import Config
-from workout_tracker.sessions import Session
+from bodyreadout import live, web
+from bodyreadout.config import Config
+from bodyreadout.sessions import Session
 
 
 @pytest.fixture

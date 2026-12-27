@@ -1,6 +1,6 @@
 """Access for AI assistants, over the Model Context Protocol (MCP).
 
-Run by the assistant as: workout-tracker mcp
+Run by the assistant as: bodyreadout mcp
 It can read your history and put a short message on the workout screen. With --meal-analysis it can also estimate new meals.
 Nothing else here changes your records, and nothing touches a machine.
 """
@@ -34,7 +34,7 @@ Weight moves a few pounds from day to day with water and food: look at weeks, no
 Heart rate may come from hand sensors, which are rough. This is not medical data: suggest gentle, gradual changes,
 never suggest exercises that load a joint in joints_to_spare, ask about other injuries before suggesting harder strength work, and send symptoms such as chest pain or dizziness to a doctor."""
 
-server = MCPServer("workout-tracker", instructions=GUIDE)
+server = MCPServer("bodyreadout", instructions=GUIDE)
 
 
 def _db():
@@ -149,7 +149,7 @@ def compare_nights(limit: int = 14) -> list[dict]:
 
 @server.tool()
 def pulse_nights(limit: int = 14) -> dict:
-    """Last 1-90 Pulse Night summaries by local wake date with source, coverage and experimental metrics."""
+    """Last 1-90 BodyReadout summaries by local wake date with source, coverage and experimental metrics."""
     return pulse_reports.insights(watch.FOLDER.parent, limit)
 
 
@@ -207,8 +207,8 @@ def show_on_workout_screen(id: str, beat: int, message: str) -> types.CallToolRe
         return types.CallToolResult(content=[types.TextContent(type="text", text=str(e))], is_error=True)
 
 
-WORKOUT = "bodybase://workout"
-ARRIVALS = "bodybase://arrivals"
+WORKOUT = "bodyreadout://workout"
+ARRIVALS = "bodyreadout://arrivals"
 CHECK, GATHER = 3, 10  # seconds between looks at the folders; seconds to wait so one sync is one announcement
 _subscribed = {}  # address: session. This server talks to one assistant over stdio, so there is one for each at most
 _resources = {ARRIVALS, WORKOUT}  # what can be subscribed to
@@ -221,19 +221,19 @@ def arrived() -> str:
     return json.dumps(arrivals.current())
 
 
-@server.resource("bodybase://latest/blood_sugar", name="latest_blood_sugar", mime_type="text/plain")
+@server.resource("bodyreadout://latest/blood_sugar", name="latest_blood_sugar", mime_type="text/plain")
 def latest_blood_sugar() -> str:
     """The newest blood sugar reading in one sentence. Empty if there is none."""
     return latest.blood_sugar()
 
 
-@server.resource("bodybase://latest/blood_pressure", name="latest_blood_pressure", mime_type="text/plain")
+@server.resource("bodyreadout://latest/blood_pressure", name="latest_blood_pressure", mime_type="text/plain")
 def latest_blood_pressure() -> str:
     """The newest blood pressure reading in one sentence. Empty if there is none."""
     return latest.blood_pressure()
 
 
-@server.resource("bodybase://latest/weight", name="latest_weight", mime_type="text/plain")
+@server.resource("bodyreadout://latest/weight", name="latest_weight", mime_type="text/plain")
 def latest_weight() -> str:
     """The newest weigh-in in one sentence. Empty if there is none."""
     return latest.body_weight()

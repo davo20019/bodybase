@@ -15,7 +15,7 @@ final class PulseWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         NSApp.appearance = NSAppearance(named: .darkAqua)
         let menu = NSMenu()
         for (title, actions) in [
-            ("Pulse Night", [("Quit Pulse Night", "terminate:", "q")]),
+            ("BodyReadout Dashboard", [("Quit BodyReadout Dashboard", "terminate:", "q")]),
             ("Edit", [("Undo","undo:","z"),("Cut","cut:","x"),("Copy","copy:","c"),
                       ("Paste","paste:","v"),("Select All","selectAll:","a")]),
             ("View", [("Latest night","latest:","1"),("ECG research","ecgResearch:","2"),("Back","previous:","["),
@@ -33,11 +33,11 @@ final class PulseWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let frame = NSScreen.main?.visibleFrame ?? NSRect(x:0, y:0, width:1400, height:900)
         window = NSWindow(contentRect: NSRect(x:0,y:0,width:min(1430,frame.width*0.92),height:min(1050,frame.height*0.90)),
                           styleMask:[.titled,.resizable,.closable,.miniaturizable], backing:.buffered, defer:false)
-        window.title = "Pulse Night"
+        window.title = "BodyReadout Dashboard"
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width:720, height:510)
         window.center()
-        if !checking { window.setFrameAutosaveName("PulseNight") }
+        if !checking { window.setFrameAutosaveName("BodyReadoutDashboard") }
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -51,7 +51,7 @@ final class PulseWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             NSApp.activate(ignoringOtherApps:true)
         }
         guard let project = Bundle.main.object(forInfoDictionaryKey:"PulseProject") as? String else {
-            return fail("The project path is missing. Rebuild the Pulse Night app.")
+            return fail("The project path is missing. Rebuild the BodyReadout Dashboard app.")
         }
         let folder = URL(fileURLWithPath:project, isDirectory:true)
         process.currentDirectoryURL = folder
@@ -61,7 +61,7 @@ final class PulseWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         process.standardOutput = output
         process.terminationHandler = { _ in
             DispatchQueue.main.async {
-                if !self.closing { self.fail("The local viewer stopped. Reopen Pulse Night or check the project folder.") }
+                if !self.closing { self.fail("The local viewer stopped. Reopen BodyReadout Dashboard or check the project folder.") }
             }
         }
         do { try process.run() }
@@ -103,19 +103,19 @@ final class PulseWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         """
         webView.evaluateJavaScript(test) { ok,error in
             if (ok as? Bool) != true { self.fail("Dashboard rendering failed"); return }
-            print("Pulse Night window verified")
+            print("BodyReadout Dashboard window verified")
             NSApp.terminate(nil)
         }
     }
     func webView(_ webView:WKWebView, didFailProvisionalNavigation navigation:WKNavigation!, withError error:Error) {
-        if (error as NSError).code != NSURLErrorCancelled {fail("Unable to open the private dashboard. Reopen Pulse Night.")}
+        if (error as NSError).code != NSURLErrorCancelled {fail("Unable to open the private dashboard. Reopen BodyReadout Dashboard.")}
     }
     private func fail(_ text:String) {
         guard !closing else { return }
         closing=true
         if checking { print(text); exit(1) }
         let alert=NSAlert()
-        alert.messageText="Pulse Night"
+        alert.messageText="BodyReadout Dashboard"
         alert.informativeText=text
         alert.runModal()
         NSApp.terminate(nil)

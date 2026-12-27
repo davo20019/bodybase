@@ -4,7 +4,7 @@ import anyio
 import pytest
 
 from test_arrivals import home, put, weigh  # noqa: F401
-from workout_tracker import latest
+from bodyreadout import latest
 
 
 class Clock(datetime):
@@ -49,10 +49,10 @@ def test_stepping_on_again_changes_nothing_until_the_weight_does(home):  # noqa:
 
 
 def test_assistants_can_read_them(home):  # noqa: F811
-    ai = pytest.importorskip("workout_tracker.ai")
+    ai = pytest.importorskip("bodyreadout.ai")
     put(home, "glucose", "1.json", {"kind": "glucose-v1", "at": ms(2027, 1, 15, 21, 5), "mg_dl": 123})
 
     async def read(kind):
-        return [c.content for c in await ai.server.read_resource(f"bodybase://latest/{kind}")]
+        return [c.content for c in await ai.server.read_resource(f"bodyreadout://latest/{kind}")]
     assert anyio.run(read, "blood_sugar") == ["Blood sugar 123 mg/dL at 9:05 PM"]
     assert anyio.run(read, "blood_pressure") == anyio.run(read, "weight") == [""]

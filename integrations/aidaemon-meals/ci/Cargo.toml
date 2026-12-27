@@ -1,6 +1,6 @@
 # Build the same MCP relay with no provider code or sibling checkout.
 [package]
-name = "bodybase-relay-check"
+name = "bodyreadout-relay-check"
 version = "0.0.0"
 edition = "2024"
 publish = false

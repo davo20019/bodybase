@@ -68,7 +68,7 @@ public final class CuffService extends Service {
         PendingIntent open=PendingIntent.getActivity(this,4,new Intent(this,CuffActivity.class),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent pause=PendingIntent.getService(this,5,new Intent(this,CuffService.class).setAction("pause"),PendingIntent.FLAG_IMMUTABLE);
         Notification n=new Notification.Builder(this,"cuff").setSmallIcon(R.drawable.ic_health)
-            .setVisibility(Notification.VISIBILITY_SECRET).setContentTitle("Pulse Night")
+            .setVisibility(Notification.VISIBILITY_SECRET).setContentTitle("BodyReadout")
             .setContentText("Listening for your Bluetooth cuff").setOngoing(true).setContentIntent(open)
             .addAction(new Notification.Action.Builder(null,"Pause",pause).build()).build();
         startForeground(41,n);
@@ -159,7 +159,7 @@ public final class CuffService extends Service {
         if(link!=null||!bonded())return;
         try{
             state="Connecting to cuff";
-            wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"PulseNight:Cuff");
+            wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"BodyReadout:Cuff");
             wake.setReferenceCounted(false);wake.acquire(90000);
             packetZone=ZoneId.of(prefs(this).getString("zone",ZoneId.systemDefault().getId()));
             link=device.connectGatt(this,false,gatt,BluetoothDevice.TRANSPORT_LE,BluetoothDevice.PHY_LE_1M_MASK,main);

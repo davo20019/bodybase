@@ -1,6 +1,6 @@
 import pytest
 
-from workout_tracker import fitshow, ftms
+from bodyreadout import fitshow, ftms
 
 
 def test_bike_packet():

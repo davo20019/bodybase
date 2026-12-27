@@ -37,7 +37,7 @@ public final class Listen extends Service {
         NotificationManager nm=getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("night","Night listening",NotificationManager.IMPORTANCE_LOW));
         PendingIntent end=PendingIntent.getService(this,1,new Intent(this,Listen.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
-        startForeground(2,new Notification.Builder(this,"night").setContentTitle("Pulse Night · listening")
+        startForeground(2,new Notification.Builder(this,"night").setContentTitle("BodyReadout · listening")
             .setContentText(audioMode==0?"Scores only. No audio saved.":audioMode==1?"Saving snoring clips to Mac":"Saving full audio to Mac")
             .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE))
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).setOngoing(true).addAction(new Notification.Action.Builder(null,"Stop",end).build()).build());
@@ -51,7 +51,7 @@ public final class Listen extends Service {
             stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;
         }
         since=SystemClock.elapsedRealtime();running=true;stop=false;message="Checking microphone";good=missing=0;
-        lock=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"PulseNight:Sound");
+        lock=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"BodyReadout:Sound");
         lock.acquire(12*3600000L);
         if(i.getBooleanExtra("watch",false))WatchControl.start(this);
         else WatchControl.status="";
@@ -118,7 +118,7 @@ public final class Listen extends Service {
                 }
             }
             message=lowBattery?"Stopped at low battery · Start charging to listen":"Listening stopped";
-        }catch(Exception|LinkageError e){message="Stopped · "+e.getClass().getSimpleName();android.util.Log.e("PulseNight","Audio start or capture failed",e);}
+        }catch(Exception|LinkageError e){message="Stopped · "+e.getClass().getSimpleName();android.util.Log.e("BodyReadout","Audio start or capture failed",e);}
         finally{
             if(rec!=null)rec.release();
             finishing=true;

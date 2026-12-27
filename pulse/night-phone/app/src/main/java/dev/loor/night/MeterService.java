@@ -83,7 +83,7 @@ public final class MeterService extends Service {
         nm.createNotificationChannel(new NotificationChannel("guide","Meter connection",NotificationManager.IMPORTANCE_LOW));
         var open=PendingIntent.getActivity(this,72,new Intent(this,MeterActivity.class),PendingIntent.FLAG_IMMUTABLE);
         startForeground(72,new Notification.Builder(this,"guide").setSmallIcon(R.drawable.ic_glucose)
-            .setVisibility(Notification.VISIBILITY_SECRET).setContentTitle("Pulse Night")
+            .setVisibility(Notification.VISIBILITY_SECRET).setContentTitle("BodyReadout")
             .setContentText("Listening for Accu-Chek Guide").setOngoing(true).setContentIntent(open).build());
         if(device==null){
             try{
@@ -160,7 +160,7 @@ public final class MeterService extends Service {
             if(!current(g)||status!=0||next==BluetoothProfile.STATE_DISCONNECTED){fail("Disconnected · will retry");return;}
             if(next!=BluetoothProfile.STATE_CONNECTED)return;
             state="Checking meter";
-            wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"PulseNight:Guide");
+            wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"BodyReadout:Guide");
             wake.setReferenceCounted(false);wake.acquire(120000);
             arm();
             try{if(!g.discoverServices())fail("Could not check meter");}

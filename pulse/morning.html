@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src blob:; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Overnight · Workout Pulse</title>
+<title>Overnight · BodyReadout</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0a131d;color:#f0f6fb;font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1150px;padding:32px 28px 60px;margin:auto}header,.row,.keys{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
@@ -664,10 +664,10 @@ const markerInfo=markers.length?'<p>Health Connect supplied one value at each of
 const sampleInfo=series.length?'<p>'+oxHint+' · '+tm(series[0][0],true)+' – '+tm(series.at(-1)[1],true)+'</p><small>The chart shows the original intervals. The selected minute uses the interval covering its midpoint. Gaps remain blank.</small>':d.oxygen.length?'<p>'+d.oxygen.length+' oxygen readings during this recording · '+oxHint+'.</p>'+
  '<p>First '+tm(d.oxygen[0][0],true)+' · Last '+tm(d.oxygen.at(-1)[0],true)+'</p>':markers.length?'<p><em>No continuous oxygen series received.</em></p>':'<p><em>No time-stamped oxygen values imported for this recording.</em></p>'
 const checkInfo=check?'<p>Health Connect · '+(check.count<0?'read failed':check.count+' readings shared')+'<br>'+showStamp(check.start)+' – '+showStamp(check.end)+'</p><small>Mac received the check on '+showStamp(check.checked)+'.</small>':'<p>No matching automatic check received yet.</p>'
-const nextStep=watchAvg!=null && !d.oxygen.length && check?.count===0?'The watch shows an average. Open Pulse Night on the Pixel to check for time-stamped readings after syncing Samsung Health.':
- check?.count<0?'Check the oxygen and background read permissions for Pulse Night on the Pixel.':
+const nextStep=watchAvg!=null && !d.oxygen.length && check?.count===0?'The watch shows an average. Open BodyReadout on the Pixel to check for time-stamped readings after syncing Samsung Health.':
+ check?.count<0?'Check the oxygen and background read permissions for BodyReadout on the Pixel.':
  check?.count>0?'The Pixel check includes time outside the recording. Only matching timestamps appear here.':
- 'Check Sleep in Samsung Health on the Pixel. Once the watch syncs, open Pulse Night to check again. An empty Health Connect result cannot tell us whether the watch recorded oxygen.'
+ 'Check Sleep in Samsung Health on the Pixel. Once the watch syncs, open BodyReadout to check again. An empty Health Connect result cannot tell us whether the watch recorded oxygen.'
 $('health').innerHTML=sampleInfo+markerInfo+checkInfo+
  (d.oxygen.length?'<details><summary>Individual oxygen readings</summary><div class="scroller">'+table(['Time','SpO₂'],d.oxygen.map(([t,v])=>[tm(t,true),v+'%']))+'</div></details>':series.length||markers.length?'':'<p class="hint">'+nextStep+'</p>')
 if(d.watchSummary){

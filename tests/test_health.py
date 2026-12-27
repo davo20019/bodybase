@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from workout_tracker import health
+from bodyreadout import health
 
 
 def iso(t):
@@ -34,9 +34,9 @@ def test_edited_nights_replace_and_deleted_ones_go(store):
 
 def test_needs_the_password(store, tmp_path, monkeypatch):
     import threading
-    from workout_tracker import web
-    from workout_tracker.config import Config
-    monkeypatch.setenv("WORKOUT_TRACKER_HOME", str(tmp_path / "home"))
+    from bodyreadout import web
+    from bodyreadout.config import Config
+    monkeypatch.setenv("BODYREADOUT_HOME", str(tmp_path / "home"))
     server = web.make_server(tmp_path / "test.db", Config(), 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -57,11 +57,11 @@ def test_needs_the_password(store, tmp_path, monkeypatch):
 
 
 def test_ai_tools_read_real_shapes(tmp_path, monkeypatch):
-    ai = pytest.importorskip("workout_tracker.ai")
+    ai = pytest.importorskip("bodyreadout.ai")
     from conftest import BIKE, replay
-    from workout_tracker.sessions import Session
-    from workout_tracker.store import Store
-    monkeypatch.setenv("WORKOUT_TRACKER_HOME", str(tmp_path))
+    from bodyreadout.sessions import Session
+    from bodyreadout.store import Store
+    monkeypatch.setenv("BODYREADOUT_HOME", str(tmp_path))
     store, shift = Store(tmp_path / "workouts.db"), time.time() - 7200 - 1_700_000_000
     s = Session(BIKE, store, 0)
     for t, r in replay(BIKE):

@@ -375,7 +375,7 @@ def generate(home=HOME,notify=False,force=False):
                     latest=out/'latest.html'
                     if not latest.exists() or latest.read_text()!=page:save(latest,page)
                     if new and notify and d['final'] and sys.platform=='darwin':
-                        subprocess.run(['/usr/bin/osascript','-e','display notification "Your morning review is ready." with title "Workout Pulse"'],check=False)
+                        subprocess.run(['/usr/bin/osascript','-e','display notification "Your morning review is ready." with title "BodyReadout"'],check=False)
         # Only aggregate fields are needed to navigate between reports.
         summary=[]
         for night in history:

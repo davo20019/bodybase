@@ -1,5 +1,5 @@
 from conftest import bike_frame
-from workout_tracker import renpho
+from bodyreadout import renpho
 
 FRAME = bike_frame(12345, 64000, 0)
 

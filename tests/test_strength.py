@@ -1,7 +1,7 @@
 import pytest
 from conftest import T0
 
-from workout_tracker import strength as st
+from bodyreadout import strength as st
 
 GOOD = "ok"
 
@@ -95,7 +95,7 @@ def test_every_exercise_has_a_figure():
 
 
 def test_misspelled_joint_is_refused(tmp_path):
-    from workout_tracker import config
+    from bodyreadout import config
     path = tmp_path / "config.toml"
     path.write_text('avoid = ["elbo"]')
     with pytest.raises(ValueError, match="elbo"):

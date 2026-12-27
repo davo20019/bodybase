@@ -74,9 +74,9 @@ public final class AirActivity extends Activity {
         u.note(body,"Keep the Pixel near your powered, idle machine. Scanning does not pair. A new pairing can displace myAir. Leave your existing pairing in place for the visibility check.",8);
         u.heading(body,"Live readings and summaries",false);
         u.note(body,"Pairing starts a 60-second data check. For a longer recording, start a live session after the check. Keep the phone nearby. Stops on disconnect, 25 seconds without data or after 12 hours.",8);
-        u.note(body,"Pulse Night never starts or stops therapy. Reads recent machine AHI and leak percentiles. No therapy settings change. Missing samples stay missing. This feature is for research only.",10);
-        forget=button(body,"Forget in Pulse Night",false,()->new AlertDialog.Builder(this)
-            .setTitle("Forget local pairing?").setMessage("This removes the pairing from Pulse Night only. Saved readings stay on your devices.")
+        u.note(body,"BodyReadout never starts or stops therapy. Reads recent machine AHI and leak percentiles. No therapy settings change. Missing samples stay missing. This feature is for research only.",10);
+        forget=button(body,"Forget in BodyReadout",false,()->new AlertDialog.Builder(this)
+            .setTitle("Forget local pairing?").setMessage("This removes the pairing from BodyReadout only. Saved readings stay on your devices.")
             .setPositiveButton("Forget",(d,w)->{
                 AirSchedule.set(this,false);
                 AirStore.prefs(this).edit().remove("box").remove("iv").remove("address").remove("tested").apply();
@@ -196,7 +196,7 @@ public final class AirActivity extends Activity {
             render();return;
         }
         new AlertDialog.Builder(this).setTitle("Enable automatic nights?")
-            .setMessage("Connect to the paired CPAP from 10 PM to 9 AM, including tonight. Pulse Night saves detected sessions to your paired Mac. Also read recent daily summaries at 9:05 AM and 1:15 PM. It never starts therapy or the microphone. Allow Alarms & reminders for scheduled recording.")
+            .setMessage("Connect to the paired CPAP from 10 PM to 9 AM, including tonight. BodyReadout saves detected sessions to your paired Mac. Also read recent daily summaries at 9:05 AM and 1:15 PM. It never starts therapy or the microphone. Allow Alarms & reminders for scheduled recording.")
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Enable",(d,w)->{
                 if(AirSchedule.permitted(this)){enableNights();return;}
@@ -205,7 +205,7 @@ public final class AirActivity extends Activity {
                     startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                         android.net.Uri.parse("package:"+getPackageName())));
                 }catch(RuntimeException e){
-                    pendingAlarm=false;local="Open Settings → Alarms & reminders for Pulse Night";render();
+                    pendingAlarm=false;local="Open Settings → Alarms & reminders for BodyReadout";render();
                 }
             }).show();
     }
@@ -228,7 +228,7 @@ public final class AirActivity extends Activity {
         local="";AirService.state="Connecting…";
         try{startForegroundService(new Intent(this,AirService.class).putExtra("address",address)
             .putExtra("pair",first).putExtra("test",test));}
-        catch(RuntimeException e){local="Could not start · Reopen Pulse Night";}
+        catch(RuntimeException e){local="Could not start · Reopen BodyReadout";}
     }
     @Override public void onResume(){super.onResume();if(pendingAlarm)enableNights();refresh.run();PressureSync.retry(this);}
     @Override public void onPause(){super.onPause();pin.setText("");h.removeCallbacks(refresh);if(callback!=null){endScan();local="Scan paused";}}

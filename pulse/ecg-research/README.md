@@ -1,4 +1,4 @@
-# Pulse Night ECG research
+# BodyReadout Dashboard ECG research
 
 A dependency-free JavaScript experiment for short, manually acquired Galaxy Watch ECG recordings. MIT licensed. The license covers this directory only. Samsung SDK binaries, watch applications and personal recordings are excluded. No telemetry or classifier is included.
 
@@ -18,4 +18,4 @@ Thresholds are exploratory, chosen during development with synthetic data and in
 
 ## Dashboard adapter
 
-`viewer.js` and `viewer.css` integrate with Pulse Night. Load the scripts in the order analysis then viewer, supply a section with ID `ecg`, and call `ECGView.open()`. The local viewer expects authenticated same-origin routes `ecg-list` for an array of objects with id and at (Unix milliseconds), and `lab/<id>` for sample arrays. The portable analysis module and tests can be used independently.
+`viewer.js` and `viewer.css` integrate with BodyReadout Dashboard. Load the scripts in the order analysis then viewer, supply a section with ID `ecg`, and call `ECGView.open()`. The local viewer expects authenticated same-origin routes `ecg-list` for an array of objects with id and at (Unix milliseconds), and `lab/<id>` for sample arrays. The portable analysis module and tests can be used independently.

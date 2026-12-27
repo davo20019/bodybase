@@ -1,4 +1,4 @@
-"""Local, source-separated Bodybase metrics. No model, network or device access."""
+"""Local, source-separated BodyReadout metrics. No model, network or device access."""
 from datetime import date, timedelta
 from statistics import median, pstdev
 

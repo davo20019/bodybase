@@ -4,9 +4,9 @@ from operator import xor
 
 import pytest
 
-from workout_tracker.ble import BIKE_DATA, TREADMILL_DATA, FITSHOW_STATUS, RENPHO_STATUS, Parser
-from workout_tracker.config import Machine
-from workout_tracker.store import Store
+from bodyreadout.ble import BIKE_DATA, TREADMILL_DATA, FITSHOW_STATUS, RENPHO_STATUS, Parser
+from bodyreadout.config import Machine
+from bodyreadout.store import Store
 
 T0 = 1_700_000_000
 BIKE = Machine("bike", "TEST-BIKE", 0.5)

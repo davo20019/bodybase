@@ -104,7 +104,7 @@ const BodyView=(()=>{
    if(rev!==revision)return
    render(data)
    if(p!==undefined)editor.hidden=true
-  }catch(e){note.textContent=p===undefined?'Could not open scale history. Reopen Pulse Night.':'Could not save. Check the form and try again.'}
+  }catch(e){note.textContent=p===undefined?'Could not open scale history. Reopen BodyReadout Dashboard.':'Could not save. Check the form and try again.'}
  }
  function open(){
   if(!setup){

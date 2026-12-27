@@ -6,9 +6,9 @@ import time
 import pytest
 
 from test_watch import part
-from workout_tracker import arrivals, health, watch
-from workout_tracker.config import Machine
-from workout_tracker.store import Store
+from bodyreadout import arrivals, health, watch
+from bodyreadout.config import Machine
+from bodyreadout.store import Store
 
 AT = 1_800_000_000_000
 NS = 1_000_000_000
@@ -16,7 +16,7 @@ NS = 1_000_000_000
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("WORKOUT_TRACKER_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BODYREADOUT_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(watch, "FOLDER", tmp_path / "phone/sessions")
     return tmp_path / "phone"
 
@@ -117,7 +117,7 @@ def test_whether_a_workout_is_running(home):
 
 
 def test_the_library_still_has_the_private_part_we_use():
-    ai = pytest.importorskip("workout_tracker.ai")
+    ai = pytest.importorskip("bodyreadout.ai")
     low = getattr(ai.server, "_lowlevel_server", None)
     assert low is not None, "mcp moved _lowlevel_server: ai.py needs a new way to serve resources/subscribe"
     assert low.create_initialization_options().capabilities.resources.subscribe, "resources/subscribe is no longer advertised"
@@ -126,7 +126,7 @@ def test_the_library_still_has_the_private_part_we_use():
 SERVER = """
 import sys
 from pathlib import Path
-from workout_tracker import ai, watch
+from bodyreadout import ai, watch
 watch.FOLDER = Path(sys.argv[1])
 ai.CHECK, ai.GATHER = .1, .5
 ai.run()
@@ -154,12 +154,12 @@ def test_a_real_client_hears_once_per_change(home):
         with pytest.raises(queue.Empty):
             lines.get(timeout=seconds)
 
-    uri = {"uri": "bodybase://arrivals"}
+    uri = {"uri": "bodyreadout://arrivals"}
     try:
         hello = send("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}, 1)
         assert hello["result"]["protocolVersion"] == "2025-06-18" and hello["result"]["capabilities"]["resources"]["subscribe"]
         send("notifications/initialized", {})
-        assert send("resources/subscribe", {"uri": "bodybase://other"}, 2)["error"]
+        assert send("resources/subscribe", {"uri": "bodyreadout://other"}, 2)["error"]
         assert send("resources/subscribe", uri, 3)["result"] == {}
         assert send("resources/subscribe", uri, 4)["result"] == {}  # twice must not mean two announcements
         before = json.loads(send("resources/read", uri, 5)["result"]["contents"][0]["text"])
@@ -187,7 +187,7 @@ def test_a_workout_start_and_end_are_announced_at_once(home):
     """Without the wait that gathers a sync into one announcement."""
     pytest.importorskip("mcp")
     import anyio
-    from workout_tracker import ai
+    from bodyreadout import ai
     (home.parent / "home").mkdir(exist_ok=True)
     store = Store(home.parent / "home/workouts.db")
     heard = []

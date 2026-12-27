@@ -1,6 +1,6 @@
 # Building the companion apps
 
-Bodybase uses one Python environment at the repository root. The Mac dashboard and MCP server share the calculations in `src/pulse_insights`. The dashboard creates a private local summary index. The default MCP server is read-only. The [optional meal server](#meal-analysis-through-mcp) permits photo retrieval and new estimates. No AI provider is required.
+BodyReadout uses one Python environment at the repository root. The Mac dashboard and MCP server share the calculations in `src/pulse_insights`. The dashboard creates a private local summary index. The default MCP server is read-only. The [optional meal server](#meal-analysis-through-mcp) permits photo retrieval and new estimates. No AI provider is required.
 
 ## Mac
 
@@ -16,7 +16,7 @@ cd pulse
 ../.venv/bin/python -B review.py
 ```
 
-The optional native launcher requires Xcode command-line tools. From `pulse`, run `bash desktop/build.sh` to install in your Applications folder. Run only one instance of each receiver. Preserve the existing Application Support folders when upgrading. Start the MCP server from the root with `.venv/bin/workout-tracker mcp`. Keep the client local and trusted. A remote model may receive tool results through its client.
+The optional native launcher requires Xcode command-line tools. From `pulse`, run `bash desktop/build.sh` to install in your Applications folder. Run only one instance of each receiver. Preserve the existing Application Support folders when upgrading. Start the MCP server from the root with `.venv/bin/bodyreadout mcp`. Keep the client local and trusted. A remote model may receive tool results through its client.
 
 ## Android
 
@@ -28,11 +28,11 @@ Install JDK 17 and Android SDK 36. From `pulse/`, run
 python ../tools/android_checks.py
 ```
 
-Community release builds are unsigned and exclude licensed Samsung libraries, personal configuration and the sound classifier. For local development append `-PlocalSigning` **instead of** `-PpublicBuild` to use the Android developer key. Never distribute developer builds. Updates require the same signing identity. Back up unsynced data before switching installations. To use the local installation helpers, copy your signed release APKs to `pulse/WorkoutPulse.apk` and `pulse/PulseNight.apk`. Pair the phone [after installation](../README.md#set-up-once).
+Community release builds are unsigned and exclude licensed Samsung libraries, personal configuration and the sound classifier. For local development append `-PlocalSigning` **instead of** `-PpublicBuild` to use the Android developer key. Never distribute developer builds. Updates require the same signing identity. Back up unsynced data before switching installations. To use the local installation helpers, copy your signed release APKs to `pulse/BodyReadoutWatch.apk` and `pulse/BodyReadoutPhone.apk`. Pair the phone [after installation](../README.md#set-up-once).
 
-For private Samsung features obtain the Health Sensor SDK 1.4.1 and Health Data SDK 1.1.0 separately under Samsung’s terms. Set `BODYBASE_SENSOR_AAR` and `BODYBASE_DATA_AAR` to absolute paths outside the repository. Developer builds can also recognize the corresponding local AAR in each module’s ignored libs directory. Without these libraries the relevant direct sensor and Samsung series controls are unavailable. Health Connect and standard Android sensors remain available subject to hardware and permissions.
+For private Samsung features obtain the Health Sensor SDK 1.4.1 and Health Data SDK 1.1.0 separately under Samsung’s terms. Set `BODYREADOUT_SENSOR_AAR` and `BODYREADOUT_DATA_AAR` to absolute paths outside the repository. Developer builds can also recognize the corresponding local AAR in each module’s ignored libs directory. Without these libraries the relevant direct sensor and Samsung series controls are unavailable. Health Connect and standard Android sensors remain available subject to hardware and permissions.
 
-On first listen download the [YAMNet classifier](README.md#local-software), return to the app, tap Start again and select the file. Pulse Night verifies SHA-256 `10c95ea3eb9a7bb4cb8bddf6feb023250381008177ac162ce169694d05c317de` before saving it privately. For private builds only, `BODYBASE_PHONE_ASSETS` can point to a folder with `yamnet.tflite`. Keep the original attribution and review distribution terms.
+On first listen download the [YAMNet classifier](README.md#local-software), return to the app, tap Start again and select the file. BodyReadout verifies SHA-256 `10c95ea3eb9a7bb4cb8bddf6feb023250381008177ac162ce169694d05c317de` before saving it privately. For private builds only, `BODYREADOUT_PHONE_ASSETS` can point to a folder with `yamnet.tflite`. Keep the original attribution and review distribution terms.
 
 ## Privacy and interpretation
 
@@ -44,19 +44,19 @@ Sleep interruptions count only awake stages surrounded by continuous labeled sle
 
 Recovery compares pulse, movement and variability with at least seven comparable prior nights over 30 days. It requires at least 80% pulse coverage, 30 source-matched timing minutes and movement coverage of at least half the session. It is an experimental descriptive percentile. No result is a diagnosis or a clinical or training recommendation.
 
-Workout recovery uses the last movement and observed pulse around 60 and 120 seconds later. Keep the heart-rate source connected for 125 seconds after exercise. For live pulse, Bodybase briefly keeps the connection available and stores window medians locally. It leaves the workout end time unchanged. Pausing cancels follow-up. Historical sessions can use existing workout samples. Missing windows stay blank.
+Workout recovery uses the last movement and observed pulse around 60 and 120 seconds later. Keep the heart-rate source connected for 125 seconds after exercise. For live pulse, BodyReadout briefly keeps the connection available and stores window medians locally. It leaves the workout end time unchanged. Pausing cancels follow-up. Historical sessions can use existing workout samples. Missing windows stay blank.
 
 ## Meal analysis through MCP
 
 Install the Python extras above. Start the paired phone receiver like any other Pulse import. It validates and saves the image before acknowledging the upload. No model download, model server, AI provider credentials or persistent inference process is required.
 
-Update the existing Bodybase entry in a trusted client. Adding `--meal-analysis` enables five meal tools alongside the standard reports on one stdio connection. Replace the executable path with the absolute path from your own checkout.
+Update the existing BodyReadout entry in a trusted client. Adding `--meal-analysis` enables five meal tools alongside the standard reports on one stdio connection. Replace the executable path with the absolute path from your own checkout.
 
 ```json
 {
   "mcpServers": {
-    "bodybase": {
-      "command": "/absolute/path/to/bodybase/.venv/bin/workout-tracker",
+    "bodyreadout": {
+      "command": "/absolute/path/to/bodyreadout/.venv/bin/bodyreadout",
       "args": ["mcp", "--meal-analysis"]
     }
   }
@@ -77,14 +77,14 @@ The required nutrition object contains a short `food` name, an `ingredients` arr
 
 The queue survives restarts in the same private meal folders as the uploads. Agent results go into a new `analysis.json`. A manual `review.json` takes priority. Original images, notes, glucose readings, older estimates and user edits cannot be changed through these tools. Call `meal_glucose` on the same server to read matched measurements.
 
-For automation, have your agent check the list on startup and periodically. Clients supporting resource subscriptions can watch `bodybase://meals/pending` and refresh the list on changes. This resource reports only the number available. The same connection can also subscribe to `bodybase://arrivals`. Each stdio client starts its own process, with claims shared across clients through the private meal store. Notifications do not run a model. Opening the dashboard alone does not start an agent.
+For automation, have your agent check the list on startup and periodically. Clients supporting resource subscriptions can watch `bodyreadout://meals/pending` and refresh the list on changes. This resource reports only the number available. The same connection can also subscribe to `bodyreadout://arrivals`. Each stdio client starts its own process, with claims shared across clients through the private meal store. Notifications do not run a model. Opening the dashboard alone does not start an agent.
 
 
 ## Direct Air11 Bluetooth check
 
-Pulse Night 1.22 implements an experimental client using the community [Bluetooth description](https://github.com/m-kozlowski/airbreak-plus/blob/master/docs/as11/bluetooth_protocol.md), [live stream reference](https://github.com/m-kozlowski/airbreak-plus/blob/master/docs/as11/rpc_streams.md) and [RPC message formats](https://github.com/m-kozlowski/airbreak-plus/blob/master/docs/as11/rpc_protocol.md). See the [SomnoTrace pairing warning](https://github.com/ilyakruchinin/SomnoTrace/blob/main/docs/pairing.md) before a hardware test. This is an independent implementation. Hardware and firmware compatibility require verification.
+BodyReadout for Android 1.22 implements an experimental client using the community [Bluetooth description](https://github.com/m-kozlowski/airbreak-plus/blob/master/docs/as11/bluetooth_protocol.md), [live stream reference](https://github.com/m-kozlowski/airbreak-plus/blob/master/docs/as11/rpc_streams.md) and [RPC message formats](https://github.com/m-kozlowski/airbreak-plus/blob/master/docs/as11/rpc_protocol.md). See the [SomnoTrace pairing warning](https://github.com/ilyakruchinin/SomnoTrace/blob/main/docs/pairing.md) before a hardware test. This is an independent implementation. Hardware and firmware compatibility require verification.
 
-The client uses Bluetooth notifications, owner pairing or session resume, a live subscription and a read-only daily summary request. It excludes therapy commands, configuration writes, other history streams and firmware functions. Pairing credentials are encrypted with an Android Keystore key. For live data the Mac receives only allowlisted signal arrays, interval, timestamps and the test flag. Each batch is saved atomically to `Workout Pulse/cpap/<at>.json` with the first Pixel receipt time in milliseconds as the filename. Each block retains its reported machine time. On the Mac, each batch estimates the clock offset from the median difference between Pixel receipt and the end of each machine packet. Adjacent batches spread small offset changes across the next batch. The Mac preserves both source clocks, excludes unstable batches from the timeline and keeps checks separate. Bluetooth latency limits precision. Signal units and availability can vary by firmware. Nulls are retained. The phone requests 200 ms sampling in one-second reports. Slower signals can repeat. The latest partial batch may be lost if the process is killed.
+The client uses Bluetooth notifications, owner pairing or session resume, a live subscription and a read-only daily summary request. It excludes therapy commands, configuration writes, other history streams and firmware functions. Pairing credentials are encrypted with an Android Keystore key. For live data the Mac receives only allowlisted signal arrays, interval, timestamps and the test flag. Each batch is saved atomically to `BodyReadout Health/cpap/<at>.json` with the first Pixel receipt time in milliseconds as the filename. Each block retains its reported machine time. On the Mac, each batch estimates the clock offset from the median difference between Pixel receipt and the end of each machine packet. Adjacent batches spread small offset changes across the next batch. The Mac preserves both source clocks, excludes unstable batches from the timeline and keeps checks separate. Bluetooth latency limits precision. Signal units and availability can vary by firmware. Nulls are retained. The phone requests 200 ms sampling in one-second reports. Slower signals can repeat. The latest partial batch may be lost if the process is killed.
 
 The standalone JVM checks compile `tests/AirChecks.java` and `tests/AirSummaryChecks.java` with `Air11.java`, `AirSummary.java` and the app's Gson dependency. Run `dev.loor.night.AirChecks` for the simulated exchange, `dev.loor.night.AirSummaryChecks` for fragmented daily records and `python -m unittest test_cpap` for the Mac receiver, including duplicate uploads over loopback TLS.
 
@@ -93,7 +93,7 @@ The standalone JVM checks compile `tests/AirChecks.java` and `tests/AirSummaryCh
 
 After a successful Bluetooth check, choose **Health data → ResMed CPAP → Sync nightly summary** with the paired machine nearby and idle. Automatic nights also checks during morning standby and schedules reads at 9:05 AM and 1:15 PM local time. Background reads require the existing alarm and Bluetooth permissions. Live recording takes priority. Leave the phone near the machine for the scheduled checks. If a check is missed, use manual sync or wait for the next check. Each request looks back three days.
 
-The phone reads only the [Summary records](https://github.com/m-kozlowski/airbreak-plus/blob/master/docs/as11/rpc_spools.md#summary-records) and checks fragment continuity and the terminal digest. Only validated daily totals, time boundaries, timezone offset, retrieval time, AHI and leak percentiles enter the private outbox. The Mac acknowledges an atomic save under `Workout Pulse/cpap-summaries/<at>.json`. The latest snapshot for each day appears in Journal and the existing MCP night report. The morning timeline shows the matching day when it contains the watch session. Earlier snapshots remain private. Manual notes remain independent.
+The phone reads only the [Summary records](https://github.com/m-kozlowski/airbreak-plus/blob/master/docs/as11/rpc_spools.md#summary-records) and checks fragment continuity and the terminal digest. Only validated daily totals, time boundaries, timezone offset, retrieval time, AHI and leak percentiles enter the private outbox. The Mac acknowledges an atomic save under `BodyReadout Health/cpap-summaries/<at>.json`. The latest snapshot for each day appears in Journal and the existing MCP night report. The morning timeline shows the matching day when it contains the watch session. Earlier snapshots remain private. Manual notes remain independent.
 
 The day is labeled by the date it ends at noon. Early results may change. Usage includes every therapy session in the reporting period. AHI comes from the machine. Median and 95th percentile leak are converted from hundredths of L/s to L/min. Missing fields stay blank. These percentiles do not give the myAir mask-seal score.
 

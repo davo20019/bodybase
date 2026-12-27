@@ -1,9 +1,9 @@
 plugins { id 'com.android.application' }
 
 def publicBuild = project.hasProperty('publicBuild')
-def sdkFile = file(System.getenv("BODYBASE_DATA_AAR") ?: "libs/samsung-health-data-api-1.1.0.aar")
+def sdkFile = file(System.getenv("BODYREADOUT_DATA_AAR") ?: "libs/samsung-health-data-api-1.1.0.aar")
 def hasSamsung = !publicBuild && sdkFile.isFile()
-if (!publicBuild && System.getenv('BODYBASE_DATA_AAR') && !hasSamsung) {
+if (!publicBuild && System.getenv('BODYREADOUT_DATA_AAR') && !hasSamsung) {
     throw new GradleException('Missing configured Samsung AAR')
 }
 
@@ -18,8 +18,8 @@ android {
         applicationId 'dev.loor.night'
         minSdk 31
         targetSdk 36
-        versionCode 26
-        versionName '1.24'
+        versionCode 27
+        versionName '1.25'
     }
     buildTypes { release { if (!publicBuild && project.hasProperty("localSigning")) signingConfig signingConfigs.debug } }
     compileOptions {
@@ -40,7 +40,7 @@ dependencies {
 // Private builds may opt into one local classifier. Never bundle a receiver address.
 if (!publicBuild) {
     def phoneAssets = tasks.register('preparePhoneAssets', Sync) {
-        from(System.getenv('BODYBASE_PHONE_ASSETS') ?: new File(System.getProperty('user.home'), '.bodybase/phone-assets')) {
+        from(System.getenv('BODYREADOUT_PHONE_ASSETS') ?: new File(System.getProperty('user.home'), '.bodyreadout/phone-assets')) {
             include 'yamnet.tflite'
         }
         into layout.buildDirectory.dir('generated/soundModel')

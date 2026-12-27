@@ -10,7 +10,7 @@ final class BedtimeCheck implements SensorEventListener {
     private final NightMotion cues=new NightMotion();
     BedtimeCheck(PulseService service){
         sensors=service.getSystemService(SensorManager.class);
-        wake=service.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"WorkoutPulse:Bedtime");
+        wake=service.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"BodyReadout:Bedtime");
     }
     void begin(){
         wake.acquire(12000);

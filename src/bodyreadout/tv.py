@@ -37,7 +37,7 @@ def is_free(is_on, app):
 def remote(host):
     os.umask(0o077)  # the key lets its holder control the TV
     d = config.data_dir()
-    return AndroidTVRemote("Workout Tracker", str(d / "tv-cert.pem"), str(d / "tv-key.pem"), host)
+    return AndroidTVRemote("BodyReadout", str(d / "tv-cert.pem"), str(d / "tv-key.pem"), host)
 
 
 def _wait(condition, seconds):

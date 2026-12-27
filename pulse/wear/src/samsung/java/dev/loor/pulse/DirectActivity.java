@@ -66,7 +66,7 @@ public final class DirectActivity extends Activity {
         scroll=new ScrollView(this);scroll.setBackgroundColor(0xff061214);
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(px(.145),px(.125),px(.145),px(.18));scroll.addView(panel);setContentView(scroll);
-        page("WORKOUT PULSE","Oxygen","Checking watch sensors…");
+        page("BODYREADOUT","Oxygen","Checking watch sensors…");
     }
     @Override public void onResume(){
         super.onResume();resumed=true;

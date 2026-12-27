@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from workout_tracker import watch
+from bodyreadout import watch
 
 ID = "0f5a1c3e-1111-4222-8333-123456789abc"
 SENSORS = [{"name": "HR", "type": "android.sensor.heart_rate", "id": 21}, {"name": "Accel", "type": "android.sensor.accelerometer", "id": 1},
@@ -18,7 +18,7 @@ def part(base, number, lines, **extra):
 
 @pytest.fixture
 def base(tmp_path, monkeypatch):
-    monkeypatch.setenv("WORKOUT_TRACKER_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BODYREADOUT_HOME", str(tmp_path / "home"))
     ns = 1_000_000_000
     still = [f"{t * ns} 1 3 0.0 0.0 9.8" for t in range(60)]
     moving = [f"{t * ns} 1 3 0.0 0.0 {9.8 + (t % 2) * 4}" for t in range(60, 120)]

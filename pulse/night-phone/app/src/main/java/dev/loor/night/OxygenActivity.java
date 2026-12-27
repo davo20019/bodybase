@@ -108,7 +108,7 @@ public final class OxygenActivity extends Activity {
         super.onRequestPermissionsResult(request,p,g);
         if(request!=11)return;
         if(allowed())read();
-        else summary.setText("Oxygen access is off. In Health Connect → App permissions, allow Pulse Night to read oxygen saturation.");
+        else summary.setText("Oxygen access is off. In Health Connect → App permissions, allow BodyReadout to read oxygen saturation.");
     }
     private void busy(boolean value){
         preview.setEnabled(!value);select.setEnabled(!value);send.setEnabled(!value);

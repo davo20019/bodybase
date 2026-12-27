@@ -13,9 +13,9 @@ import archive
 import wifi_receiver as wr
 from install_watch import address
 from tracker_wifi import TrackerWithPulse
-from workout_tracker import config, ble
-from workout_tracker.store import Store
-from workout_tracker.sessions import Session
+from bodyreadout import config, ble
+from bodyreadout.store import Store
+from bodyreadout.sessions import Session
 
 
 class Tests(unittest.IsolatedAsyncioTestCase):

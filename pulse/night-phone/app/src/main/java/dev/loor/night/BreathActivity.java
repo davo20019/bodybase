@@ -71,7 +71,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
         super.onRequestPermissionsResult(request,names,results);
         if(request!=71)return;
         if(!allowed(Manifest.permission.CAMERA))
-            fail("Camera access needed","Allow camera access for Pulse Night in Android settings, then try again.");
+            fail("Camera access needed","Allow camera access for BodyReadout in Android settings, then try again.");
         else if(useMic&&!allowed(Manifest.permission.RECORD_AUDIO))
             fail("Mic access needed","Allow microphone access in Android settings, or choose Change setup to continue without it.");
         else frame();
@@ -126,7 +126,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
                 }
                 error(key,"Wi-Fi response was too slow","Move closer to your router and try again. The watch has not been started.");
             }catch(Exception e){
-                error(key,"Couldn’t reach the paired Mac","Check home Wi-Fi and make sure the Mac is awake with the Pulse Night receiver running.");
+                error(key,"Couldn’t reach the paired Mac","Check home Wi-Fi and make sure the Mac is awake with the BodyReadout receiver running.");
             }
         });
     }
@@ -193,7 +193,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
         done=true;release(false);
         ui.page(4,"Finished","Check complete","Camera and microphone are off.");
         ui.info(R.drawable.ic_laptop,BLUE,"Saving Pixel signals…","The watch uploads separately.");
-        ui.caption.setText("On the Mac, open Pulse Night → Recordings → Breathing check to compare both minutes.");
+        ui.caption.setText("On the Mac, open BodyReadout → Recordings → Breathing check to compare both minutes.");
         ui.actions("Done",v->finish(),"",null);
         int audioCount=levels instanceof JSONArray?((JSONArray)levels).length():-1;
         ui.feedback.setText(frames.length()==0?"No usable camera frames":audioCount==0?"No usable mic levels":"");
@@ -231,7 +231,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
     @Override protected void onResume(){super.onResume();visible=true;if(pending)ui.preview.post(this::open);}
     @Override protected void onPause(){
         visible=false;
-        if(opened||pending||id!=null)fail("Check interrupted","Keep Pulse Night open and the phone unlocked until the timer ends.");
+        if(opened||pending||id!=null)fail("Check interrupted","Keep BodyReadout open and the phone unlocked until the timer ends.");
         super.onPause();
     }
     @Override protected void onDestroy(){main.removeCallbacksAndMessages(null);super.onDestroy();}

@@ -47,7 +47,7 @@ public final class MealActivity extends Activity {
         TextView back=u.text("‹   Back",16,MINT,true);back.setGravity(Gravity.CENTER_VERTICAL);
         back.setMinHeight(u.dp(46));back.setOnClickListener(v->finish());box.addView(back,u.full(0));
         u.heading(box,"Meal photo",true);
-        u.note(box,"Bodybase matches glucose readings to your first bite. Add food details on your Mac or let a connected agent estimate them.",6);
+        u.note(box,"BodyReadout matches glucose readings to your first bite. Add food details on your Mac or let a connected agent estimate them.",6);
         status=u.note(box,"",12);status.setTextColor(MINT);status.setAccessibilityLiveRegion(1);
         preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         preview.setContentDescription("Meal preview");preview.setBackground(u.round(CARD,18));

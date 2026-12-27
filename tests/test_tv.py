@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-tv = pytest.importorskip("workout_tracker.tv")
+tv = pytest.importorskip("bodyreadout.tv")
 
 
 @pytest.mark.parametrize("on, app, free", [

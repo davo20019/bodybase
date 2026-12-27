@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Pulse Night dashboard adapter. All analysis stays in this web view.
+// BodyReadout Dashboard dashboard adapter. All analysis stays in this web view.
 const ECGView=(()=>{
   const root=document.getElementById('ecg')
   const node=id=>root.querySelector('#'+id)
@@ -157,7 +157,7 @@ const ECGView=(()=>{
       if(list.some(r=>r.id===choice))pick.value=choice
       pick.onchange=()=>load(pick.value)
       await load(pick.value)
-    }catch{if(key===ticket)node('ecgResult').textContent='Reopen Pulse Night to connect to the updated viewer.'}
+    }catch{if(key===ticket)node('ecgResult').textContent='Reopen BodyReadout Dashboard to connect to the updated viewer.'}
   }
   return {open,select:id=>{selected=id}}
 })()

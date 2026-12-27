@@ -92,8 +92,8 @@ function route(){
  const showNight=!!night && (overview||timeline||quality)
  $('selector').hidden=!night||!['overview','timeline','quality','journal','trends'].includes(view)
  $('sectionLabel').textContent=views[view][0]
- document.title='Pulse Night · '+views[view][0]
- $('title').textContent=overview?(night?(night.phoneOnly?'Phone audio':'Morning of ' + fmt(night.date,{month:'long',day:'numeric'})):'Welcome to Pulse Night'):views[view][0]
+ document.title='BodyReadout Dashboard · '+views[view][0]
+ $('title').textContent=overview?(night?(night.phoneOnly?'Phone audio':'Morning of ' + fmt(night.date,{month:'long',day:'numeric'})):'Welcome to BodyReadout Dashboard'):views[view][0]
  $('subtitle').textContent=showNight?((overview?'':fmt(night.date)+'   ·   ')+clock(night.base)+' – '+clock(night.base+night.span)+'   ·   '+elapsed(night.span/1000)+' recorded'):views[view][1]
  $('hero').hidden=overview&&!night
  document.body.classList.toggle('overview',overview)
@@ -137,7 +137,7 @@ async function checkStatus(){
   $('arrivals').innerHTML=[['Watch recording','batch'],['Pixel sound scores','sound'],['Pixel audio','audio'],['Health imports and checks','health']].map(([label,key])=>
    '<div class="row"><span>'+label+'</span><b>'+stamp(data[key])+'</b></div>').join('')
  }catch{
-  target.innerHTML='<article>Mac status unavailable. Reopen Pulse Night.</article>'
+  target.innerHTML='<article>Mac status unavailable. Reopen BodyReadout Dashboard.</article>'
   $('arrivals').textContent=''
  }
 }

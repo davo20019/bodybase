@@ -2,7 +2,7 @@ import json
 
 from test_watch import ID, part
 
-from workout_tracker import night
+from bodyreadout import night
 
 T0 = 1_800_000_000
 
@@ -21,7 +21,7 @@ def test_drops_are_grouped_and_split():
 
 
 def test_a_night_joins_every_source(tmp_path, monkeypatch):
-    monkeypatch.setenv("WORKOUT_TRACKER_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BODYREADOUT_HOME", str(tmp_path / "home"))
     home, ns = tmp_path / "pulse", 1_000_000_000
     part(home / "sessions", 0, [f"{t * ns} 0 3 {80 if 1800 <= t < 1830 else 60}.0" for t in range(4000)] + [f"{t * ns} -1 0 1 1" for t in range(4000)]
          + [f"{3000 * ns} 2 3 0.0", f"{3120 * ns} 2 3 1.0"])
@@ -41,7 +41,7 @@ def test_a_night_joins_every_source(tmp_path, monkeypatch):
 
 
 def test_missing_sources_are_not_zeros(tmp_path, monkeypatch):
-    monkeypatch.setenv("WORKOUT_TRACKER_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BODYREADOUT_HOME", str(tmp_path / "home"))
     part(tmp_path / "sessions", 0, [f"{t * 1_000_000_000} 0 3 60.0" for t in range(4000)])
     [n] = night.nights(base=tmp_path / "sessions")
     assert n["snoring_minutes"] is None and "oxygen_lowest" not in n and "possible snoring: no data" in night.text([n])

@@ -185,7 +185,7 @@ def server(home=HOME):
                         if day is not None and date.fromisoformat(day).isoformat()!=day:raise ValueError
                         return self.reply(dashboard.page(home,day),html=True)
                     except (ValueError,StopIteration,FileNotFoundError):
-                        return self.reply(b'<p>Report unavailable. <a href="./">Return to Pulse Night</a></p>',404,html=True)
+                        return self.reply(b'<p>Report unavailable. <a href="./">Return to BodyReadout Dashboard</a></p>',404,html=True)
                 if self.path==prefix+'devices':
                     return self.reply(dashboard.receiver_status(home))
                 if self.path==prefix+'meal-data':

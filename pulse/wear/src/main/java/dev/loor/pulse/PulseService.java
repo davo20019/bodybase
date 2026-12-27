@@ -49,7 +49,7 @@ public final class PulseService extends Service implements SensorEventListener {
         if (remaining <= 0) { finish("Session complete"); return; }
         if (cpu == null) {
             cpu = getSystemService(PowerManager.class).newWakeLock(
-                PowerManager.PARTIAL_WAKE_LOCK, "WorkoutPulse:Sharing");
+                PowerManager.PARTIAL_WAKE_LOCK, "BodyReadout:Sharing");
             cpu.setReferenceCounted(false);
         }
         if (!cpu.isHeld()) cpu.acquire(remaining);
@@ -244,7 +244,7 @@ public final class PulseService extends Service implements SensorEventListener {
         PendingIntent stop = PendingIntent.getService(this, 1,
             new Intent(this, PulseService.class).setAction("STOP"), flags);
         return new Notification.Builder(this, scheduled?"smart_night":"sessions").setSmallIcon(R.drawable.pulse)
-            .setContentTitle("Workout Pulse").setContentText(state).setContentIntent(show)
+            .setContentTitle("BodyReadout").setContentText(state).setContentIntent(show)
             .setOnlyAlertOnce(true).setOngoing(true)
             .addAction(new Notification.Action.Builder(null, "Stop", stop).build()).build();
     }
@@ -376,7 +376,7 @@ public final class PulseService extends Service implements SensorEventListener {
         if (active != this) return;
         MainActivity.stateChanged();
         String state = syncOnly ? "Syncing saved readings" : collect ? (night ? "Night recording" : "Recording sensors") + (sharing() ? " · Wi-Fi" : " · On watch") : waiting() ? "Open to approve the receiver" :
-            sharing() ? "Sharing with one receiver" : "Waiting for Workout Tracker";
+            sharing() ? "Sharing with one receiver" : "Waiting for BodyReadout";
         if (!state.equals(previous)) {
             getSystemService(NotificationManager.class).notify(8, notification(state));
             previous = state;

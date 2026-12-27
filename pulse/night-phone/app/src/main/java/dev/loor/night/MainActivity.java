@@ -88,7 +88,7 @@ public final class MainActivity extends Activity {
         LinearLayout root=u.stack(false);u.insets(root);
         LinearLayout header=u.stack(true);u.pad(header,20,10);
         header.addView(u.image(R.drawable.logo,MINT,28));
-        TextView title=u.text("Pulse Night",20,INK,true);title.setLetterSpacing(-.02f);
+        TextView title=u.text("BodyReadout",20,INK,true);title.setLetterSpacing(-.02f);
         TextView version=u.text("v"+BuildConfig.VERSION_NAME,12,MINT,true);
         version.setContentDescription("Version "+BuildConfig.VERSION_NAME);
         version.setBackground(u.round(0xff19363d,9));u.pad(version,7,3);
@@ -220,7 +220,7 @@ public final class MainActivity extends Activity {
         }
         u.heading(body,"Workouts",false);
         var workouts=u.group(body,11);
-        var pulse=u.row(workouts,R.drawable.ic_watch,MINT,"Automatic heart rate","Use home Wi-Fi when Bodybase detects a workout",null);
+        var pulse=u.row(workouts,R.drawable.ic_watch,MINT,"Automatic heart rate","Use home Wi-Fi when BodyReadout detects a workout",null);
         Switch relay=new Switch(this);
         relay.setContentDescription("Automatic workout heart rate");
         relay.setChecked(WorkoutRelay.enabled(this));
@@ -247,7 +247,7 @@ public final class MainActivity extends Activity {
         u.row(info,R.drawable.ic_waves,LILAC,"Audio storage","Audio stays in memory on the phone and is encrypted in transit and on your Mac. Wi-Fi interruptions can leave gaps.",null);
         u.row(info,R.drawable.ic_clock,BLUE,"Automatic stop","Listening ends after 12 hours, or at 15% or less if your phone isn’t charging.",null);
         u.note(body,"Keep the phone plugged in by your bed. Room sounds and other people can affect results. These estimates cannot detect apnea.",18);
-        u.note(body,"Pulse Night   ·   Version "+BuildConfig.VERSION_NAME+"   ·   Build "+BuildConfig.VERSION_CODE,20);
+        u.note(body,"BodyReadout   ·   Version "+BuildConfig.VERSION_NAME+"   ·   Build "+BuildConfig.VERSION_CODE,20);
     }
     private String concise(String s){
         return s.replaceAll("(\\d{4})-(\\d{2})-(\\d{2}) · ", "$2/$3 · ").replace("Mac saved ","Saved ").replace(" · ","  ·  ");
@@ -447,7 +447,7 @@ public final class MainActivity extends Activity {
     }
     private void explain(){
         new AlertDialog.Builder(this).setTitle("Automatic sync is off")
-            .setMessage("Allow oxygen saturation and background reading for Pulse Night in Health Connect. If background access is unavailable, you can still use Preview.")
+            .setMessage("Allow oxygen saturation and background reading for BodyReadout in Health Connect. If background access is unavailable, you can still use Preview.")
             .setPositiveButton("Close",null).show();
     }
     public void onRequestPermissionsResult(int n,String[] p,int[] g){

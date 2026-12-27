@@ -1,10 +1,10 @@
-# Contributing to Bodybase
+# Contributing to BodyReadout
 
 Start a branch from current main. Keep related tracker, receiver and companion changes together. Use synthetic examples, including fabricated sensor packets and images. Keep local notes, credentials and SDKs outside tracked sources. See [Security](SECURITY.md) before reporting a privacy issue.
 
 ## Local verification
 
-Use Python 3.13 in a virtual environment, Node 22, stable Rust supporting edition 2024, JDK 17 and Android SDK 36. On Windows set `$env:PYTHONUTF8="1"` before running Python. Keep testing separate from a live archive. Set `BODYBASE_PULSE_HOME` and `WORKOUT_TRACKER_HOME` to empty private test directories.
+Use Python 3.13 in a virtual environment, Node 22, stable Rust supporting edition 2024, JDK 17 and Android SDK 36. On Windows set `$env:PYTHONUTF8="1"` before running Python. Keep testing separate from a live archive. Set `BODYREADOUT_HEALTH_HOME` and `BODYREADOUT_HOME` to empty private test directories.
 
 ```sh
 python -m pip install -e ".[ai,pulse,tv]" pytest build

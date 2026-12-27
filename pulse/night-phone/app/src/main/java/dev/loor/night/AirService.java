@@ -45,7 +45,7 @@ public final class AirService extends Service implements Air11.Sink {
         try{
             c.startForegroundService(new Intent(c,AirService.class).setAction(FETCH)
                 .putExtra("address",AirStore.prefs(c).getString("address","")).putExtra("test",false));
-        }catch(RuntimeException e){AirStore.prefs(c).edit().putString("summaryStatus","Open Pulse Night to sync").apply();}
+        }catch(RuntimeException e){AirStore.prefs(c).edit().putString("summaryStatus","Open BodyReadout to sync").apply();}
     }
     private void readNow(){
         attempted=true;readingSummary=true;
@@ -118,7 +118,7 @@ public final class AirService extends Service implements Air11.Sink {
             var open=PendingIntent.getActivity(this,411,new Intent(this,AirActivity.class),PendingIntent.FLAG_IMMUTABLE);
             var stop=PendingIntent.getService(this,412,new Intent(this,AirService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
             startForeground(411,new Notification.Builder(this,"air11").setSmallIcon(R.drawable.ic_breath)
-                .setContentTitle("Pulse Night · Bluetooth").setContentText(summaryOnly?"Reading CPAP summary":gate==null?"Tap for CPAP recording status":"Automatic CPAP monitoring · Tap for status")
+                .setContentTitle("BodyReadout · Bluetooth").setContentText(summaryOnly?"Reading CPAP summary":gate==null?"Tap for CPAP recording status":"Automatic CPAP monitoring · Tap for status")
                 .setContentIntent(open).setOngoing(true).setVisibility(Notification.VISIBILITY_SECRET)
                 .addAction(new Notification.Action.Builder(null,summaryOnly?"Cancel sync":"Stop recording",stop).build()).build());
             waitFor("Connecting to Air11",20);

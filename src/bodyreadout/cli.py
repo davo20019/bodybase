@@ -16,10 +16,10 @@ async def scan(seconds):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="workout-tracker")
+    ap = argparse.ArgumentParser(prog="bodyreadout")
     ap.add_argument("command", choices=["list", "scan", "run", "pair-tv", "sleep-setup", "mcp", "export", "nights", "updates"], nargs="?", default="list")
     ap.add_argument("--meal-analysis", action="store_true",
-                    help="Enable meal photo and estimate tools on the Bodybase MCP server")
+                    help="Enable meal photo and estimate tools on the BodyReadout MCP server")
     ap.add_argument("--automatic", choices=["on","off"],help="Enable or disable daily GitHub release checks")
     args = ap.parse_args()
     if args.automatic and args.command != "updates":

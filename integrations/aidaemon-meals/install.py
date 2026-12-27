@@ -6,19 +6,19 @@ a=Path(sys.argv[1]).resolve()
 cfg=a/'config.toml'
 prev=cfg.read_text()
 orig=tomllib.loads(prev)
-part=orig['mcp']['bodybase']
-assert part['args']==['mcp'] and part['command'].endswith('/.venv/bin/workout-tracker')
-start=prev.index('[mcp.bodybase]')
+part=orig['mcp']['bodyreadout']
+assert part['args']==['mcp'] and part['command'].endswith('/.venv/bin/bodyreadout')
+start=prev.index('[mcp.bodyreadout]')
 end=prev.index('\n[',start)
 section=prev[start:end]
-binary=str(d/'aidaemon-bodybase-meals')
+binary=str(d/'aidaemon-bodyreadout-meals')
 mcp=part['command']
 args=[str(a),mcp]
 section=section.replace('args = ["mcp"]','args = '+json.dumps(args)).replace(json.dumps(part['command']),json.dumps(binary))
 after=prev[:start]+section+prev[end:]
 part.update(command=binary,args=args)
 assert tomllib.loads(after)==orig
-backup=d/'bodybase-entry.before'
+backup=d/'bodyreadout-entry.before'
 backup.write_text(prev[start:end])
 backup.chmod(0o600)
 with tempfile.NamedTemporaryFile('w',dir=a,delete=False) as f:
@@ -27,4 +27,4 @@ with tempfile.NamedTemporaryFile('w',dir=a,delete=False) as f:
  os.fsync(f.fileno())
 assert cfg.read_text()==prev
 os.replace(f.name,cfg)
-print('Updated just the command and arguments for mcp.bodybase')
+print('Updated just the command and arguments for mcp.bodyreadout')

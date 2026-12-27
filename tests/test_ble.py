@@ -4,7 +4,7 @@ import asyncio
 import pytest
 from conftest import BIKE
 
-from workout_tracker import ble
+from bodyreadout import ble
 
 PACKET = bytes.fromhex("64000000000014000000")
 
@@ -90,10 +90,10 @@ def test_heart_rate_packets():
 
 def test_watch_pulse_is_used_only_while_fresh(tmp_path):
     from conftest import T0, replay
-    from workout_tracker.config import Config
-    from workout_tracker.service import Service
-    from workout_tracker.sessions import Session
-    from workout_tracker.store import Store
+    from bodyreadout.config import Config
+    from bodyreadout.service import Service
+    from bodyreadout.sessions import Session
+    from bodyreadout.store import Store
     s = Service(Config([BIKE], heart_rate="Watch"), tmp_path / "w.db")
     store = Store(s.db_path)
     s.sessions = {BIKE.name: Session(BIKE, store, T0)}
@@ -109,10 +109,10 @@ def test_watch_pulse_is_used_only_while_fresh(tmp_path):
 def test_watch_pulse_over_wifi_needs_no_bluetooth(tmp_path):
     import json
     from conftest import T0, replay
-    from workout_tracker.config import Config
-    from workout_tracker.service import Service
-    from workout_tracker.sessions import Session
-    from workout_tracker.store import Store
+    from bodyreadout.config import Config
+    from bodyreadout.service import Service
+    from bodyreadout.sessions import Session
+    from bodyreadout.store import Store
     s = Service(Config([BIKE]), tmp_path / "w.db")
     s.pulse_file = tmp_path / "live-pulse.json"
     store = Store(s.db_path)
@@ -141,8 +141,8 @@ def test_newest_watch_pulse_wins_and_a_pause_ignores_it(tmp_path):
     import json
     from types import SimpleNamespace
     from conftest import T0
-    from workout_tracker.config import Config
-    from workout_tracker.service import Service
+    from bodyreadout.config import Config
+    from bodyreadout.service import Service
     s = Service(Config([BIKE]), tmp_path / "w.db")
     s.pulse_file = tmp_path / "live-pulse.json"
     s.sessions = {"x": SimpleNamespace(active=True)}

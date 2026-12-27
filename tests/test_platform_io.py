@@ -8,18 +8,18 @@ from pulse_insights.platform_io import data_path, lock, private_dir, private_fil
 
 
 def test_data_locations(tmp_path, monkeypatch):
-    monkeypatch.delenv('BODYBASE_PULSE_HOME', raising=False)
-    monkeypatch.delenv('WORKOUT_TRACKER_HOME', raising=False)
+    monkeypatch.delenv('BODYREADOUT_HEALTH_HOME', raising=False)
+    monkeypatch.delenv('BODYREADOUT_HOME', raising=False)
     monkeypatch.setattr(sys, 'platform', 'darwin')
-    assert data_path('pulse') == Path.home()/'Library/Application Support/Workout Pulse'
+    assert data_path('pulse') == Path.home()/'Library/Application Support/BodyReadout Health'
     monkeypatch.setattr(sys, 'platform', 'linux')
     monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path))
-    assert data_path('tracker') == tmp_path/'workout-tracker'
-    assert data_path('pulse') == tmp_path/'workout-pulse'
+    assert data_path('tracker') == tmp_path/'bodyreadout'
+    assert data_path('pulse') == tmp_path/'bodyreadout-health'
     monkeypatch.setattr(sys, 'platform', 'win32')
     monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
-    assert data_path('pulse') == tmp_path/'Bodybase/Workout Pulse'
-    monkeypatch.setenv('BODYBASE_PULSE_HOME', str(tmp_path))
+    assert data_path('pulse') == tmp_path/'BodyReadout/BodyReadout Health'
+    monkeypatch.setenv('BODYREADOUT_HEALTH_HOME', str(tmp_path))
     assert data_path('pulse') == tmp_path
 
 

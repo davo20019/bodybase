@@ -18,10 +18,10 @@ Image = pytest.importorskip("PIL.Image")
 SERVER = """
 import sys
 from pathlib import Path
-from workout_tracker import ai, cli, meal_mcp, watch
+from bodyreadout import ai, cli, meal_mcp, watch
 watch.FOLDER = Path(sys.argv[1])/'sessions'
 ai.CHECK = ai.GATHER = meal_mcp.CHECK_SECONDS = .1
-sys.argv = ['workout-tracker','mcp', *sys.argv[2:]]
+sys.argv = ['bodyreadout','mcp', *sys.argv[2:]]
 cli.main()
 """
 
@@ -65,13 +65,13 @@ class Client:
 
 def test_agent_handoff(tmp_path):
     one, two = Client(tmp_path), Client(tmp_path)
-    uri={'uri':'bodybase://meals/pending'}
+    uri={'uri':'bodyreadout://meals/pending'}
     try:
         tools=one.send('tools/list')['tools']
         names = {x['name'] for x in tools}
         assert {'training_summary', 'blood_sugar', 'meal_glucose'} <= names
         assert names & MEAL_TOOLS == MEAL_TOOLS
-        arrivals = {'uri':'bodybase://arrivals'}
+        arrivals = {'uri':'bodyreadout://arrivals'}
         assert one.send('resources/subscribe',arrivals)=={}
         assert one.send('resources/subscribe',uri)=={}
         assert one.send('resources/unsubscribe',arrivals)=={}
@@ -125,6 +125,6 @@ def test_default_is_read_only(tmp_path):
         assert {'training_summary', 'meal_glucose'} <= names
         assert not names & MEAL_TOOLS
         uris = {item['uri'] for item in client.send('resources/list')['resources']}
-        assert 'bodybase://arrivals' in uris and 'bodybase://meals/pending' not in uris
+        assert 'bodyreadout://arrivals' in uris and 'bodyreadout://meals/pending' not in uris
     finally:
         client.close()

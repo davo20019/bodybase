@@ -2,10 +2,10 @@
 import re
 from pathlib import Path
 
-import workout_tracker
-from workout_tracker.ble import BASE, SUBSCRIBE
+import bodyreadout
+from bodyreadout.ble import BASE, SUBSCRIBE
 
-SOURCES = list(Path(workout_tracker.__file__).parent.glob("*.py"))
+SOURCES = list(Path(bodyreadout.__file__).parent.glob("*.py"))
 
 
 def test_no_code_writes_or_pairs():
