@@ -1,0 +1,19 @@
+# Build the same MCP relay with no provider code or sibling checkout.
+[package]
+name = "bodybase-relay-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["offline"]
+offline = []
+
+[[bin]]
+name = "relay-check"
+path = "../src/main.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
+anyhow = "1"

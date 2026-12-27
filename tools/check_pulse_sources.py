@@ -35,7 +35,7 @@ PUBLIC = {
     'pulse/night-phone/app/src/main/assets/notices/renpho-escs20m-MIT.txt',
     'pulse/morning.html', 'pulse/review.html',
     *(f'integrations/aidaemon-meals/{name}' for name in
-      ('README.md', 'Cargo.toml', 'src/main.rs', 'install.py', 'verify.py')),
+      ('README.md', 'Cargo.toml', 'ci/Cargo.toml', 'src/main.rs', 'install.py', 'verify.py')),
     *(f'src/workout_tracker/static/{name}.html' for name in ('history','routes','strength','tv')),
 }
 AIR11 = 'pulse/night-phone/app/src/main/java/dev/loor/night/Air11.java'

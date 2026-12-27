@@ -1,14 +1,22 @@
 from pathlib import Path
 import base64,sys,tempfile,subprocess,time,os,json,uuid,shutil,queue,threading
 from pulse_insights import meal_store,meals
-here=Path.cwd()
-a=Path.home()/'projects/aidaemon'
-b=Path.home()/'projects/bodybase'
+import io, argparse
+from PIL import Image
+here=Path(__file__).resolve().parent
+parser=argparse.ArgumentParser()
+mode=parser.add_mutually_exclusive_group(required=True)
+mode.add_argument('--off',action='store_true')
+mode.add_argument('--live-provider',type=Path,help='Explicitly send a generated image using this AIDaemon configuration')
+args=parser.parse_args()
+photo=io.BytesIO()
+Image.new('RGB',(128,128),'gray').save(photo,format='JPEG')
 with tempfile.TemporaryDirectory() as tmp:
  t=Path(tmp)
  agent=t/'test-agent'
- shutil.copy2(here/'target/debug/aidaemon-bodybase-meals',agent)
- if '--off' not in sys.argv: (t/'allow-chatgpt-photos').touch()
+ a=t if args.off else args.live_provider.resolve()
+ shutil.copy2(here/('ci/target/debug/relay-check' if args.off else 'target/debug/aidaemon-bodybase-meals'),agent)
+ if not args.off: (t/'allow-chatgpt-photos').touch()
  server=t/'test-mcp'
  server.write_text('#!'+sys.executable+'''
 from pathlib import Path
@@ -18,8 +26,8 @@ ai.CHECK,ai.GATHER,meal_mcp.CHECK_SECONDS=.2,.3,.2
 cli.main()
 ''')
  server.chmod(0o700)
- doc=dict(kind='meal-v1',id=str(uuid.uuid4()),at=int(time.time()*1000),note='private-test-note',jpeg=base64.b64encode((b/'.local/meal-test/photo.jpg').read_bytes()).decode())
- p=subprocess.Popen([agent,a,server],cwd=t,stdout=subprocess.PIPE,stdin=subprocess.PIPE,stderr=subprocess.PIPE,env=dict(os.environ,WORKOUT_TRACKER_HOME=tmp),text=True)
+ doc=dict(kind='meal-v1',id=str(uuid.uuid4()),at=int(time.time()*1000),note='private-test-note',jpeg=base64.b64encode(photo.getvalue()).decode())
+ p=subprocess.Popen([agent,a,server],cwd=t,stdout=subprocess.PIPE,stdin=subprocess.PIPE,stderr=subprocess.PIPE,env=dict(os.environ,WORKOUT_TRACKER_HOME=tmp,BODYBASE_PULSE_HOME=tmp),text=True)
  lines=queue.Queue()
  threading.Thread(target=lambda:[lines.put(json.loads(x)) for x in p.stdout],daemon=True).start()
  events=[]
@@ -47,7 +55,7 @@ cli.main()
   (t/'glucose').mkdir()
   (t/'glucose/1.json').write_text(json.dumps(dict(kind='glucose-v1',mg_dl=111,at=doc['at'],when='before_meal',source='manual')))
   path=t/'meals'/doc['id']
-  if '--off' in sys.argv:
+  if args.off:
    time.sleep(3)
    assert not (path/'claim.json').exists() and not (path/'analysis.json').exists()
    assert len(meal_store.pending(t))==1

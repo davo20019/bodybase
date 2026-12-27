@@ -163,3 +163,5 @@ mac.txt
 !/src/workout_tracker/routes/grand-canyon.json
 integrations/*/target/
 integrations/*/Cargo.lock
+/integrations/aidaemon-meals/ci/target/
+/integrations/aidaemon-meals/ci/Cargo.lock
