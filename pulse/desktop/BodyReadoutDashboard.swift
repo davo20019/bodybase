@@ -22,6 +22,8 @@ final class PulseWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKDow
     private var openECGAfterLaunch = CommandLine.arguments.contains("--ecg")
     private var closing = false
     private let checking = CommandLine.arguments.contains("--check")
+    private var checkStage = "starting the dashboard worker"
+
     private var titleObservation: NSKeyValueObservation?
     private var urlObservation: NSKeyValueObservation?
     private var scriptProxy: ScriptMessageProxy?
@@ -57,7 +59,10 @@ final class PulseWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKDow
         if checking {
             let assistant = assistantWindow()
             precondition(assistant.contentView != nil)
-            DispatchQueue.main.asyncAfter(deadline: .now()+25) { exit(1) }
+            // Cold CI hosts start both a bundled Python process and WebKit.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 120) {
+                self.fail("Dashboard check timed out while " + self.checkStage)
+            }
         }
     }
 
@@ -195,10 +200,15 @@ final class PulseWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKDow
             let data = output.fileHandleForReading.availableData
             let address = String(data:data,encoding:.utf8)?.trimmingCharacters(in:.whitespacesAndNewlines)
             DispatchQueue.main.async {
-                guard !self.closing, self.process === process, let value=address, let url=URL(string:value),
-                      url.host=="127.0.0.1",url.scheme=="http",url.port != nil else { return }
+                guard !self.closing, self.process === process else { return }
+                guard let value=address, let url=URL(string:value),
+                      url.host=="127.0.0.1",url.scheme=="http",url.port != nil else {
+                    self.fail("The local viewer did not provide a valid dashboard address.")
+                    return
+                }
                 self.root = url
                 if self.checking {
+                    self.checkStage = "loading the dashboard in WebKit"
                     self.loadURL(url)
                 } else if let pending = self.pendingLocalURL {
                     self.pendingLocalURL = nil
@@ -403,6 +413,7 @@ final class PulseWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKDow
         hideSkeleton()
         updateChrome()
         guard checking else { return }
+        checkStage = "verifying the dashboard content"
         let test = """
         document.querySelector('nav a[href="#ecg"]')!==null &&
         typeof PulseECG.analyze==='function' && typeof ECGView.open==='function' &&
@@ -426,7 +437,10 @@ final class PulseWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKDow
     private func fail(_ text:String) {
         guard !closing else { return }
         closing=true
-        if checking { print(text); exit(1) }
+        if checking {
+            FileHandle.standardError.write(Data((text + "\n").utf8))
+            exit(1)
+        }
         let alert=NSAlert()
         alert.messageText="BodyReadout Dashboard"
         alert.informativeText=text

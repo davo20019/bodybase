@@ -112,6 +112,15 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('minutes', preview)
             self.assertNotIn('extras', preview)
 
+    def test_dashboard_starts_without_reverse_dns(self):
+        import review
+        with patch('socket.getfqdn', side_effect=AssertionError('Unexpected reverse lookup')):
+            server, url = review.server(self.home)
+        with server:
+            self.assertEqual(server.server_name, '127.0.0.1')
+            self.assertEqual(server.server_port, server.socket.getsockname()[1])
+            self.assertTrue(url.startswith(f'http://127.0.0.1:{server.server_port}/'))
+
     def test_phone_menu_and_other_sections_while_nights_are_busy(self):
         import review
         self.night(0)

@@ -32,6 +32,7 @@ mkdir -p "$work/check/tracker" "$work/check/health"
     unset PYTHONPATH PYTHONHOME CODEX_HOME CLAUDE_CONFIG_DIR
     "$root/MacOS/BodyReadout" --check-workers
     echo '{"action":"status"}' | "$root/MacOS/BodyReadout" --assistant-setup | grep -q '"status": "unpaired"'
+    echo "Assistant setup verified. Checking the native dashboard."
     "$root/MacOS/BodyReadout" --check
 )
 codesign --verify --deep --strict "$app"

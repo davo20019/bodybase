@@ -2,6 +2,7 @@
 import csv
 from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import TCPServer
 import json
 import scale_data
 import cpap
@@ -318,6 +319,12 @@ def server(home=HOME, *, phone=False, refresh=None):
                 return self.reply({},400)
             self.reply(nights(home))
     class ReviewServer(HTTPServer):
+        def server_bind(self):
+            # The dashboard only accepts the numeric loopback address. Avoid
+            # HTTPServer's reverse DNS lookup before announcing the local URL.
+            TCPServer.server_bind(self)
+            self.server_name, self.server_port = self.server_address
+
         def server_close(self):
             if library:
                 library.close()
