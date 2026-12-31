@@ -19,6 +19,9 @@ import phone_receiver
 
 HERE = Path(__file__).resolve().parent
 ANDROID = HERE / "night-phone/app/src/main/python"
+# These subprocesses exercise multiple loopback TLS sessions. Allow for macOS
+# runner overhead without changing the bridge's per-request timeouts.
+MCP_TEST_TIMEOUT = 180 if sys.platform == "darwin" else 30
 
 
 def test_roundtrip_and_failures(tmp_path):
@@ -294,7 +297,7 @@ try:
 finally:
     server.revoke()
 assert not server.grant.authorized("Bearer "+peer["token"])
-''', str(ANDROID), str(HERE), str(HERE.parent/"tools"), str(tmp_path)], check=True, timeout=30)
+''', str(ANDROID), str(HERE), str(HERE.parent/"tools"), str(tmp_path)], check=True, timeout=MCP_TEST_TIMEOUT)
 
 
 def test_two_manual_entries_same_instant_and_retry(tmp_path):
@@ -689,7 +692,7 @@ try:
 finally:
     host.revoke_trusted()
     host.close_mcp()
-''', str(ANDROID), str(HERE), str(HERE.parent/"tools"), str(tmp_path)], check=True, timeout=30)
+''', str(ANDROID), str(HERE), str(HERE.parent/"tools"), str(tmp_path)], check=True, timeout=MCP_TEST_TIMEOUT)
 
 
 def test_local_event_report_opt_in(tmp_path):
