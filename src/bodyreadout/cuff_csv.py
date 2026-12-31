@@ -21,9 +21,10 @@ def ingest(home, stream, paused=lambda: False):
         raise ValueError("Expected timestamp_ms,ecg_mv")
     digest = hashlib.sha256()
     count = previous = 0
-    with tempfile.NamedTemporaryFile(dir=folder, suffix=".tmp", delete=False) as f:
-        tmp = Path(f.name)
-        try:
+    f = tempfile.NamedTemporaryFile(dir=folder, suffix=".tmp", delete=False)
+    tmp = Path(f.name)
+    try:
+        with f:
             while line := stream.readline(129):
                 if (
                     len(line) > 128
@@ -50,11 +51,11 @@ def ingest(home, stream, paused=lambda: False):
                 raise ValueError("Missing samples or history paused")
             f.flush()
             os.fsync(f.fileno())
-            f.close()
-            os.replace(tmp, folder / (digest.hexdigest() + ".bin"))
-            sync_dir(folder)
-        finally:
-            tmp.unlink(missing_ok=True)
+        os.replace(tmp, folder / (digest.hexdigest() + ".bin"))
+        sync_dir(folder)
+    finally:
+        # Windows requires the temporary file to be closed even after a failed import.
+        tmp.unlink(missing_ok=True)
     return count
 
 

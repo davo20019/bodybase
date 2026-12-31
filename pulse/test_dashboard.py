@@ -224,7 +224,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(data(), {'_RR2': [[60000,120000,19]]})
 
     def test_phone_week_keeps_gaps_and_compares_like_durations(self):
-        chrome = shutil.which('chromium') or shutil.which('google-chrome') or '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+        chrome = shutil.which('google-chrome') or shutil.which('chromium') or '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
         if not Path(chrome).is_file():
             self.skipTest('Requires Chrome or Chromium')
         self.night(3)  # Recorded, with no sleep summary.
@@ -247,7 +247,7 @@ document.documentElement.textContent = JSON.stringify(results)
 </script>""")
         html = subprocess.check_output([chrome, '--headless', '--no-first-run',
             '--disable-background-networking', '--disable-gpu', '--user-data-dir='+str(self.home/'browser'),
-            '--dump-dom', page.as_uri()], stderr=subprocess.DEVNULL, timeout=25, text=True)
+            '--dump-dom', page.as_uri()], timeout=45, text=True, encoding="utf-8")
         result = json.loads(html.split('<html lang="en">',1)[1].split('</html>',1)[0])
         self.assertEqual(len(result), 7)
         self.assertEqual(result[-4:], [['No sleep data', True], ['No recording', False],

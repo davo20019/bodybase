@@ -34,6 +34,7 @@ def test_setup_preserves_other_settings(client):
     raw = (f'# keep this\ntitle = "é"\n[{group}.other]\ncommand = "different"\n'
            if client in setup.TOML else json.dumps(other))
     path.write_text(raw, encoding="utf-8")
+    original = path.read_bytes()
     assert setup.config(client, APP) == "available"
     assert setup.config(client, APP, "connect") == "ready"
     assert setup.config(client, APP, "connect") == "ready"
@@ -41,7 +42,7 @@ def test_setup_preserves_other_settings(client):
     assert changed[group].pop(setup.NAME) == setup.entry(client, APP)
     assert changed == other
     if client in setup.TOML:
-        assert path.read_bytes().startswith(raw.encode())
+        assert path.read_bytes().startswith(original)
     assert setup.config(client, APP, "remove") == "available"
     assert setup.parse(client, path.read_text(encoding="utf-8")) == other
 
