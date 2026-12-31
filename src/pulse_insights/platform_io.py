@@ -80,17 +80,22 @@ def lock_directory(path):
 
 
 def open_photo(path):
+    return open_binary(path)
+
+
+def open_binary(path, *, buffering=-1):
+    """Read a local file without following a substituted link on any host."""
     if is_link(path):
-        raise ValueError('Linked photo')
+        raise ValueError('Linked file')
     if os.name == 'nt':
         # Verify the handle still refers to the regular file we checked.
         before = path.lstat()
-        handle = path.open('rb')
+        handle = path.open('rb', buffering=buffering)
         if not os.path.samestat(before, os.fstat(handle.fileno())):
             handle.close()
-            raise ValueError('Photo changed')
+            raise ValueError('File changed')
         return handle
-    return os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb')
+    return os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb', buffering=buffering)
 
 
 def private_file(path):

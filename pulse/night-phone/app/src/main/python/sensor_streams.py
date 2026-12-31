@@ -9,6 +9,8 @@ import os
 import re
 import struct
 
+from pulse_insights.platform_io import is_link, open_binary
+
 ID = re.compile(r"[0-9]{13}[.](?:ecg|rr)")
 FRAME = struct.Struct(">qq")
 BATCH = struct.Struct(">hq")
@@ -19,7 +21,7 @@ PAGE = 10
 def _folder():
     from phone_host import root
     folder = root.parent / "chest-ecg"
-    if folder.is_symlink():
+    if is_link(folder):
         raise ValueError
     return folder
 
@@ -37,7 +39,7 @@ def _read(recording_id, signal=None, offset=0, limit=0):
     path = _folder() / recording_id
     if not path.is_file():
         raise ValueError
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb", buffering=65536) as f:
+    with open_binary(path, buffering=65536) as f:
         # Snapshot length so ongoing recording never extends this request.
         end = os.fstat(f.fileno()).st_size
         magic, size = struct.unpack(">IH", _exact(f, 6))
@@ -117,7 +119,7 @@ def sensor_recordings(offset: int = 0) -> dict:
     if offset < 0:
         raise ValueError
     folder = _folder()
-    ids = sorted((p.name for p in folder.iterdir() if ID.fullmatch(p.name) and not p.is_symlink() and p.is_file()),
+    ids = sorted((p.name for p in folder.iterdir() if ID.fullmatch(p.name) and not is_link(p) and p.is_file()),
                  reverse=True) if folder.exists() else []
     rows = []
     for key in ids[offset:offset+PAGE]:

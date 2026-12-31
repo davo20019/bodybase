@@ -237,9 +237,13 @@ def rpc(method,**params):
     return post("/mcp",jsonrpc="2.0",id=1,method=method,params=params)
 try:
     peer["token"]="denied"
+    assert not grant.authorized("Bearer "+peer["token"])
+    # The server refuses credentials before consuming the request body. On Linux
+    # closing a socket with unread bytes can reset it before the 401 arrives.
     try: rpc("tools/list")
-    except ValueError: pass
-    else: raise AssertionError()
+    except (ValueError, ConnectionResetError): pass
+    else: raise AssertionError("Unauthenticated tool discovery succeeded")
+    assert grant.requests == 0
     peer["token"]=post("/pair",code=grant.code)["token"]
     host.mcp=server
     assert json.loads(host.access_status())["requests"]==0
@@ -511,8 +515,9 @@ import json, sys, time
 from pathlib import Path
 from unittest.mock import patch
 sys.path[:0] = sys.argv[1:4]
+from pulse_insights.platform_io import private_dir, private_file
 import phone_host as host
-host.start(sys.argv[4])
+host.start(private_dir(Path(sys.argv[4]) / "app"))
 import local_mcp as m
 import phone_mcp as bridge
 import phone_assistants as desk
@@ -574,7 +579,7 @@ try:
     assert old.peer["token"] not in host.trust_file().read_text()
     assert old.peer["token"] not in json.dumps(result)
     assert not host.trust_file().is_relative_to(host.root)
-    assert not host.trust_file().stat().st_mode & 0o077
+    assert private_file(host.trust_file())
     msg = dict(jsonrpc="2.0", id=1, method="tools/list")
     with patch.object(time,"time",return_value=time.time()+86400), patch.object(time,"monotonic",return_value=time.monotonic()+86400):
         assert len(old.send(msg)["result"]["tools"])==42

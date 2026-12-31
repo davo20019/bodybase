@@ -58,8 +58,8 @@ android {
         versionCode 34
         versionName '1.32'
         if (phoneUpdate) {
-            versionCode 112
-            versionName '1.110'
+            versionCode 113
+            versionName '1.111'
         }
     }
     buildTypes { release { if (!publicBuild && project.hasProperty("localSigning")) signingConfig signingConfigs.debug } }

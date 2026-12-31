@@ -42,6 +42,7 @@ def publish(path, data):
             os.replace(tmp, path)
             sync_dir(path.parent)
         finally:
+            f.close()
             tmp.unlink(missing_ok=True)
 
 
@@ -214,6 +215,8 @@ class Link:
                         old.unlink()
                 return {"digest": digest}
             finally:
+                # Invalid uploads also need to release the Windows handle before removal.
+                f.close()
                 temp.unlink(missing_ok=True)
 
 
