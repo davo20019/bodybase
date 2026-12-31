@@ -2,6 +2,7 @@
 
 One JSON file per local day. "uses" are [app number, from, to] in ms; -1 is an app the owner hid. Nothing on the screen is recorded.
 """
+import hashlib
 import json
 import os
 import re
@@ -72,6 +73,57 @@ def _files(folder):
     return sorted(p for p in folder.glob("????-??-??.json") if not p.is_symlink()) if folder.is_dir() and not folder.is_symlink() else []
 
 
+PRIVACY = "usage-removals.json"
+
+
+def removals(home):
+    path = home / PRIVACY
+    if path.is_symlink():
+        raise ValueError("Linked privacy state")
+    try:
+        state = json.loads(path.read_bytes())
+    except FileNotFoundError:
+        return {}
+    if not isinstance(state, dict) or any(type(v) is not int or v < 0 for v in state.values()):
+        raise ValueError("Invalid privacy state")
+    return state
+
+
+def _masked(d, state):
+    # A delayed day must never restore a deleted interval or a hidden name.
+    # Whole-day unlock totals cannot be split safely across a deletion boundary.
+    if d["start"] <= state.get("all", 0):
+        return None
+    keep = [i for i,(pkg, _) in enumerate(d["apps"])
+            if d["start"] > state.get(hashlib.sha256(pkg.encode()).hexdigest(), 0)]
+    if len(keep)==len(d["apps"]):
+        return d
+    place = {i:n for n,i in enumerate(keep)}
+    return d | {"apps":[d["apps"][i] for i in keep],
+                "uses":[[place.get(i,-1),a,b] for i,a,b in d["uses"]]}
+
+
+def apply_removals(home, state):
+    """Caller holds the write lock or owns an isolated staging directory."""
+    _write(home / PRIVACY, state)
+    sync_dir(home)
+    folder = home / "phone-use"
+    if not folder.is_dir():
+        return
+    for path in _files(folder):
+        try:
+            old = _check(json.loads(path.read_bytes()))
+        except (ValueError, TypeError, KeyError):
+            path.unlink()
+            continue
+        result = _masked(old, state)
+        if result is None:
+            path.unlink()
+        elif result != old:
+            _write(path, result)
+    sync_dir(folder)
+
+
 def save(home, d):
     """Keep the fullest copy of a day, or forget what the owner asked to."""
     folder = home / "phone-use"
@@ -81,6 +133,9 @@ def save(home, d):
         return _forget(folder, d)
     _check(d)
     with _lock:
+        d = _masked(d, removals(home))
+        if d is None:
+            return
         folder.mkdir(mode=0o700, exist_ok=True)
         path = folder / f"{d['day']}.json"
         if path.is_symlink():
@@ -100,23 +155,14 @@ def _forget(folder, d):
     if set(d) != {"kind", "packages"} or names is not None and (not isinstance(names, list) or not 0 < len(names) <= 2000
                                                                or not all(isinstance(n, str) and PACKAGE.fullmatch(n) for n in names)):
         raise ValueError
-    if not folder.is_dir():
-        return
     with _lock:
-        for path in _files(folder):
-            if names is None:
-                path.unlink()
-                continue
-            try:
-                old = _check(json.loads(path.read_bytes()))
-            except (ValueError, TypeError, KeyError):
-                path.unlink()  # it can't be read, so nobody can say the name isn't in it
-                continue
-            keep = [i for i, a in enumerate(old["apps"]) if a[0] not in names]
-            if len(keep) < len(old["apps"]):
-                place = {i: n for n, i in enumerate(keep)}
-                _write(path, old | {"apps": [old["apps"][i] for i in keep], "uses": [[place.get(i, -1), a, b] for i, a, b in old["uses"]]})
-        sync_dir(folder)
+        home = folder.parent
+        state = removals(home)
+        keys = ["all"] if names is None else [hashlib.sha256(pkg.encode()).hexdigest() for pkg in names]
+        now = time.time_ns() // 1000000
+        for key in keys:
+            state[key] = max(now, state.get(key, 0))
+        apply_removals(home, state)
 
 
 def sleeps(home, db_path):
@@ -160,9 +206,12 @@ def report(days=14, home=None, db_path=None):
     days = max(1, min(days, 365))
     since = time.time() * 1000 - days * 24 * HOUR
     records, bad = [], 0
+    state = removals(home)
     for path in _files(home / "phone-use"):
         try:
-            records.append(_check(json.loads(path.read_bytes())))
+            record = _masked(_check(json.loads(path.read_bytes())), state)
+            if record is not None:
+                records.append(record)
         except (OSError, ValueError, TypeError, KeyError):
             bad += 1
     out, every = [], []

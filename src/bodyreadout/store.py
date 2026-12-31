@@ -4,6 +4,7 @@ import sqlite3
 SAMPLE = ("speed_kmh", "cadence_rpm", "power_w", "resistance", "incline_pct",
           "heart_rate", "machine_distance_m", "machine_kcal", "steps", "rate_per_min")
 RAW = "vendor_raw"  # undecoded maker data, kept in case we learn to read more of it
+PULSE_SOURCES = ("polar_h10", "bluetooth", "watch", "machine", "none")
 SUMMARY = ("moving_s", "distance_m", "avg_speed_kmh", "max_speed_kmh", "avg_power_w", "max_power_w",
            "avg_cadence_rpm", "avg_incline_pct", "max_incline_pct", "avg_heart_rate", "max_heart_rate",
            "kcal_estimate", "machine_kcal", "machine_distance_m", "steps_unconfirmed", "avg_rate_per_min")
@@ -23,6 +24,10 @@ class Store:
             CREATE TABLE IF NOT EXISTS recovery (
                 workout_id INTEGER PRIMARY KEY REFERENCES workouts(id) ON DELETE CASCADE,
                 end_bpm REAL NOT NULL, bpm_60s REAL, bpm_120s REAL);
+            CREATE TABLE IF NOT EXISTS workout_pulse_sources (
+                workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+                timestamp_ms INTEGER NOT NULL, source TEXT NOT NULL CHECK(source IN {PULSE_SOURCES}),
+                PRIMARY KEY (workout_id, timestamp_ms)) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS samples (
                 workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
                 t REAL NOT NULL, {", ".join(f"{c} REAL" for c in SAMPLE)},

@@ -74,8 +74,6 @@ jobs:
         run: |
           python -m pip install py2app
           bash packaging/build.sh "$(command -v python)"
-          swiftc -swift-version 5 pulse/desktop/BodyReadoutDashboard.swift -o "$RUNNER_TEMP/BodyReadoutDashboard"
-          swiftc -swift-version 5 -typecheck pulse/desktop/icon.swift
       - name: Exercise provider-free MCP relay
         if: runner.os == 'Linux' && matrix.python == '3.13'
         run: |
@@ -111,6 +109,7 @@ jobs:
       - run: python -m pip install -e ".[pulse]"
       - run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - run: bodyreadout test-integration --all
       - name: Build community apps and verify assets and protocols
         run: |
           cd pulse

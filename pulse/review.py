@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import secrets
 import tempfile
+import threading
 import webbrowser, sys
 import replay
 import dashboard
@@ -61,7 +62,7 @@ def save_note(home, note):
             raise ValueError
         r = summarize(home/'sessions'/chosen)
         if (not r or r['session'] != chosen or r.get('benchmark') or r['mode'] != 'night' or
-                not r['has_stop'] or r['missing_parts']):
+                not r['has_stop'] or r.get('interrupted') or r['missing_parts']):
             raise ValueError
     entries[day]=row
     with tempfile.NamedTemporaryFile('w',dir=home,encoding='utf-8',newline='',delete=False) as f:
@@ -159,8 +160,52 @@ def save_breaths(home,body):
     if not row or row['session']!=sid or not row['breathingCheck'] or not row['has_stop'] or row['missing_parts']:raise ValueError
     save_private(home/'benchmarks'/(sid+'.breaths.json'),json.dumps(counts))
 
-def server(home=HOME):
+def library_data(home, progress=None):
+    return dict(revision=revision(home), cpap=cpap.recent(home), airDays=air_summary.recent(home),
+                sessions=collect(home,progress=progress), audio=replay.spans(home), nights=nights(home),
+                oxygen=[json.loads(f.read_bytes()) for f in sorted((home/"health").glob("*-oxygen-series.json"),reverse=True)]+list(snapshots(home)))
+
+
+class PhoneLibrary:
+    """Keep the loopback server free for navigation during expensive watch recording reads."""
+    def __init__(self, home):
+        self.home = home
+        self.closed = threading.Event()
+        self.worker = None
+
+    def progress(self, done, total):
+        if self.closed.is_set():
+            raise InterruptedError
+        self.result = dict(loading=True, done=done, total=total)
+
+    def read(self):
+        try:
+            self.result = library_data(self.home, self.progress)
+        except Exception:
+            self.result = dict(failed=True)
+
+    def poll(self):
+        # Poll requests are serialized by HTTPServer. Drop the large response after delivery.
+        if self.worker is None:
+            self.progress(0, 0)
+            self.worker = threading.Thread(target=self.read, daemon=True)
+            self.worker.start()
+        result = self.result
+        if not result.get("loading"):
+            self.worker = self.result = None
+        return result
+
+    def close(self):
+        self.closed.set()
+        if self.worker:
+            self.worker.join()
+
+
+def server(home=HOME, *, phone=False, refresh=None):
+    if phone and refresh is None:
+        refresh = dashboard.PhoneRefresh(home)
     home.mkdir(mode=0o700,parents=True,exist_ok=True)
+    library = PhoneLibrary(home) if phone else None
     prefix='/'+secrets.token_urlsafe(22)+'/'
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):
@@ -185,9 +230,25 @@ def server(home=HOME):
                     day=self.path[len(prefix+'day-'):] if self.path.startswith(prefix+'day-') else None
                     try:
                         if day is not None and date.fromisoformat(day).isoformat()!=day:raise ValueError
-                        return self.reply(dashboard.page(home,day),html=True)
+                        deferred = phone and day is None
+                        html=dashboard.page(home,day,phone=phone,deferred=deferred)
+                        self.reply(html,html=True)
+                        if deferred:
+                            refresh.start()
+                        return
                     except (ValueError,StopIteration,FileNotFoundError):
                         return self.reply(b'<p>Report unavailable. <a href="./">Return to BodyReadout Dashboard</a></p>',404,html=True)
+                if phone and self.path==prefix+'night-progress':
+                    return self.reply(refresh.status)
+                if phone and self.path in (prefix+'night-report',prefix+'night-overview'):
+                    try:
+                        reader = dashboard.overview if self.path==prefix+'night-overview' else dashboard.read_night
+                        history, night = reader(home)
+                        return self.reply(dict(nights=history,night=night))
+                    except (ValueError,KeyError,OSError):
+                        return self.reply({},503)
+                if phone and self.path==prefix+'trend-metrics':
+                    return self.reply(dashboard.metrics_for(home, dashboard.history_index(home)))
                 if self.path==prefix+'devices':
                     return self.reply(dashboard.receiver_status(home))
                 if self.path==prefix+'meal-data':
@@ -212,12 +273,16 @@ def server(home=HOME):
                         sid=self.path[len(prefix+route):]
                         try:
                             if route=='index-':return self.reply(replay_index(home,sid))
-                            return self.reply(dashboard.page(home,playback=playback_data(home,sid,route=='phone-')),html=True)
+                            return self.reply(dashboard.page(home,playback=playback_data(home,sid,route=='phone-'),phone=phone),html=True)
                         except (StopIteration,OSError,ValueError,KeyError):return self.reply({},404)
                 if self.path==prefix+'sound':
                     return self.reply(dict(sound=latest_sound(home),revision=revision(home)))
+                if phone and self.path==prefix+'journal':
+                    return self.reply(nights(home))
+                if phone and self.path==prefix+'library':
+                    return self.reply(library.poll())
                 if self.path==prefix+'data':
-                    return self.reply(dict(revision=revision(home),cpap=cpap.recent(home),airDays=air_summary.recent(home),sessions=collect(home),audio=replay.spans(home),nights=nights(home),oxygen=[json.loads(f.read_bytes()) for f in sorted((home/"health").glob("*-oxygen-series.json"),reverse=True)]+list(snapshots(home))))
+                    return self.reply(library_data(home))
             self.reply({},404)
 
         def do_POST(self):
@@ -246,13 +311,19 @@ def server(home=HOME):
                     except (ValueError,OSError):return self.reply({},404)
                 if self.path==prefix+'awake':
                     set_awake(home,body)
-                    generate(home)
+                    generate(home,index_only=phone)
                     return self.reply(dict(saved=True))
                 save_note(home,body)
             except (ValueError,TypeError,KeyError):
                 return self.reply({},400)
             self.reply(nights(home))
-    http=HTTPServer(('127.0.0.1',0),Handler)
+    class ReviewServer(HTTPServer):
+        def server_close(self):
+            if library:
+                library.close()
+            super().server_close()
+
+    http=ReviewServer(('127.0.0.1',0),Handler)
     host='127.0.0.1:'+str(http.server_port)
     return http,'http://'+host+prefix
 

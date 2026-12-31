@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "bike",
+  "name": "Indoor bike",
+  "profile": "bike",
+  "service": "1826",
+  "characteristic": "2ad2",
+  "extra": "00000004-21a4-11e8-8812-000c2920efff",
+  "aliases": [
+    "FTMS",
+    "RENPHO",
+    "RENPHO R-Q002"
+  ]
+}

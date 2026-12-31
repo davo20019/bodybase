@@ -2,29 +2,38 @@
 import argparse
 import asyncio
 import logging
+import sys
 
 from . import config, report
 
 
 async def scan(seconds):
     from bleak import BleakScanner
+    from .ble import FTMS, HR_SERVICE
     found = await BleakScanner.discover(timeout=seconds, return_adv=True)
     for dev, adv in sorted(found.values(), key=lambda x: -x[1].rssi):
-        for service, kind in (("00001826-", "machine"), ("0000180d-", "heart rate")):
-            if any(u.startswith(service) for u in adv.service_uuids):
+        for service, kind in ((FTMS, "machine"), (HR_SERVICE, "heart rate")):
+            if service in adv.service_uuids:
                 print(f"{adv.rssi:>5}  {kind:<10}  {adv.local_name or dev.name}")
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="bodyreadout")
+    from .device_sdk.cli import COMMANDS, main as devices
+    if len(sys.argv) > 1 and sys.argv[1] in COMMANDS:
+        return devices(sys.argv[1:])
+    ap = argparse.ArgumentParser(prog="bodyreadout", epilog="Device SDK commands — " + ", ".join(COMMANDS))
     ap.add_argument("command", choices=["list", "scan", "run", "pair-tv", "sleep-setup", "mcp", "export", "nights", "updates"], nargs="?", default="list")
     ap.add_argument("--meal-analysis", action="store_true",
                     help="Enable meal photo and estimate tools on the BodyReadout MCP server")
+    ap.add_argument("--phone-mirror", action="store_true",
+                    help="Read desktop reports with partial phone copies and receipt times, without live or meal actions")
     ap.add_argument("--automatic", choices=["on","off"],help="Enable or disable daily GitHub release checks")
     args = ap.parse_args()
     if args.automatic and args.command != "updates":
         ap.error("--automatic requires updates")
     command = args.command
+    if args.phone_mirror and (command != "mcp" or args.meal_analysis):
+        ap.error("--phone-mirror requires mcp without --meal-analysis")
     if args.meal_analysis and command != "mcp":
         ap.error("--meal-analysis requires the mcp command")
     if command == "updates":
@@ -39,7 +48,10 @@ def main():
         print("Paired. Quit and reopen the app.")
     elif command == "mcp":
         from . import ai
-        ai.run(meal_analysis=args.meal_analysis)
+        if args.phone_mirror:
+            ai.mirror_server().run()
+        else:
+            ai.run(meal_analysis=args.meal_analysis)
     elif command == "nights":
         from . import night
         print(night.text(night.nights()))

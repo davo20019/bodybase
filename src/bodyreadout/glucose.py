@@ -4,6 +4,7 @@ One JSON file per reading: {"kind": "glucose-v1", "at": <ms since 1970>, "mg_dl"
 "when" is fasting, before_meal, after_meal, bedtime, or null if nobody said. It is never guessed from the time of day.
 """
 import json
+import uuid
 from datetime import datetime
 
 from . import watch
@@ -24,7 +25,17 @@ def readings(folder=None):
             d = json.loads(path.read_text())
         except (OSError, ValueError):
             d = None
-        if not _valid(d):
+        if isinstance(d, dict) and d.get("kind") == "glucose-v2":
+            try:
+                identifier = str(uuid.UUID(str(d.get("id"))))
+                if (path.name != f"entry-{identifier}.json" or d["id"] != identifier
+                        or type(d.get("revision")) is not int or not 0 <= d["revision"] < 2**31
+                        or d.get("source") != "manual" or not _valid(dict(d, kind="glucose-v1"))):
+                    raise ValueError
+                found[d["at"], d["mg_dl"], identifier] = d
+            except ValueError:
+                bad += 1
+        elif not _valid(d):
             bad += 1
         elif (key := (d["at"], d["mg_dl"])) not in found or d.get("when"):  # a repeat that says when it was taken wins
             found[key] = d

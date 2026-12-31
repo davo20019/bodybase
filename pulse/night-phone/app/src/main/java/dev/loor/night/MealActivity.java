@@ -30,8 +30,13 @@ public final class MealActivity extends Activity {
     private String id=UUID.randomUUID().toString();
     private NightUi u;
     private ImageView preview;
-    private LinearLayout thumbs;
-    private TextView status,save,date,camera,pick,usual,keep,remove,speak,retry,firstBite;
+    private FrameLayout previewWrap;
+    private LinearLayout thumbs,photoRow,timeRow,timeChips,dock;
+    private FrameLayout noteWrap;
+    private ImageView keep,remove,speak;
+    private java.util.function.IntConsumer chooseTime;
+    private int pickedTime;
+    private TextView status,save,view,date,pick,usual,retry,counter;
     private EditText note;
     private boolean busy,sent,waiting;
     private final ArrayList<Shot> shots=new ArrayList<>();
@@ -44,44 +49,110 @@ public final class MealActivity extends Activity {
         TextView b=u.button(label,primary);
         box.addView(b,u.full(10));b.setOnClickListener(v->click.run());return b;
     }
+    private void addSlot(LinearLayout line,View child){
+        boolean across=line.getOrientation()==LinearLayout.HORIZONTAL;
+        int gap=line.getChildCount()==0?0:10;
+        var lp=across?new LinearLayout.LayoutParams(0,-1,1):u.full(gap);
+        if(across&&gap>0)lp.leftMargin=u.dp(gap);
+        line.addView(child,lp);
+    }
+    /** An icon that stays readable on top of any photo. */
+    private ImageView onPhoto(LinearLayout line,int icon,String label,Runnable click){
+        var v=u.iconButton(icon,INK,label,click);
+        u.rippleCard(v,(BG&0xffffff)|0xe6000000,24,LINE,Math.max(1,u.dp(1)),ACCENT);
+        var lp=u.size(u.dp(48),u.dp(48));if(line.getChildCount()>0)lp.leftMargin=u.dp(8);
+        line.addView(v,lp);return v;
+    }
+    private void pickTime(int i){
+        if(i==3){chooseTime.accept(pickedTime);editTime();return;}
+        pickedTime=i;time.setTimeInMillis(System.currentTimeMillis()-i*15*60_000L);render();
+    }
+    private void gallery(){
+        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),PICK);}
+        catch(ActivityNotFoundException e){status.setText("Photo picker unavailable.");}
+    }
+    private void addPhoto(){
+        if(busy)return;
+        var labels=new ArrayList<>(List.of("Take photo","Choose from gallery"));
+        if(voice==null&&!UsualFoods.all(this).isEmpty())labels.add("Add a usual food");
+        u.choose("Add to this meal",labels.toArray(new String[0]),null,-1,i->{
+            if(i==0)camera();else if(i==1)gallery();else chooseUsual();
+        });
+    }
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         u=new NightUi(this);
-        ScrollView scroll=new ScrollView(this);u.insets(scroll);
-        LinearLayout box=u.stack(false);u.pad(box,22,16);scroll.addView(box);
-        u.back(box);
-        u.heading(box,"Log a meal",true);
-        u.note(box,"Up to four photos: your food, then any labels.",6);
-        status=u.note(box,"",12);status.setTextColor(INK);status.setAccessibilityLiveRegion(1);
+        LinearLayout root=u.stack(false);u.insets(root);
+        u.topBar(root,"Log a meal",null,null);
+        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout box=u.stack(false);u.pad(box,20,10);scroll.addView(box);
+
+        previewWrap=new FrameLayout(this);
+        previewWrap.setBackground(u.round(CARD,18,LINE,Math.max(1,u.dp(1))));
+        previewWrap.setClipToOutline(true);
         preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         preview.setContentDescription("Meal preview");preview.setBackground(u.round(CARD,18));
-        var frame=u.full(12);frame.height=u.dp(210);box.addView(preview,frame);
+        preview.setClipToOutline(true);
+        previewWrap.addView(preview,new FrameLayout.LayoutParams(-1,-1));
+        counter=u.text("",13,INK,true);counter.setGravity(Gravity.CENTER);
+        counter.setBackground(u.round((BG&0xffffff)|0xe0000000,12,LINE,Math.max(1,u.dp(1))));
+        u.pad(counter,10,4);
+        var clp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);
+        clp.topMargin=u.dp(10);clp.rightMargin=u.dp(10);
+        previewWrap.addView(counter,clp);
+        var tools=u.stack(true);
+        keep=onPhoto(tools,R.drawable.ic_bookmark,"Save to usual foods",this::keepShown);
+        remove=onPhoto(tools,R.drawable.ic_close,"Remove photo",this::removeShown);
+        var tlp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
+        tlp.bottomMargin=u.dp(8);tlp.rightMargin=u.dp(8);
+        previewWrap.addView(tools,tlp);
+        var frame=u.full(0);frame.height=u.dp(160);box.addView(previewWrap,frame);
+
         thumbs=u.stack(true);box.addView(thumbs,u.full(8));
-        remove=button(box,"Remove this photo",false,this::removeShown);
-        keep=button(box,"Keep as a usual food",false,this::keepShown);
-        camera=button(box,"Take a photo",true,this::camera);
-        pick=button(box,"Choose a photo",false,()->{
-            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),PICK);}
-            catch(ActivityNotFoundException e){status.setText("Photo picker unavailable.");}
-        });
-        usual=button(box,"Add a usual food",false,this::chooseUsual);
-        firstBite=u.heading(box,"When did you start eating?",false);
-        date=button(box,"",false,this::editTime);
-        note=new EditText(this);note.setHint("What is it, how much, any leftovers?");
-        note.setHintTextColor(SOFT);note.setTextColor(INK);note.setTextSize(15);
+
+        photoRow=u.actionLine(box,0,350);
+        pick=u.button("Choose from gallery",false);pick.setOnClickListener(v->gallery());
+        usual=u.button("Usual food",false);usual.setContentDescription("Add a usual food");usual.setOnClickListener(v->chooseUsual());
+        addSlot(photoRow,pick);addSlot(photoRow,usual);
+
+        timeRow=u.stack(u.roomy());box.addView(timeRow,u.full(14));
+        var firstBite=u.text("Meal time",SECTION,INK,true);firstBite.setAccessibilityHeading(true);
+        timeRow.addView(firstBite,u.roomy()?new LinearLayout.LayoutParams(0,-2,1):u.full(0));
+        date=u.text("",BODY,SOFT,false);date.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        timeRow.addView(date,u.size(-2,-2));
+        pickedTime=state==null?0:state.getInt("pickedTime");
+        chooseTime=u.tabs(box,8,new String[]{"Now","−15m","−30m","Other"},pickedTime,this::pickTime);
+        timeChips=(LinearLayout)box.getChildAt(box.getChildCount()-1);
+        String[] spoken={"Now","15 minutes ago","30 minutes ago","Another date and time"};
+        for(int i=0;i<spoken.length;i++)timeChips.getChildAt(i).setContentDescription(spoken[i]);
+
+        note=u.field("What and how much? (optional)");
+        note.setSingleLine(false);note.setGravity(Gravity.TOP|Gravity.START);
         note.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_NOTE)});
-        note.setBackground(u.round(CARD,14));u.outline(note,14);u.pad(note,14,16);note.setMaxLines(6);
+        note.setMaxLines(6);
         note.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        note.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
-        box.addView(note,u.full(12));
-        speak=button(box,"Speak",false,this::speak);
-        save=button(box,"Save meal",true,this::save);
-        retry=button(box,"Send to Mac now",false,()->PressureSync.retry(this));
-        u.note(box,"Your photos and notes go to your Mac. The AI you connected there can read them, and it may run in the cloud.",16);
-        setContentView(scroll);
+        noteWrap=new FrameLayout(this);box.addView(noteWrap,u.full(12));
+        noteWrap.addView(note,new FrameLayout.LayoutParams(-1,-2));
+        speak=u.iconButton(R.drawable.ic_mic,ACCENT,"Dictate note",this::speak);
+        noteWrap.addView(speak,new FrameLayout.LayoutParams(u.dp(48),u.dp(48),Gravity.BOTTOM|Gravity.END));
+        ((FrameLayout.LayoutParams)speak.getLayoutParams()).setMargins(0,0,u.dp(3),u.dp(3));
+        note.setMinHeight(u.dp(54));note.setPadding(u.dp(14),u.dp(14),u.dp(54),u.dp(14));
+        retry=button(box,(PhoneHost.LOCAL?"Try again":"Send to Mac now"),false,()->PressureSync.retry(this));
+        if(!PhoneHost.LOCAL)u.note(box,"Your photos and notes go to your Mac. The AI you connected there can read them, and it may run in the cloud.",12);
+
+        dock=u.footerDock(root);
+        // Errors and results sit right above the button that caused them.
+        status=u.live(dock,0);status.setTextColor(INK);
+        view=u.button("View meal",false);view.setOnClickListener(v->{if(PhoneHost.openDashboard(this,"meals"))finish();});
+        dock.addView(view,u.full(8));
+        save=u.button("Save meal",true);save.setOnClickListener(v->{if(shots.isEmpty()&&!sent)camera();else save();});
+        dock.addView(save,u.full(8));
+
+        setContentView(root);
         if(state!=null){
             id=state.getString("id");time.setTimeInMillis(state.getLong("at"));
             note.setText(state.getString("note"));sent=state.getBoolean("sent");
@@ -100,7 +171,7 @@ public final class MealActivity extends Activity {
             temp.set(y,m,day);
             new TimePickerDialog(this,(t,h,min)->{
                 temp.set(Calendar.HOUR_OF_DAY,h);temp.set(Calendar.MINUTE,min);temp.set(Calendar.SECOND,0);
-                time.setTimeInMillis(temp.getTimeInMillis());render();
+                time.setTimeInMillis(temp.getTimeInMillis());pickedTime=3;chooseTime.accept(3);render();
             },time.get(Calendar.HOUR_OF_DAY),time.get(Calendar.MINUTE),
                 android.text.format.DateFormat.is24HourFormat(this)).show();
         },time.get(Calendar.YEAR),time.get(Calendar.MONTH),time.get(Calendar.DAY_OF_MONTH)).show();
@@ -182,7 +253,7 @@ public final class MealActivity extends Activity {
             capture().delete();
             int bad=failed;
             main.post(()->loaded(ready,bad>0?"Couldn’t open "+(bad==1?"one image":bad+" images")+". Choose another photo.":
-                extra?"A meal holds up to "+MAX_PHOTOS+" photos. The rest were left out.":"Check when you started eating, then save."));
+                extra?"A meal holds up to "+MAX_PHOTOS+" photos. The rest were left out.":""));
         });
     }
     private void restore(List<String> names,List<String> lines){
@@ -193,7 +264,7 @@ public final class MealActivity extends Activity {
                 File file=draft(names.get(i));
                 try{ready.add(new Shot(file,decode(ImageDecoder.createSource(file)),lines.get(i)));}catch(Exception e){file.delete();}
             }
-            main.post(()->loaded(ready,"Check when you started eating, then save."));
+            main.post(()->loaded(ready,""));
         });
     }
     private void loaded(List<Shot> ready,String message){
@@ -219,7 +290,7 @@ public final class MealActivity extends Activity {
             if(k<foods.size())addUsual(foods.get(k));
             else u.choose("Remove which one?",Arrays.copyOf(options,foods.size()),null,-1,j->{UsualFoods.forget(this,foods.get(j));render();},
                 "Meals you already saved don’t change.");
-        },"Adds its label photo and one serving to the notes. Change the amount there if you had more or less.");
+        },"Adds its label and one serving.");
     }
     private void addUsual(UsualFoods.Food food){
         if(busy||voice!=null||shots.size()>=MAX_PHOTOS)return;
@@ -236,7 +307,7 @@ public final class MealActivity extends Activity {
                         String text=note.getText().toString().trim();
                         note.setText(text.isEmpty()?line:text+"\n"+line);note.setSelection(note.length());
                     }
-                    loaded(List.of(shot),food.name()+" added. Check the amount and the time.");
+                    loaded(List.of(shot),food.name()+" added. Check the amount.");
                 });
             }catch(Exception e){file.delete();main.post(()->{busy=false;render();status.setText("Couldn’t open that food. Take a new photo of its label.");});}
         });
@@ -244,11 +315,13 @@ public final class MealActivity extends Activity {
     private void keepShown(){
         if(busy||shots.isEmpty())return;
         File source=shots.get(shown).file();
-        EditText name=new EditText(this);name.setHint("Name, such as protein drink");name.setSingleLine();
+        var wrap=u.stack(false);u.pad(wrap,20,8);
+        EditText name=u.field("Name, such as protein drink");name.setSingleLine();
         name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(UsualFoods.MAX_NAME)});
-        new AlertDialog.Builder(this).setTitle("Keep as a usual food")
-            .setMessage("Use a clear photo of the nutrition label. It stays on this phone until you add it to a meal.")
-            .setView(name).setNegativeButton("Cancel",null).setPositiveButton("Keep",(d,w)->{
+        wrap.addView(name,u.full(0));
+        var dialog=new AlertDialog.Builder(this).setTitle("Save to usual foods")
+            .setMessage("Use a clear photo of the nutrition label.")
+            .setView(wrap).setNegativeButton("Cancel",null).setPositiveButton("Keep",(d,w)->{
                 String label=name.getText().toString().trim();
                 if(label.isEmpty()){status.setText("Give the food a name to keep it.");return;}
                 busy=true;render();
@@ -256,11 +329,13 @@ public final class MealActivity extends Activity {
                     String result;
                     try{
                         UsualFoods.keep(getApplicationContext(),label,java.nio.file.Files.readAllBytes(source.toPath()));
-                        result=label+" kept. Next time, tap Add a usual food.";
+                        result=label+" kept. Next time, add it from your usual foods.";
                     }catch(Exception e){result="Couldn’t keep it. You can have up to "+UsualFoods.MAX+" usual foods.";}
                     String message=result;main.post(()->{busy=false;render();status.setText(message);});
                 });
-            }).show();
+            }).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
     }
     private void speak(){
         if(voice!=null){voice.stop();return;}
@@ -277,10 +352,10 @@ public final class MealActivity extends Activity {
                 }
                 @Override public void ended(String problem){
                     voice=null;render();
-                    status.setText(problem!=null?problem:note.length()>=MAX_NOTE?"The note is full. Check it before saving.":"Check the note. Tap Speak to add more.");
+                    status.setText(problem!=null?problem:note.length()>=MAX_NOTE?"The note is full. Check it before saving.":"");
                 }
             });
-            render();status.setText("Listening… say what you’re eating and how much.");
+            render();status.setText("Listening…");
         }catch(RuntimeException e){voice=null;render();status.setText("Voice notes unavailable. You can still type.");}
     }
     private void quiet(){if(voice!=null){voice.close();voice=null;}}
@@ -306,13 +381,19 @@ public final class MealActivity extends Activity {
     }
     private void showPhotos(){
         thumbs.removeAllViews();
-        thumbs.setVisibility(shots.size()>1?View.VISIBLE:View.GONE);
+        thumbs.setVisibility(!shots.isEmpty()&&!sent?View.VISIBLE:View.GONE);
         if(shots.isEmpty()){preview.setImageDrawable(null);return;}
         preview.setImageBitmap(shots.get(shown).image());
         preview.setContentDescription("Meal photo "+(shown+1)+" of "+shots.size());
-        for(int i=0;i<MAX_PHOTOS&&shots.size()>1;i++){
-            var lp=new LinearLayout.LayoutParams(0,u.dp(72),1);if(i>0)lp.leftMargin=u.dp(8);
-            if(i>=shots.size()){thumbs.addView(new View(this),lp);continue;}
+        u.set(counter,(shown+1)+" / "+MAX_PHOTOS);
+        for(int i=0;i<MAX_PHOTOS;i++){
+            var lp=new LinearLayout.LayoutParams(0,u.dp(56),1);if(i>0)lp.leftMargin=u.dp(8);
+            if(i==shots.size()){
+                var add=u.iconButton(R.drawable.ic_add,ACCENT,"Add a photo",this::addPhoto);
+                u.rippleCard(add,CARD,12,EDGE,Math.max(1,u.dp(1)),ACCENT);add.setEnabled(!busy);
+                add.setScaleType(ImageView.ScaleType.CENTER);thumbs.addView(add,lp);continue;
+            }
+            if(i>shots.size()){thumbs.addView(new View(this),lp);continue;}
             int index=i;ImageView t=new ImageView(this);
             t.setImageBitmap(shots.get(i).image());t.setScaleType(ImageView.ScaleType.CENTER_CROP);
             t.setBackground(u.round(i==shown?ACCENT:CARD,12));t.setClipToOutline(true);
@@ -322,31 +403,39 @@ public final class MealActivity extends Activity {
         }
     }
     private void render(){
-        boolean ready=!shots.isEmpty(),full=shots.size()>=MAX_PHOTOS;
+        boolean ready=!shots.isEmpty();
         showPhotos();
         int pending=MealQueue.pending(this).length;
         var receipts=getSharedPreferences("meals",0);
         boolean ack=receipts.contains(id);
         waiting=pending>0;
         u.set(date,DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(time.getTime()));
-        for(View v:new View[]{camera,pick,usual,date,note,speak,firstBite}){v.setVisibility(sent?View.GONE:View.VISIBLE);v.setEnabled(!busy);}
-        preview.setVisibility(ready?View.VISIBLE:View.GONE);
+        for(View v:new View[]{pick,usual,timeRow,noteWrap,timeChips}){v.setVisibility(sent?View.GONE:View.VISIBLE);v.setEnabled(!busy);}
+        for(int i=0;i<timeChips.getChildCount();i++)timeChips.getChildAt(i).setEnabled(!busy);
+        previewWrap.setVisibility(ready?View.VISIBLE:View.GONE);
         note.setEnabled(!busy&&voice==null);
-        if(!NoteVoice.available(this))speak.setVisibility(View.GONE);
-        u.set(speak,voice!=null?"Stop":note.length()>0?"Speak more":"Speak");
-        u.set(camera,ready?"Take another photo":"Take a photo");
-        u.set(pick,ready?"Choose more photos":"Choose photos");
-        if(full){camera.setVisibility(View.GONE);pick.setVisibility(View.GONE);usual.setVisibility(View.GONE);}
+        speak.setVisibility(NoteVoice.available(this)?View.VISIBLE:View.GONE);speak.setEnabled(!busy);
+        speak.setImageResource(voice!=null?R.drawable.ic_stop:R.drawable.ic_mic);speak.setColorFilter(voice!=null?STOP:ACCENT);
+        speak.setContentDescription(voice!=null?"Stop dictation":"Dictate note");
+        // Before the first photo these are the other ways to start. After it, the + tile holds them.
+        photoRow.setVisibility(!sent&&!ready?View.VISIBLE:View.GONE);
         if(voice!=null)usual.setEnabled(false);
         if(UsualFoods.all(this).isEmpty())usual.setVisibility(View.GONE);
         keep.setVisibility(ready&&!sent&&shots.get(shown).line().isEmpty()?View.VISIBLE:View.GONE);keep.setEnabled(!busy);
         remove.setVisibility(ready&&!sent?View.VISIBLE:View.GONE);remove.setEnabled(!busy);
-        save.setVisibility(ready||sent?View.VISIBLE:View.GONE);save.setEnabled(!busy&&voice==null);save.setAlpha(save.isEnabled()?1f:.75f);
-        u.set(save,sent?"Done":"Save meal");
+        // A meal needs a photo, so until there is one the main button takes it. A typed note stays put.
+        save.setEnabled(!busy&&voice==null);save.setAlpha(save.isEnabled()?1f:.75f);
+        u.set(save,sent?"Done":ready?"Save meal":"Take a photo");
+        view.setVisibility(sent&&ack&&PhoneHost.LOCAL?View.VISIBLE:View.GONE);
         retry.setVisibility(pending>0?View.VISIBLE:View.GONE);
-        if(sent)status.setText(ack?"Saved on Mac · Open Meals to review":"Saved on phone · Waiting for your Mac");
+        if(PhoneHost.LOCAL){
+            if(sent)status.setText(ack?"Meal saved":"Saved · Adding it to your history…");
+            else if(!busy&&!ready&&status.length()==0&&pending>0)status.setText(pending+" not in your history yet");
+            return;
+        }
+        if(sent)status.setText(ack?"Saved on your Mac":"Saved on phone · Waiting for your Mac");
         else if(!busy&&!ready&&pending>0)status.setText(pending+" waiting for your Mac");
-        else if(!busy&&!ready&&!getSharedPreferences("mac",0).contains("token"))status.setText("Connect your Mac on the Today screen to send readings.");
+        else if(!busy&&!ready&&!getSharedPreferences("mac",0).contains("token"))status.setText("Connect your Mac on Today to send meals.");
         else if(!busy&&!ready&&receipts.contains("last"))status.setText("Last meal saved on Mac · "+
             DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(new Date(receipts.getLong("last",0))));
     }
@@ -357,11 +446,11 @@ public final class MealActivity extends Activity {
     @Override protected void onPause(){
         main.removeCallbacks(tick);
         // The microphone permission prompt pauses this screen before listening starts.
-        if(voice!=null){quiet();render();status.setText("Check the note. Tap Speak to add more.");}
+        if(voice!=null){quiet();render();status.setText("");}
         super.onPause();
     }
     @Override protected void onSaveInstanceState(Bundle b){
-        b.putString("id",id);b.putLong("at",time.getTimeInMillis());b.putBoolean("sent",sent);
+        b.putString("id",id);b.putLong("at",time.getTimeInMillis());b.putInt("pickedTime",pickedTime);b.putBoolean("sent",sent);
         var names=new ArrayList<String>();for(Shot s:shots)names.add(s.file().getName());
         b.putStringArrayList("photos",names);
         var lines=new ArrayList<String>();for(Shot s:shots)lines.add(s.line());b.putStringArrayList("lines",lines);

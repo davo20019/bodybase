@@ -14,6 +14,7 @@ const PhoneView=(()=>{
   for(const b of el('phoneDays').children)b.setAttribute('aria-pressed',b.dataset.day===day.date)
  }
  async function open(){
+  if(el('phoneDetail').hidden)el('phoneError').textContent='Loading phone use…'
   try{
    const res=await fetch('phone-data',{cache:'no-store'})
    if(!res.ok)throw Error()

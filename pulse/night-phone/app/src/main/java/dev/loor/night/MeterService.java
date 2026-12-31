@@ -14,7 +14,8 @@ import java.util.*;
 /** A screen-off filtered scan initiates direct connections only to the selected bond. */
 @SuppressLint("MissingPermission")
 public final class MeterService extends Service {
-    static final UUID GLS=id("1808"),MEASUREMENT=id("2a18"),CONTEXT=id("2a34"),RACP=id("2a52"),CCCD=id("2902");
+    static final DeviceProfile DEVICE=DeviceProfile.get("glucose_meter");
+    static final UUID GLS=DEVICE.service(),MEASUREMENT=DEVICE.data(),CONTEXT=id("2a34"),RACP=id("2a52"),CCCD=id("2902");
     private static UUID id(String n){return UUID.fromString("0000"+n+"-0000-1000-8000-00805f9b34fb");}
     static volatile String state="";
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("guide",MODE_PRIVATE);}

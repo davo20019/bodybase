@@ -19,10 +19,11 @@ android {
     defaultConfig {
         buildConfigField "boolean", "HAS_SAMSUNG", hasSamsung.toString()
         applicationId 'dev.loor.pulse'
+        testInstrumentationRunner 'dev.loor.pulse.RecoveryChecks'
         minSdk 33
         targetSdk 36
-        versionCode 23
-        versionName '2.8.0'
+        versionCode 49
+        versionName '2.8.26'
     }
     buildTypes { release { if (!publicBuild && project.hasProperty("localSigning")) signingConfig signingConfigs.debug } }
     compileOptions {
@@ -32,6 +33,7 @@ android {
 }
 
 dependencies {
+    implementation 'com.google.zxing:core:3.5.3'
     // Samsung licenses this dependency separately. Do not commit or publish the AAR.
     if (hasSamsung) implementation files(sdkFile)
 }

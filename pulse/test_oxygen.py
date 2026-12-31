@@ -78,3 +78,34 @@ class OxygenTests(unittest.TestCase):
         merge_oxygen(self.home,[s])
         self.assertEqual(s['oxygen_markers'],[])
         self.assertEqual(s['minutes'][0]['spo2_pct'],95)
+
+class ReportConsistencyTests(unittest.TestCase):
+    def test_phone_index_and_night_query_agree(self):
+        import gzip
+        import json
+        import uuid
+        from archive import store
+        from bodyreadout import night
+        from morning import generate
+        from pulse_insights.reports import insights
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            t=1800000000000
+            sid=str(uuid.uuid4())
+            for n in range(11):
+                head=dict(format=1,session=sid,mode='night',epoch_ms=t,part=n,final=n==10,
+                          sensors=[dict(id=21,name='HR',type='hr')])
+                lines=[f"{(60*n+i)*10**9} 0 3 68" for i in range(60)]
+                if n==10:lines.append("660000000000 -2 0 1")
+                store(root,gzip.compress(('\n'.join([json.dumps(head),*lines])+'\n').encode()))
+            save(root,dict(kind='stage',start=t,end=t+660000,records=[[t,'light',t+660000]]))
+            save(root,dict(kind='oxygen-v1',start=t,end=t+660000,source=SOURCE,records=[[t,95]]))
+            generate(root,index_only=True)
+            save(root,dict(kind='oxygen-series-v1',start=t,end=t+660000,records=[[t,t+600000,97,91,99]]))
+            generate(root,index_only=True)
+            index=insights(root)['nights'][0]
+            detail=night._analyze(sid,root/'sessions')
+            assert index['oxygen_summary']==detail['oxygen_summary']
+            assert index['oxygen'] is None and index['oxygen_summary']['intervals']['covered_min']==10
+            assert index['oxygen_summary']['individual']['possible_summary_count']==1
+            assert 'oxygen_drops' not in detail

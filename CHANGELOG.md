@@ -1,5 +1,12 @@
 # BodyReadout changes
 
+## 0.6.0
+
+- Add a Device SDK with a shared Bluetooth catalog, Android adapter templates, synthetic packet simulations and read-only MCP permission checks.
+- Add a phone-hosted preview, local history transfer, assistant permissions and a Mac bridge. Existing assistant pairings retain their approved readers.
+- Support Polar H10 chest ECG, measured Bluetooth RR intervals, live oximetry and O2Ring S recordings. Chest recording on contact is opt-in.
+- Expand the watch and phone workout displays, offline sync and sleep recording controls. Add home readings and analysis reports to the local dashboard.
+
 ## 0.5.0
 
 - Rename Bodybase to BodyReadout everywhere: the phone and watch apps, the Mac apps (BodyReadout and BodyReadout Dashboard), the package, command, data folders, environment variables and MCP addresses. Android package IDs and the pairing protocol are unchanged, so existing pairings keep working.

@@ -3,6 +3,7 @@ package dev.loor.night;
 import java.util.HexFormat;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import static dev.loor.night.QnScale.Action.*;
 
 // Synthetic values and packet fixtures from renpho-escs20m (MIT, see app assets/notices).
 public final class ScaleChecks {
@@ -45,8 +46,15 @@ public final class ScaleChecks {
             check(ext.finalWeight(frame("100efffe021f7701f901f700d2"))==8055);
             check(ext.finalWeight(hex("100efffe021d4701f901f700d245"))==0);
         }
-        check(QnScale.ask(0,100)&&QnScale.ask(8055,8356)&&QnScale.ask(8055,7754));
-        check(!QnScale.ask(8055,8355)&&!QnScale.ask(8055,7755));
+        check(QnScale.action(0,8055,false)==REVIEW);
+        for(int direction:new int[]{-1,1}){
+            check(QnScale.action(8055,8055+direction*300,false)==ACCEPT);
+            check(QnScale.action(8055,8055+direction*300,true)==REVIEW);
+            check(QnScale.action(8055,8055+direction*301,false)==REVIEW);
+            check(QnScale.action(8055,8055+direction*1000,false)==REVIEW);
+            check(QnScale.action(8055,8055+direction*1001,false)==QUIET);
+            check(QnScale.action(8055,8055+direction*1001,true)==QUIET);
+        }
         check(new String(new QnScale.Reading(123,8055).payload(),StandardCharsets.UTF_8).equals(
             "{\"kind\":\"weight-v1\",\"at\":123,\"kg\":80.55,\"source\":\"RENPHO ES-CS20M\"}"));
         System.out.println("Scale checks passed");

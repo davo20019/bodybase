@@ -35,8 +35,8 @@ const MealView=(()=>{
    el('mealIngredients').textContent=n?.ingredients?.length?(m.status==='reviewed'?'Ingredients · ':'Possible ingredients · ')+n.ingredients.join(', '):''
    const source=m.provenance?[m.provenance.agent,m.provenance.model].join(' · '):'Previous estimate'
    el('mealMeta').textContent=m.status==='estimated'?source+' · '+n.confidence+' confidence in food identification':
-     m.status==='reviewed'?'Reviewed on this Mac':m.status==='claimed'?'An agent reserved this meal. Your own edits take priority.':
-       'Saved on Mac. Connect a meal analysis agent through MCP or enter the details yourself.'
+     m.status==='reviewed'?'Reviewed':m.status==='claimed'?'An agent reserved this meal. Your own edits take priority.':
+       document.body.dataset.device==='phone'?'Saved on this phone. Allow meal analysis in Sharing → Edit permissions and ask your assistant to analyze pending meals, or enter the details below.':'Saved on Mac. Connect a meal analysis agent through MCP or enter the details yourself.'
    el('mealEdit').textContent=n?'Review estimate':'Enter details'
    el('mealNutrients').replaceChildren()
    for(const [key,label] of Object.entries(fields)){
@@ -59,6 +59,7 @@ const MealView=(()=>{
  async function load(keep=true){
     clearTimeout(timer)
     if(!form.hidden||el('meals').hidden)return
+    if(!rows.length)el('mealError').textContent='Loading meals…'
     try{
       const res=await fetch('meal-data',{cache:'no-store'})
       if(!res.ok)throw Error()

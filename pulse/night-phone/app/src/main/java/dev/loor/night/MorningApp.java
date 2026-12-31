@@ -27,7 +27,7 @@ public final class MorningApp extends Application {
     private boolean active(ZonedDateTime time){
         return enabled(this) && time.getHour()>=6 && time.getHour()<9
             && prefs().getLong("lastHint",-1)!=time.toLocalDate().toEpochDay()
-            && getSharedPreferences("mac",0).contains("token");
+            && (PhoneHost.LOCAL?getSharedPreferences("controls",0).getBoolean("together",false):getSharedPreferences("mac",0).contains("token"));
     }
     private boolean unlocked(){
         return getSystemService(PowerManager.class).isInteractive()
@@ -42,6 +42,7 @@ public final class MorningApp extends Application {
     };
     @Override public void onCreate(){
         super.onCreate();
+        PhoneHost.initialize(this);
         GymStore.recover(this);
         plan(false);
     }

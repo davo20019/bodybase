@@ -43,21 +43,36 @@ public final class PressureSync extends JobService {
     }
     private static boolean hasPending(Context c){return GymStore.pending(c).length>0||AirStore.pending(c).length>0||MealQueue.pending(c).length>0||BreathSync.pending(c).length>0||count(c)>0||GlucoseSync.pending(c).length>0||MeterStore.get(c).pending()>0||ScaleStore.get(c).pending()>0;}
 
-    static void receive(Context context, Pressure reading){
+    static void receive(Context c,Pressure.Result r){receive(c,r,null,false);}
+    static void receive(Context context, Pressure.Result result,Integer features,boolean intermediate){
         Context c=context.getApplicationContext();
+        // Decide at receipt, before the async writer, latest reading, or either sync destination.
+        try{
+            if(GuestMode.get(c).skipCuff(result))return;
+        }catch(RuntimeException e){
+            prefs(c).edit().putBoolean("storageError",true).apply();
+            return;
+        }
+        String payload=result.reading()==null?null:CuffSession.payload(c,result.reading(),features,intermediate);
+        // Keep skips and saves in cuff delivery order, even when a file write is slow.
         writer.execute(()->{
+            if(result.skip()!=null){
+                prefs(c).edit().remove("skipped").putString("skipReason",result.skip().reason).apply();
+                return;
+            }
+            Pressure reading=result.reading();
             File dir=root(c);
             File tmp=null;
             try{
                 if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
                 tmp=File.createTempFile("cuff-", ".tmp",dir);
                 try(FileOutputStream stream=new FileOutputStream(tmp)){
-                    stream.write(reading.json().getBytes(StandardCharsets.UTF_8));
+                    stream.write(payload.getBytes(StandardCharsets.UTF_8));
                     stream.getFD().sync();
                 }
                 Files.move(tmp.toPath(),new File(dir,UUID.randomUUID()+".json").toPath(),
                     StandardCopyOption.ATOMIC_MOVE);
-                prefs(c).edit().putBoolean("storageError",false).apply();
+                prefs(c).edit().remove("skipped").remove("skipReason").putBoolean("storageError",false).apply();
                 Latest.note(c,"pressure",reading.at,reading.systolic+"/"+reading.diastolic);
                 schedule(c);
                 main.removeCallbacksAndMessages(burst);
@@ -75,7 +90,7 @@ public final class PressureSync extends JobService {
         if(js.getPendingJob(RETRY)!=null)return;
         NetworkRequest wifi=new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build();
         JobInfo job=new JobInfo.Builder(RETRY,new ComponentName(c,PressureSync.class))
-            .setPersisted(true).setRequiredNetwork(wifi).setMinimumLatency(30000)
+            .setPersisted(true).setRequiredNetwork(PhoneHost.LOCAL?null:wifi).setMinimumLatency(30000)
             .setBackoffCriteria(30000,JobInfo.BACKOFF_POLICY_EXPONENTIAL).build();
         try{
             if(js.schedule(job)!=JobScheduler.RESULT_SUCCESS)throw new IllegalStateException();
@@ -86,7 +101,7 @@ public final class PressureSync extends JobService {
 
     static synchronized void retry(Context context){
         Context c=context.getApplicationContext();
-        if(!hasPending(c)||!c.getSharedPreferences("mac",0).contains("token"))return;
+        if(!hasPending(c)||!PhoneHost.LOCAL&&!c.getSharedPreferences("mac",0).contains("token"))return;
         schedule(c);
         if(queued)return;
         queued=true;
@@ -103,7 +118,7 @@ public final class PressureSync extends JobService {
         var weights=ScaleStore.get(c).outbox();
         int firstWeight=batch.length+meter.size();
         int total=firstWeight+weights.size();
-        SyncDestination.pairedMac(c).deliver(total,new SyncDestination.Outbox(){
+        SyncDestination.active(c).deliver(total,new SyncDestination.Outbox(){
             public byte[] read(int i)throws IOException{
                 if(i<batch.length)return Files.readAllBytes(batch[i].toPath());
                 if(i<firstWeight)return meter.get(i-batch.length).payload();
@@ -125,6 +140,16 @@ public final class PressureSync extends JobService {
                     }else if(GlucoseSync.owns(c,file)){
                         GlucoseSync.acknowledge(c,file);
                     }else{
+                        if(PhoneHost.LOCAL && root(c).equals(file.getParentFile())){
+                            // The phone has durably accepted this precise record. A failed
+                            // watch prompt must never make the pressure upload fail.
+                            try{
+                                var record=new org.json.JSONObject(new String(Files.readAllBytes(file.toPath()),StandardCharsets.UTF_8));
+                                CuffSession.committed(c,record);
+                                if(Boolean.TRUE.equals(record.opt("irregular")))
+                                    WatchControl.cuff(c,record.getLong("at"));
+                            }catch(Exception ignored){}
+                        }
                         Files.delete(file.toPath());
                         prefs(c).edit().putLong("delivered",System.currentTimeMillis()).apply();
                     }

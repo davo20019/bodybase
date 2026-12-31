@@ -69,6 +69,8 @@ def test_forgotten_session_closes_at_the_last_set(db, tmp_path):
     assert st.active_id(path, T0 + 600)
     assert st.active_id(path, T0 + 60 + st.IDLE + 1) is None
     [h] = st.history(db)
+    assert st.history(db, (T0, T0+60)) == [h]
+    assert st.history(db, (T0-60, T0)) == []
     assert h["moving_s"] == 60 and h["exercises"][0]["amounts"] == [10]
 
 
@@ -100,3 +102,34 @@ def test_misspelled_joint_is_refused(tmp_path):
     path.write_text('avoid = ["elbo"]')
     with pytest.raises(ValueError, match="elbo"):
         config.load(path)
+
+
+def test_watch_confirms_only_active_prompt(db, tmp_path):
+    path = tmp_path / "test.db"
+    assert st.watch_request(path, "current") == {"status": "inactive"}
+    st.start(db, T0)
+    first = st.watch_request(path, "current")
+    assert first["exercise"] == "goblet_squat" and first["number"] == 1
+    assert st.state(db)["done"] == 0
+    for bad in ("0 ok", "601 easy", "10 skip", "8 none", "8", "8.0 hard"):
+        with pytest.raises(ValueError):
+            st.watch_request(path, first["key"] + " " + bad)
+    command = first["key"] + " 8 hard"
+    assert st.watch_request(path, command)["status"] == "saved"
+    assert st.watch_request(path, command)["status"] == "changed"
+    second = st.watch_request(path, "current")
+    assert second["number"] == 2
+    st.log_set(db, 1, 9, "ok")
+    assert st.watch_request(path, second["key"] + " 10 ok")["status"] == "changed"
+    st.finish(db)
+    assert st.history(db)[0]["exercises"][0]["amounts"] == [8, 9]
+    st.start(db, T0 + 7200)
+    assert st.watch_request(path, command)["status"] == "changed"
+    assert st.state(db)["done"] == 0
+
+
+def test_watch_does_not_count_timed_holds(db, tmp_path):
+    st.start(db, T0)
+    while (s := st.state(db))["exercise"]["unit"] == "reps":
+        st.log_set(db, s["done"], 0, "skip")
+    assert st.watch_request(tmp_path / "test.db", "current") == {"status": "inactive"}

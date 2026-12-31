@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "qn_scale",
+  "name": "RENPHO ES-CS20M",
+  "profile": "qn_scale",
+  "service": "fff0",
+  "characteristic": "fff1",
+  "prefixes": [
+    "qn-scale",
+    "renpho-scale"
+  ],
+  "aliases": [
+    "weight"
+  ]
+}

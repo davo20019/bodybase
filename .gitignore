@@ -7,6 +7,7 @@ dist/
 .DS_Store
 # Personal data never belongs in the repo
 *.db
+*.hprof
 *.db-*
 *.log
 /config.toml
@@ -158,6 +159,7 @@ mac.txt
 *.crt
 *.cer
 *.pfx
+!/src/bodyreadout/device_sdk/integrations/*/manifest.json
 !/src/bodyreadout/routes/acadia.json
 !/src/bodyreadout/routes/blue-ridge.json
 !/src/bodyreadout/routes/grand-canyon.json

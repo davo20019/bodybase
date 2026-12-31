@@ -120,6 +120,7 @@ def register(server: MCPServer):
     server.tool(annotations=READ, structured_output=False)(get_meal_photo)
     server.tool(annotations=SAVE)(save_meal_analysis)
     server.tool(annotations=CHANGE)(release_meal)
+    server.tool(name="pending_meal_count", annotations=READ)(pending_meals)
     server.resource(PENDING, name="pending_meals", mime_type="application/json")(pending_meals)
 
 

@@ -192,15 +192,16 @@ def summarize(folder, raw=None, details=None):
                 breathingCheck=first.get('benchmark')=='green-ppg-v1' and first.get('breathStartMs')==10000,
                 start_local=datetime.fromtimestamp(first['epoch_ms']/1000).astimezone().isoformat(timespec='seconds'),
                 duration_s=round(duration,2),has_stop=last_part,missing_parts=missing_parts,
+                interrupted=last_part and meta.get('interrupted') is True,
                 max_pulse_gap_s=round(max(b-a for a,b in zip(times,times[1:]))/1e9,2),
                 typical_pulse_bpm=median([v for _,v in all_hr]),streams=streams,minutes=rows)
 
 
-def collect(home=HOME,raw=None):
+def collect(home=HOME,raw=None,*,progress=None):
     sessions=[]
-    for folder in (home/'sessions').glob('*'):
-        if not folder.is_dir():
-            continue
+    folders=[folder for folder in (home/'sessions').glob('*') if folder.is_dir()]
+    for index,folder in enumerate(folders):
+        if progress:progress(index,len(folders))
         row=summarize(folder,raw)
         if row:
             if row['mode']=='night':

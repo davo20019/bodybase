@@ -3,7 +3,6 @@ package dev.loor.pulse;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
-import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -18,45 +17,59 @@ import static com.samsung.android.service.health.tracking.data.HealthTrackerType
 /** Explicit, foreground-only developer measurements. No automatic restart or overnight polling. */
 public final class DirectActivity extends Activity {
     static boolean busy;
-    private static final int WHITE=Look.INK,GRAY=Look.SOFT;
     private Look.Menu menu;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private static final ExecutorService disk=Executors.newSingleThreadExecutor();
     private final List<HealthTracker> attached=new ArrayList<>();
     private final Set<HealthTrackerType> supported=new HashSet<>();
     private HealthTrackingService service;
-    private LinearLayout panel;
-    private TextView title,detail;
-    private int width,run,seconds;
+    private TextView detail;
+    private TextView measurement,timer;
+    private int run,seconds;
     private boolean resumed,connected,reading,saving;
     private String mode="",waiting="";
-    private long started,elapsed;
+    private long started,elapsed,captureStart;
     private JSONArray sensors;
     private StringBuilder records;
     private File saved;
     private String result,problem;
     private int samples,lead=-1;
     private long lastLead,startingSync;
-    private Button retryButton;
-    private int px(double n){return (int)Math.round(width*n);}
-    private TextView text(String s,double font,int color){
-        return menu.text(s,color,(float)font,font>.08);
+    private EcgContact contact;
+    private String cuffId;
+    private boolean test,autoArm;
+    private boolean currentPrompt(){
+        if(cuffId==null)return true;
+        var prefs=getSharedPreferences("mac",0);
+        return Look.toPhone(this)&&prefs.getLong("savedEcgRequest",0)!=getIntent().getLongExtra("issued",0)
+            &&EcgContact.validRequest(cuffId,getIntent().getLongExtra("issued",0),
+            prefs.getLong("lastEcgRequest",0),System.currentTimeMillis());
     }
+    private Button retryButton;
     private Button button(String s,boolean primary,Runnable f){
         return menu.button(s,primary,f);
     }
     private void page(String headline,String note){
-        menu.clear();
-        title=text(headline,.085,WHITE);detail=text(note,.064,GRAY);
+        menu.clear();menu.fixed();
+        menu.title(headline);
+        menu.body(note);
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        menu=new Look.Menu(this);panel=menu.list;setContentView(menu.scroll);
-        page("Blood oxygen","Checking the sensors…");
+        cuffId=getIntent().getStringExtra("cuffId");
+        test=cuffId!=null&&getIntent().getBooleanExtra("test",false);
+        autoArm=getIntent().getBooleanExtra("ecg",false)&&state==null;
+        if(cuffId!=null){
+            setTurnScreenOn(true);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+        menu=new Look.Menu(this);setContentView(menu.scroll);
+        page(getIntent().getBooleanExtra("ecg",false)?"ECG":
+            getIntent().getBooleanExtra("advanced",false)?"Sensor checks":"Oxygen","Checking sensors…");
     }
     @Override public void onResume(){
         super.onResume();resumed=true;
-        if(service==null)connect();
+        if(service==null&&!reading)connect();
         if(saved!=null)showSaved();
         else if(problem!=null)error(problem);
         else if(connected && !reading && !saving && waiting.isEmpty())home();
@@ -90,37 +103,62 @@ public final class DirectActivity extends Activity {
     void home(){
         if(!resumed)return;
         problem=null;saved=null;
-        boolean ok=supported.contains(SPO2_ON_DEMAND);
-        page("Blood oxygen",ok?"Wear it snugly, rest your arm and stay still for up to 30 seconds.":"Not available on this watch");
-        if(ok)button("Measure",true,()->ask("oxygen"));
-        button("More sensors",false,this::more);
-        if(supported.contains(HEART_RATE_CONTINUOUS)){
-            var prefs=getSharedPreferences("night",0);
-            boolean on=prefs.getBoolean("ibi",false);
-            button("Heartbeat timing at night: "+(on?"on":"off"),false,()->{
-                if(PulseService.active!=null||busy){error("Stop recording first");return;}
-                prefs.edit().putBoolean("ibi",!on).apply();
-                home();
-            });
+        if(getIntent().getBooleanExtra("ecg",false)){
+            if(!currentPrompt()){
+                page("Prompt expired","A new ECG is separate from the cuff reading.");
+                menu.pair("New ECG",()->{
+                    startActivity(new Intent(this,DirectActivity.class).putExtra("ecg",true));
+                    finish();
+                },"Done",this::finish);
+                return;
+            }
+            if(autoArm&&supported.contains(ECG_ON_DEMAND)){
+                autoArm=false;
+                ask("ecg");
+                return;
+            }
+            page(test?"Contact test":"ECG",test?"No recording":"Support your arm");
+            boolean ecg=supported.contains(ECG_ON_DEMAND);
+            if(!ecg)menu.body("ECG unavailable. Check Samsung Health Sensor Service.");
+            menu.body("For review only. No diagnosis or emergency alerts.");
+            menu.pair(test?"Try test":"Try ECG",()->ask("ecg"),"Done",this::finish).setEnabled(ecg);
+            if(queued())queueButton();
+            return;
         }
-        button("Sleep settings",false,()->startActivity(new Intent(this,NightSettings.class)));
-        if(queued())queueButton();
-        button("Samsung Health",false,()->{
-            try{startActivity(new Intent("com.samsung.android.wear.shealth.intent.action.VIEW_SPO2_MAIN")
-                .setPackage("com.samsung.android.wear.shealth"));}
-            catch(RuntimeException e){error("Open Samsung Health on watch");}
-        });
-        text("Results go to your Mac. For wellness, not medical use.",.058,GRAY);
-        button("Done",false,this::finish);
+        if(getIntent().getBooleanExtra("advanced",false)){more();return;}
+        boolean ok=supported.contains(SPO2_ON_DEMAND);
+        page("Blood oxygen",ok?"Up to 30 seconds":"Spot measurements unavailable");
+        if(ok)menu.single("Measure",true,()->ask("oxygen"));
+        else menu.single("Done",true,this::finish);
+        menu.body("Sync to "+Look.target(this)+"\nFor wellness only");
     }
     void more(){
-        page("Raw signals","Foreground tests only. Raw samples go to your Mac.");
-        if(supported.contains(HEART_RATE_CONTINUOUS))button("HR + beat intervals",true,()->ask("heart"));
-        if(supported.contains(PPG_CONTINUOUS))button("Green, red + IR",false,()->ask("optical"));
-        if(supported.contains(SKIN_TEMPERATURE_CONTINUOUS))button("Skin temperature",false,()->ask("skin"));
-        if(supported.contains(ECG_ON_DEMAND))button("ECG waveform",false,()->ask("ecg"));
-        text("One stream at a time. Raw optical readings cannot establish an oxygen percentage. No rhythm analysis.",.058,GRAY);
-        button("Back",false,this::home);
+        menu.clear();menu.fixed();
+        menu.title("Raw signals");
+        menu.body("Sync to "+Look.target(this));
+        menu.grid(sensor("HR",HEART_RATE_CONTINUOUS,"heart","HR + beat intervals"),
+            sensor("Optical",PPG_CONTINUOUS,"optical","Green, red + IR. Raw readings cannot establish oxygen percentage."),
+            sensor("Skin",SKIN_TEMPERATURE_CONTINUOUS,"skin","Skin temperature"),
+            sensor("ECG",ECG_ON_DEMAND,"ecg","ECG waveform. For review only. No diagnosis or emergency alerts."));
+    }
+    private Button sensor(String label,HealthTrackerType type,String stream,String note){
+        var key=menu.key(label,false,()->{
+            page(label,note);
+            menu.body("Keep open · No rhythm analysis");
+            menu.pair("Start",()->ask(stream),"Back",this::more);
+            if(stream.equals("heart"))menu.single("Day beats",false,this::beats);
+        });
+        key.setEnabled(supported.contains(type));
+        return key;
+    }
+    private void beats(){
+        var prefs=getSharedPreferences("night",0);
+        boolean day=prefs.getBoolean("day_ibi",false);
+        page("Day beats","Adds beat intervals to Record day only. Uses extra battery. All-day pulse stays unchanged.");
+        menu.pair(day?"Turn off":"Turn on",()->{
+            prefs.edit().putBoolean("day_ibi",!day).apply();
+            more();
+        },"Back",this::more);
     }
     boolean queued(){
         String[] q=getDir("outbox",0).list((f,n)->n.endsWith(".spot")||n.endsWith(".gz"));
@@ -136,6 +174,7 @@ public final class DirectActivity extends Activity {
         };
     }
     void ask(String m){
+        mode=m;
         if(PulseService.active!=null || busy){error("Finish the active session first");return;}
         if(getSystemService(BatteryManager.class).isCharging()){error("Remove from charger and wear the watch");return;}
         if(checkSelfPermission(permission(m))!=PackageManager.PERMISSION_GRANTED){
@@ -155,7 +194,13 @@ public final class DirectActivity extends Activity {
             error("Sensor unavailable · try again");return;
         }
         if(getSystemService(BatteryManager.class).isCharging()){error("Wear watch before measuring");return;}
+        if(m.equals("ecg")&&!currentPrompt()){home();return;}
         mode=m;problem=null;busy=reading=true;samples=0;lead=-1;lastLead=0;
+        if(m.equals("ecg")){
+            contact=new EcgContact();
+            DayPulseService.ecgActive(true);
+            if(cuffId!=null)getSystemService(NotificationManager.class).cancel(RemoteEcg.NOTICE);
+        }
         sensors=new JSONArray();records=new StringBuilder();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         HealthTrackerType kind=switch(m){
@@ -165,9 +210,22 @@ public final class DirectActivity extends Activity {
             case "ecg" -> ECG_ON_DEMAND;
             default -> PPG_CONTINUOUS;
         };
-        seconds=m.equals("ecg")?29:m.equals("oxygen")?30:60;
-        page(m.equals("oxygen")?"Measuring…":"Recording",m.equals("ecg")?"Rest a finger on the Home button.":"Hold still");
-        button("Cancel",false,()->{release();home();});
+        seconds=m.equals("ecg")?(int)(EcgContact.WINDOW/1000):m.equals("oxygen")?30:60;
+        menu.clear();menu.fixed();
+        if(m.equals("ecg")){
+            menu.title(test?"Contact test":cuffId!=null?"Cuff flag · ECG?":"ECG");
+            var watch=new android.widget.ImageView(this);
+            watch.setImageResource(R.drawable.home_key);
+            watch.setContentDescription("Home · upper side key");
+            menu.list.addView(watch,new LinearLayout.LayoutParams(-1,Look.dp(this,36)));
+            measurement=menu.cap(test?"Touch Home · No recording":"Touch Home",Look.ACCENT);
+        }else{
+            menu.title(m.equals("oxygen")?"Blood oxygen":"Raw signals");
+            timer=menu.line(seconds+" s",Look.GLASS,34);
+            measurement=menu.body("Hold still");
+        }
+        menu.progress(1);
+        button("Cancel",false,()->{release();if(m.equals("ecg"))finish();else home();});
         try{
             HealthTracker tracker=kind==PPG_CONTINUOUS?service.getHealthTracker(kind,EnumSet.of(PpgType.GREEN,PpgType.RED,PpgType.IR)):service.getHealthTracker(kind);
             if(tracker==null){error("Sensor unavailable");return;}
@@ -184,7 +242,7 @@ public final class DirectActivity extends Activity {
                 public void onFlushCompleted(){}
                 public void onError(HealthTracker.TrackerError reason){
                     ui.post(()->{if(key==run&&reading&&tracker==current())error(reason==HealthTracker.TrackerError.SDK_POLICY_ERROR?
-                        "Check sensor developer mode":"Check sensor permission");});
+                        "Samsung sensor access blocked":"Check sensor permission");});
                 }
             });
             ui.post(clock);
@@ -194,13 +252,34 @@ public final class DirectActivity extends Activity {
     private final Runnable clock=new Runnable(){
         public void run(){
             if(!reading)return;
-            long left=seconds*1000L-(SystemClock.elapsedRealtime()-elapsed);
+            long age=SystemClock.elapsedRealtime()-elapsed;
+            if(mode.equals("ecg")&&!contact.started()){
+                if(age>=EcgContact.WAIT){
+                    error("No finger contact. Nothing saved.");return;
+                }
+                menu.progress(1f-(float)age/EcgContact.WAIT);
+                ui.postDelayed(this,250);
+                return;
+            }
+            long left=seconds*1000L-age;
             if(left<=0){
                 if(mode.equals("oxygen"))error("Timed out · try again");
                 else finishLab();
                 return;
             }
-            detail.setText((mode.equals("oxygen")?"Stay still":mode.equals("ecg")?(lead==0&&SystemClock.elapsedRealtime()-lastLead<1500?"Contact detected":"Touch Home lightly"):samples+" samples")+" · "+((left+999)/1000)+" s");
+            String status=switch(mode){
+                case "oxygen" -> "Hold still";
+                case "ecg" -> {
+                    boolean good=lead==0&&SystemClock.elapsedRealtime()-lastLead<1500;
+                    measurement.setTextColor(good?Look.SOFT:Look.WARN);
+                    yield good?"Contact":"Touch Home";
+                }
+                default -> samples+" samples";
+            };
+            long window=mode.equals("ecg")?EcgContact.WINDOW-captureStart:seconds*1000L;
+            timer.setText(((left+999)/1000)+" s");
+            measurement.setText(status);
+            menu.progress((float)left/window);
             ui.postDelayed(this,Math.min(500,left));
         }
     };
@@ -228,6 +307,32 @@ public final class DirectActivity extends Activity {
                     store(()->DirectStore.spot(this,t,pct));return;
                 }
                 if(t<started || t>System.currentTimeMillis()+1000)continue;
+                if(mode.equals("ecg")){
+                    int flag=p.getValue(ValueKey.EcgSet.LEAD_OFF);
+                    if(contact.accept(t,flag)){
+                        if(SystemClock.elapsedRealtime()-elapsed>=EcgContact.WAIT){
+                            error("Contact timed out. Nothing saved.");return;
+                        }
+                        if(test){
+                            release();
+                            page("Test complete","Finger contact detected. No recording saved.");
+                            button("Done",true,this::finish);
+                            return;
+                        }
+                        // Keep only whole packets from confirmed contact onwards. The
+                        // on-demand tracker deadline still runs from sensor activation.
+                        started=t;
+                        captureStart=SystemClock.elapsedRealtime()-elapsed;
+                        menu.clear();menu.fixed();
+                        menu.title("ECG waveform");
+                        timer=menu.line("● REC",Look.GLASS,32);
+                        measurement=menu.body("Contact");
+                        ui.removeCallbacks(clock);
+                        ui.post(clock);
+                        button("Cancel",false,()->{release();finish();});
+                    }
+                    if(!contact.started())continue;
+                }
                 long ns=(t-started)*1000000L;
                 switch(mode){
                     case "heart" -> {
@@ -260,19 +365,29 @@ public final class DirectActivity extends Activity {
     }
     void finishLab(){
         release();
+        if(mode.equals("ecg")&&(test||!contact.enough())){
+            error("Too little contact. Nothing saved.");return;
+        }
         if(samples==0){error("No samples · retry");return;}
         long epoch=started;
-        String body=records.toString()+(SystemClock.elapsedRealtime()-elapsed)*1000000L+" -2 0 1\n";
+        long duration=mode.equals("ecg")?Math.max(0,System.currentTimeMillis()-epoch):SystemClock.elapsedRealtime()-elapsed;
+        String body=records.toString()+duration*1000000L+" -2 0 1\n";
         JSONArray meta=sensors;
-        result=samples+" samples";
-        store(()->DirectStore.lab(this,epoch,meta,body));
+        result=mode.equals("ecg")?(cuffId==null?"ECG waveform":"Cuff ECG"):samples+" samples";
+        store(()->DirectStore.lab(this,epoch,meta,body,cuffId));
     }
     void store(Callable<File> write){
-        saving=true;page(result,"Saving on watch…");
+        saving=true;
+        resultCard("Saving on watch…");
         disk.execute(()->{
             try{
                 File file=write.call();
-                ui.post(()->{saving=false;saved=file;if(resumed){sync();showSaved();}});
+                ui.post(()->{
+                    saving=false;saved=file;
+                    if(cuffId!=null)getSharedPreferences("mac",0).edit()
+                        .putLong("savedEcgRequest",getIntent().getLongExtra("issued",0)).apply();
+                    if(resumed){Look.complete(menu.scroll);sync();showSaved();}
+                });
             }catch(Exception e){ui.post(()->{saving=false;error("Storage failed · retry");});}
         });
     }
@@ -280,8 +395,8 @@ public final class DirectActivity extends Activity {
         Button b=button("Sync saved data",false,this::sync);
         ui.post(new Runnable(){
             public void run(){
-                if(!resumed||b.getParent()!=panel)return;
-                if(!queued()){b.setText("Saved on Mac");b.setEnabled(false);return;}
+                if(!resumed||!b.isAttachedToWindow())return;
+                if(!queued()){b.setText(Look.saved(DirectActivity.this));b.setEnabled(false);return;}
                 PulseService session=PulseService.active;
                 boolean starting=SystemClock.elapsedRealtime()<startingSync;
                 b.setEnabled(session==null&&!starting);
@@ -301,37 +416,71 @@ public final class DirectActivity extends Activity {
             catch(RuntimeException ignored){}
         }
     }
+    private void resultCard(String status){
+        menu.clear();menu.fixed();
+        boolean oxygen=mode.equals("oxygen");
+        menu.title(oxygen?"Blood oxygen":"Sensor result");
+        if(oxygen){
+            var percent=menu.title(result);
+            percent.setTextSize(36);
+            percent.setTextColor(Look.GLASS);
+            detail=menu.body(status);
+            menu.body("For wellness only");
+        }else{
+            menu.cap(result,Look.GLASS);
+            detail=menu.body(status);
+            if(mode.equals("ecg"))menu.body("For review only. No diagnosis or emergency alerts.");
+        }
+    }
     void showSaved(){
-        page(result,"Saved on watch");
-        button("Done",true,this::finish);
-        retryButton=button("Retry sync",false,this::sync);
+        resultCard("✓ Saved on watch");
+        retryButton=menu.pair("Retry",()->{
+            if(saved!=null&&saved.exists())sync();else home();
+        },"Done",this::finish);
+        retryButton.setContentDescription("Retry sync");
         ui.removeCallbacks(check);ui.post(check);
     }
     final Runnable check=new Runnable(){
         public void run(){
             if(!resumed||saved==null)return;
-            if(!saved.exists()){detail.setText("Saved on Mac");retryButton.setVisibility(View.GONE);return;}
+            if(!saved.exists()){
+                detail.setText("✓ "+Look.saved(DirectActivity.this));
+                retryButton.setEnabled(true);
+                retryButton.setText("Retry");
+                retryButton.setContentDescription("Return to measurement");
+                return;
+            }
             PulseService session=PulseService.active;
             boolean starting=SystemClock.elapsedRealtime()<startingSync;
             retryButton.setEnabled(session==null&&!starting);
-            retryButton.setText(session!=null||starting?"Sync in progress":"Retry sync");
-            detail.setText(session!=null?(session.syncOnly?session.syncState():"Waiting for session"):
-                starting?"Starting sync…":"On watch · Mac unconfirmed");
+            retryButton.setText(session!=null||starting?"Syncing":"Retry");
+            retryButton.setContentDescription(session!=null||starting?"Sync in progress":"Retry sync");
+            String sync=session!=null?(session.syncOnly?"Syncing":"Waiting for session"):
+                starting?"Syncing":"Sync pending";
+            detail.setText("Saved · "+sync);
             ui.postDelayed(this,800);
         }
     };
     void release(){
         ui.removeCallbacks(clock);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        reading=false;busy=false;
+        boolean resumePulse=reading&&mode.equals("ecg");
+        if(reading)busy=false;
+        reading=false;
         for(HealthTracker h:attached)try{h.unsetEventListener();}catch(RuntimeException ignored){}
         attached.clear();
+        if(resumePulse)DayPulseService.ecgActive(false);
     }
     void error(String reason){
         release();problem=reason;
         if(!resumed)return;
+        Look.error(menu.scroll);
         page("Check sensor",reason);
-        button("Back",true,()->{if(connected)home();else finish();});
+        if(mode.equals("ecg")&&!currentPrompt()){home();return;}
+        menu.pair("Retry",()->{
+            if(connected&&!mode.isEmpty())ask(mode);
+            else recreate();
+        },"Done",this::finish);
         if(queued())queueButton();
     }
     @Override public void onPause(){

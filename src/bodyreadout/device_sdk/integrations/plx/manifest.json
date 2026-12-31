@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "plx",
+  "name": "Bluetooth PLX",
+  "profile": "plx",
+  "service": "1822",
+  "characteristic": "2a5f",
+  "extra": "2a5e",
+  "aliases": [
+    "pulse oximeter"
+  ]
+}

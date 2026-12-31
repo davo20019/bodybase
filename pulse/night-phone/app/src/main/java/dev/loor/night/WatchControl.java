@@ -11,6 +11,41 @@ final class WatchControl {
     static final ExecutorService worker=Executors.newSingleThreadExecutor();
     static volatile String status="";
     static String id;
+    static void cuff(Context context,long at){
+        Context app=context.getApplicationContext();
+        worker.execute(()->{
+            try{
+                if(!PhoneHost.LOCAL || PhoneHost.paused(app) || GuestMode.get(app).state().active()
+                    || (at!=0&&!PressureSync.prefs(app).getBoolean("watchEcg",true)))return;
+                String target=PhoneHost.call(app,"cuff_ticket",Long.toString(at));
+                if(GuestMode.get(app).state().active())return;
+                if(target.isEmpty()){
+                    if(at==0)testFailure(app);
+                    return;
+                }
+                Intent view=new Intent(Intent.ACTION_VIEW,Uri.parse(target))
+                    .setPackage("dev.loor.pulse").addCategory(Intent.CATEGORY_BROWSABLE);
+                new RemoteActivityHelper(app,app.getMainExecutor()).startRemoteActivity(view,null)
+                    .get(10,TimeUnit.SECONDS);
+            }catch(Exception | LinkageError unavailable){
+                if(at==0)testFailure(app);
+            }
+        });
+    }
+    private static void testFailure(Context app){
+        app.getMainExecutor().execute(()->android.widget.Toast.makeText(app,
+            "Couldn’t send test. Check the watch connection and pairing.",android.widget.Toast.LENGTH_LONG).show());
+    }
+    static void workout(Context context,String action,String id){
+        Context app=context.getApplicationContext();
+        worker.execute(()->{
+            try{
+                String target=PhoneHost.call(app,"workout_ticket",action,id);
+                Intent view=new Intent(Intent.ACTION_VIEW,Uri.parse(target)).addCategory(Intent.CATEGORY_BROWSABLE);
+                new RemoteActivityHelper(app,app.getMainExecutor()).startRemoteActivity(view,null).get(10,TimeUnit.SECONDS);
+            }catch(Exception | LinkageError ignored){ /* A missing pulse stays missing. */ }
+        });
+    }
     static void start(Context c){
         id=UUID.randomUUID().toString().replace("-","");
         request(c,"start",id);
@@ -22,7 +57,7 @@ final class WatchControl {
     }
     static void request(Context context,String action,String key){
         Context c=context.getApplicationContext();
-        status="Contacting Mac and watch…";
+        status=(PhoneHost.LOCAL?"Contacting watch…":"Contacting Mac and watch…");
         worker.execute(()->{
             try{
                 if(action.equals("start") && !Listen.running)return;

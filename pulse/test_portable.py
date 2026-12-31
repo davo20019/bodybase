@@ -15,7 +15,7 @@ import uuid
 import device_bridge
 import host
 import phone_receiver
-from bodyreadout import config, live, web
+from bodyreadout import config, live, web, queries
 from bodyreadout.service import Service
 from bodyreadout.store import Store
 
@@ -44,6 +44,35 @@ class ImportTests(unittest.TestCase):
             self.assertEqual((w["moving_s"],w["avg_speed_kmh"],w["avg_cadence_rpm"]),(30,12,50))
             self.assertEqual(db.execute("SELECT count(*) FROM samples").fetchone()[0],30)
             self.assertIsNone(live.current(db,1700000029))
+            self.assertNotIn("heart_rate_sources",live.detail(db,w["id"]))
+
+    def test_source_changes_in_history_and_export(self):
+        data=workout()
+        samples=data["samples"]
+        samples[8][6]=None
+        samples[-1][1:3]=[0,0]  # recovery after the last movement
+        events=[[samples[i][0],kind] for i,kind in
+                [(0,"polar_h10"),(8,"none"),(9,"watch"),(17,"machine"),(29,"bluetooth")]]
+        data["heart_rate_sources"]=events
+        for _ in range(2):
+            phone_receiver.save(self.home,data)
+        expected=[dict(timestamp_ms=stamp,source=source) for stamp,source in events]
+        with closing(live.connect(self.path)) as db:
+            [w]=live.history(db)
+            self.assertEqual(live.detail(db,w["id"])["heart_rate_sources"],expected)
+        with patch.object(config,"data_dir",return_value=self.home), patch.object(queries,"_days",return_value=0):
+            self.assertEqual(queries.list_workouts()[0]["heart_rate_sources"],expected)
+
+    def test_invalid_sources_are_rejected_before_import(self):
+        data=workout()
+        start=data["samples"][0][0]
+        first=[start,"machine"]
+        for bad in ([],None,[[start,"Polar H10 SIMULATED"]],[[start,"none"]],[[start+1000,"watch"]],
+                    [first,[start+1,"watch"]],[first,[start+1000,"machine"]],[first,[start,"watch"]],
+                    [first,[start+50000,"watch"]],[first,[start+1000,"watch","extra"]]):
+            with self.assertRaises(ValueError):
+                phone_receiver.save(self.home,data|{"heart_rate_sources":bad})
+        self.assertFalse(self.path.exists())
 
     def test_reject_corrupt_or_untrusted_input(self):
         for i,v in [(0,1),(1,False),(2,-3),(3,1.2),(5,float('nan')),(9,40)]:

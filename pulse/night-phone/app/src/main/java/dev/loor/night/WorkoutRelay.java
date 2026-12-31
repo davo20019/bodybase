@@ -22,16 +22,16 @@ public final class WorkoutRelay extends Service {
         @Override public void onAvailable(Network n){wake();}
         @Override public void onLost(Network n){wake();}
     };
-    static boolean enabled(Context c){return c.getSharedPreferences("controls",0).getBoolean(PREF,true);}
+    static boolean enabled(Context c){return c.getSharedPreferences("controls",0).getBoolean(PREF,!PhoneHost.LOCAL);}
     static void refresh(Context c){
         Intent intent=new Intent(c,WorkoutRelay.class);
-        if(!enabled(c) || !c.getSharedPreferences("mac",0).contains("token")){
+        if(PhoneHost.LOCAL || !enabled(c) || !c.getSharedPreferences("mac",0).contains("token")){
             c.stopService(intent);return;
         }
         try{c.startForegroundService(intent);}catch(RuntimeException ignored){/* retry on next foreground launch */}
     }
     public static final class Restore extends BroadcastReceiver {
-        @Override public void onReceive(Context c,Intent i){refresh(c);}
+        @Override public void onReceive(Context c,Intent i){refresh(c);GymService.restore(c);EcgService.restore(c);}
     }
     private void wake(){synchronized(changed){changed.notifyAll();}}
     @Override public IBinder onBind(Intent intent){return null;}

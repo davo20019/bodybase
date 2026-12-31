@@ -8,6 +8,12 @@ final class NightCommand {
     static String[] verify(String uri,String token,long now,long previous) {
         return signed(uri,token,now,previous,"night-v1/(start|stop|check|wake)");
     }
+    static String[] verifyInvestigation(String uri,String token,long now,long previous){
+        return signed(uri,token,now,previous,"investigate-v1/(prepare|finish|cancel)");
+    }
+    static String[] verifyCuff(String uri,String token,long now,long previous){
+        return signed(uri,token,now,previous,"cuff-v1/(ecg|test)");
+    }
     static String[] verifyWorkout(String uri,String token,long now,long previous) {
         return signed(uri,token,now,previous,"workout-v1/(start|stop)");
     }

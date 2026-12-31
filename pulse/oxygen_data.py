@@ -1,5 +1,6 @@
 """Samsung Health oxygen points. Preserve exact event times, never fill gaps."""
-from pulse_insights.platform_io import sync_dir
+from pulse_insights.oxygen_summary import series_rows, summary_markers, summarize
+from pulse_insights.platform_io import publish_new, sync_dir
 from pathlib import Path
 from bisect import bisect_left
 from datetime import datetime,timezone
@@ -28,7 +29,7 @@ def store_spot(root,body):
         f.flush()
         os.fsync(f.fileno())
     try:
-        try:os.link(f.name,dst)
+        try:publish_new(f.name,dst)
         except FileExistsError:
             if json.loads(dst.read_bytes())!=doc:raise ValueError('Conflicting reading')
         sync_dir(folder)
@@ -63,8 +64,10 @@ def store_oxygen(root,doc):
         f.flush()
         os.fsync(f.fileno())
     try:
-        if dst.exists() and json.loads(dst.read_bytes())['end']>doc['end']:
-            raise ValueError('Older preview')
+        if dst.exists():
+            old=json.loads(dst.read_bytes())
+            if old['end']>doc['end']:raise ValueError('Older preview')
+            if old==doc:return
         os.replace(f.name,dst)
         sync_dir(folder)
     finally:
@@ -80,11 +83,14 @@ def snapshots(home):
         yield item
 
 def point_rows(home):
+    return _point_rows(snapshots(home))
+
+def _point_rows(docs):
     # If two selected time zones overlap, preserve equal timestamps within a
     # single source while avoiding double-counting the same imported points.
     from collections import Counter
     merged=Counter()
-    for doc in snapshots(home):
+    for doc in docs:
         merged |= Counter(map(tuple,doc['records']))
     return sorted(merged.elements())
 
@@ -94,24 +100,20 @@ def possible_summaries(home,points):
     """
     direct={t for doc in snapshots(home) if doc['source']==DIRECT for t,v in doc['records']}
     times=[t for t,v in points if t not in direct]
-    stages=sorted((a,b) for f in (home/'health').glob('*-stage.json')
-                  for a,_,b in json.loads(f.read_bytes())['records'])
-    blocks=[]
-    for a,b in stages:
-        if not blocks or a>blocks[-1][1]:
-            blocks.append([a,b])
-        else:blocks[-1][1]=max(b,blocks[-1][1])
-    flags=set()
-    for a,b in blocks:
-        i=bisect_left(times,a)
-        if b-a>=600000 and i<len(times) and times[i]==a and bisect_left(times,b)==i+1:
-            flags.add(a)
-    return flags
+    return summary_markers(times, _stages(home))
+
+def _stages(home):
+    return [(a,b) for f in (home/'health').glob('*-stage.json')
+            for a,_,b in json.loads(f.read_bytes())['records']]
 
 def merge_oxygen(home,sessions):
     series=series_rows(home)
-    all_points=point_rows(home)
-    flags=possible_summaries(home,all_points)
+    docs=list(snapshots(home))
+    all_points=_point_rows(docs)
+    stages=_stages(home)
+    direct={t for doc in docs if doc['source']==DIRECT for t,v in doc['records']}
+    flags=summary_markers([t for t,v in all_points if t not in direct], stages)
+    imported={t:v for doc in reversed(docs) if doc['source']!=DIRECT for t,v in doc['records']}
     points=[p for p in all_points if p[0] not in flags]
     markers=[p for p in all_points if p[0] in flags]
     times=[p[0] for p in points]
@@ -119,7 +121,8 @@ def merge_oxygen(home,sessions):
         if session['mode']!='night':continue
         start=round(datetime.fromisoformat(session['start_utc']).timestamp()*1000)
         end=start+round(session['duration_s']*1000)
-        intervals=[p for p in series if start<=p[0]<end]
+        session['oxygen_summary'],_=summarize(start,end,stages,imported,series)
+        intervals=[p for p in series if p[1]>start and p[0]<end]
         itimes=[p[0] for p in intervals]
         session['oxygen_series']=intervals
         session['oxygen_markers']=[p for p in markers if start<=p[0]<end]
@@ -150,10 +153,3 @@ def store_series(home,d):
         previous=x
     suffix='skin-series' if skin else 'oxygen-series'
     snapshot(home,f'{a}-{suffix}.json',d)
-
-def series_rows(home):
-    rows={}
-    for path in sorted((home/'health').glob('*-oxygen-series.json')):
-        doc=json.loads(path.read_bytes())
-        for row in doc['records']:rows[row[0]]=row
-    return sorted(rows.values())

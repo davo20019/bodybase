@@ -112,6 +112,9 @@ def test_history_lists_saved_workouts_only(ride, url):
     s.tick(end + 61)
     [w] = json.load(fetch(url + "/workouts"))["workouts"]
     assert w["kind"] == "bike" and w["moving_s"] == 180
+    start = int(w["started_at"])
+    assert json.load(fetch(f"{url}/workouts?from={start}&until={start+10}"))["workouts"] == [w]
+    assert json.load(fetch(f"{url}/workouts?from={start-10}&until={start}"))["workouts"] == []
     assert len(json.load(fetch(f"{url}/workouts/{w['id']}"))["ridge"]) > 10
     assert b"<title>Workout history</title>" in fetch(url + "/history").read()
     with pytest.raises(urllib.error.HTTPError):

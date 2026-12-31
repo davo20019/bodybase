@@ -20,6 +20,14 @@ def test_private_files_never_pass_staging(tmp_path):
     (tmp_path/'README.md').write_text('Public setup guide')
     git('add','.gitignore','README.md')
     assert check().returncode == 0
+    manifest = Path("src/bodyreadout/device_sdk/integrations/bike/manifest.json")
+    (tmp_path/manifest).parent.mkdir(parents=True)
+    (tmp_path/manifest).write_bytes((ROOT/manifest).read_bytes())
+    git("add", str(manifest))
+    assert check().returncode == 0
+    (tmp_path/manifest).write_text('{"measurements":[]}')
+    git("add", str(manifest))
+    assert check().returncode != 0
     private = ['AGENTS.md','CLAUDE.md','.local/assistant-instructions.md','design/notes.md',
                'docs/README.md','design.docx','tests/fixtures/ride.jsonl','tests/private.sqlite',
                'pulse/night-phone/app/src/main/assets/mac.txt','reports/latest.html',
@@ -30,7 +38,6 @@ def test_private_files_never_pass_staging(tmp_path):
         p.write_text('Invented fixture')
         assert git('check-ignore',name).strip() == name.encode()
     git('add','-f',*private)
-    (tmp_path/'src').mkdir()
     (tmp_path/'src/demo.py').write_text('token = "ghp_' + 'z'*35 + '"')
     git('add','src/demo.py')
     result=check()

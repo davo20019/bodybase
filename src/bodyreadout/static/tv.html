@@ -70,6 +70,24 @@
   #lift div { flex: 1.35; } #lift svg { position: static; flex: 1; height: 82vh; }
   #lift h1 { font-size: min(15vh, 7vw); } #lift b { display: block; font-size: min(36vh, 20vw); line-height: 1; letter-spacing: -.02em; }
   #lift p { font-size: min(8vh, 4.2vw); line-height: 1.2; } #lift p + p { margin-top: 2.5vh; color: var(--soft); font-size: min(6vh, 3.3vw); }
+  #kindRow { display: flex; align-items: center; gap: 1.2vw; }
+  #stateIcon { display: inline-flex; flex: none; width: 3.2vh; height: 3.2vh; color: var(--ridge); }
+  #stateIcon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; position: static; }
+  #modeBadge { position: fixed; top: 1.8vh; right: 2vw; z-index: 6; display: flex; align-items: center; gap: .6vw; padding: .55vh 1.1vw; border-radius: 999px; background: rgba(9,18,30,.78); border: 1px solid rgba(146,237,212,.28); color: #eef5fc; font-size: max(2.1vh, 13px); font-weight: 600; letter-spacing: .01em; }
+  #modeBadge svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  #modeBadge.rec { color: #92edd4; }
+  #modeBadge.rec .dotc { fill: currentColor; stroke: none; }
+  #offlineBanner { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; display: flex; align-items: center; gap: 2vw; background: rgba(17,31,47,.96); border: 2px solid #ffbd62; color: #fff6e6; padding: 3vh 3vw; border-radius: 2.4vh; box-shadow: 0 3vh 8vh rgba(0,0,0,.45); }
+  #offlineBanner svg { width: 6vh; height: 6vh; flex: none; color: #ffbd62; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; position: static; }
+  #offlineBanner b { display: block; font-size: 4vh; line-height: 1.2; }
+  #offlineBanner span { display: block; font-size: 2.6vh; color: #eef5fc; margin-top: .6vh; }
+  #hoverBar { position: fixed; left: 50%; bottom: 2.2vh; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: .8vw; padding: .7vh .9vw; border-radius: 999px; background: rgba(17,31,47,.94); border: 1px solid rgba(146,237,212,.3); color: #eef5fc; font-size: 15px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity .25s ease; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  body.hovering #hoverBar, #hoverBar:focus-within { opacity: 1; pointer-events: auto; }
+  #hoverBar .hstate { font-weight: 700; color: #92edd4; padding: 0 .6rem; }
+  #hoverBar button { font: inherit; font-weight: 600; color: #eef5fc; background: #16283b; border: 1px solid #223447; border-radius: 999px; padding: .5rem .95rem; cursor: pointer; display: inline-flex; align-items: center; gap: .4rem; }
+  #hoverBar button:hover, #hoverBar button:focus-visible { border-color: #92edd4; color: #92edd4; outline: none; }
+  #hoverBar button svg { width: 18px; height: 18px; position: static; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  [hidden] { display: none !important; }
   @media (max-aspect-ratio: 1/1) {
     #now, #now.four { flex-wrap: wrap; justify-content: flex-start; gap: 3vh 8vw; --big: 24vw; }
     #mover { display: none; } #say { max-width: none; }
@@ -81,7 +99,7 @@
 <div id="map"></div>
 <main>
   <section id="lift"><div><h1 id="move"></h1><b id="goal"></b><p id="what"></p><p id="cue"></p></div><svg id="fig" aria-hidden="true"></svg></section>
-  <section id="ride"><div><div id="kind"></div><div id="road"></div></div><div id="say" role="status"></div><div id="three"></div><svg id="mover" viewBox="30 8 150 182" aria-hidden="true"></svg></section>
+  <section id="ride"><div><div id="kindRow"><span id="stateIcon" aria-hidden="true"></span><div id="kind"></div></div><div id="road"></div></div><div id="say" role="status"></div><div id="three"></div><svg id="mover" viewBox="30 8 150 182" aria-hidden="true"></svg></section>
   <h1 id="title"></h1>
   <div id="now"></div>
   <div id="totals"></div>
@@ -90,12 +108,47 @@
 <svg id="ridge" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ahead"></path><path id="hill"></path></svg>
 <div id="tip"></div>
 <div id="credit">Route © OpenStreetMap contributors. Photos: USGS. Elevation: Terrain Tiles on AWS.</div>
+<div id="modeBadge" hidden></div>
+<div id="offlineBanner" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.5A15 15 0 0122 8.5M5.5 12.5a10 10 0 0113 0M9 16.5a5 5 0 016 0"/><path d="M3 3l18 18"/></svg><div><b>Offline · Reconnecting</b><span>Check that the Mac is on.</span></div></div>
+<div id="hoverBar" aria-label="Workout display controls"><span class="hstate" id="hoverState"></span><button type="button" id="tvDevices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Devices</button><button type="button" id="tvFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Fullscreen</button></div>
 <script src="/figure.js"></script>
 <script src="/rider.js"></script>
 <script src="/route.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const phoneHost = false;
 let metric = false, failures = 0, version = null;
+
+const S_ICON = {
+  rec: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle class="dotc" cx="12" cy="12" r="4"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>',
+  off: '<svg viewBox="0 0 24 24"><path d="M2 8.5A15 15 0 0122 8.5M5.5 12.5a10 10 0 0113 0"/><path d="M3 3l18 18"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'
+};
+let currentState = { cls: "", label: "", icon: "play" };
+function setState(cls, label, icon) {
+  currentState = { cls, label, icon };
+  const b = $("modeBadge");
+  b.className = cls; b.innerHTML = S_ICON[icon] + "";
+  b.append(document.createTextNode(label));
+  b.hidden = !label || failures >= 4;
+  $("hoverState").textContent = label || "Idle";
+  $("stateIcon").innerHTML = S_ICON[icon] || "";
+}
+let hoverTimer = 0;
+function poke() {
+  document.body.classList.add("hovering");
+  clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(() => document.body.classList.remove("hovering"), 2500);
+}
+for (const ev of ["pointermove", "mousemove", "touchstart"]) window.addEventListener(ev, poke, { passive: true });
+$("hoverBar").addEventListener("pointerleave", poke);
+if (phoneHost || !["localhost", "127.0.0.1"].includes(location.hostname)) $("tvDevices").hidden = true;
+$("tvDevices").onclick = () => { location.href = "/devices"; };
+$("tvFull").onclick = () => {
+  if (document.fullscreenElement) (document.exitFullscreen ? document.exitFullscreen() : Promise.resolve()).catch(() => {});
+  else (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : Promise.resolve()).catch(() => {});
+};
 
 const clock = s => {
   s = Math.round(s);
@@ -157,6 +210,7 @@ function showLive(w) {
   // Many TVs can't draw 3D. They show the figure instead, and so does every screen until the map is ready.
   document.body.className = `${w.kind} live${r ? " route" : ""}${r && ["ok", "tile-error"].includes(Route.status) ? " map" : ""}`;
   const n = w.now, paused = has(w.saves_in);
+  setState(paused ? "" : "rec", paused ? "Paused" : "Recording", paused ? "pause" : "rec");
   $("kind").textContent = r ? `${w.kind === "bike" ? "Riding" : "Walking"} ${trail(r)}` :
     {bike:"Bike ride", treadmill:"Treadmill walk", rower:"Rowing", elliptical:"Elliptical"}[w.kind];
   $("road").textContent = r ? ahead(r) : "";
@@ -203,6 +257,7 @@ function drawRoute(r) {
 
 function showStrength(s) {
   document.body.className = "strength";
+  setState("rec", "Strength", "rec");
   $("now").replaceChildren(); $("totals").replaceChildren(); $("title").textContent = $("note").textContent = "";
   const e = s.exercise;
   $("fig").style.visibility = e ? "" : "hidden";
@@ -217,6 +272,7 @@ function showStrength(s) {
 
 function showRest(w, week, coach) {
   document.body.className = `${w ? w.kind : "bike"} rest`;
+  setState("", "", "play");
   $("now").replaceChildren();
   $("title").textContent = coach || "Start moving to record";
   if (!w) { $("totals").replaceChildren(); $("note").textContent = ""; drawRidge([], "bike"); return; }
@@ -240,8 +296,20 @@ async function tick() {
     if (!s.live) Mover.hide();
     stayAwake(!!(s.live || s.strength));
     failures = 0;
+    $("offlineBanner").hidden = true;
+    $("modeBadge").hidden = !currentState.label;
+    if (currentState.icon) $("stateIcon").innerHTML = S_ICON[currentState.icon] || "";
   } catch {
-    if (++failures >= 4) $("note").textContent = "Lost connection to the tracker. Check that the Mac is on.";
+    if (++failures >= 4) {
+      $("note").textContent = "Lost connection to the tracker. Check that the Mac is on.";
+      $("offlineBanner").hidden = false;
+      $("modeBadge").innerHTML = S_ICON.off + "";
+      $("modeBadge").append(document.createTextNode("Offline"));
+      $("modeBadge").hidden = false;
+      $("modeBadge").className = "";
+      $("stateIcon").innerHTML = S_ICON.off;
+      $("hoverState").textContent = "Offline";
+    }
   }
   setTimeout(tick, 1000);
 }

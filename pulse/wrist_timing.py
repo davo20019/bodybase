@@ -140,7 +140,7 @@ def timing_quality(detail,session,excluded):
         best=max(best,quiet)
     accepted=[]
     reasons=Counter()
-    incomplete=not session['has_stop'] or session['missing_parts']
+    incomplete=not session['has_stop'] or session['missing_parts'] or session.get('interrupted',False)
     for t,result,reason in detail.get('opticalTiming',[]):
         if incomplete:reasons['incomplete']+=1
         elif any(x<t+60000 and y>t for x,y in excluded):reasons['awake or off wrist']+=1

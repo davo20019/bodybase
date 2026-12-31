@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "polar_h10",
+  "name": "Polar H10",
+  "profile": "polar_h10",
+  "service": "fb005c80-02e7-f387-1cad-8acd2d8df0c8",
+  "characteristic": "fb005c82-02e7-f387-1cad-8acd2d8df0c8",
+  "aliases": [
+    "ECG",
+    "PMD"
+  ]
+}

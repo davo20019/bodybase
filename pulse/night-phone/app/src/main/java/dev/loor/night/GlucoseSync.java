@@ -24,6 +24,9 @@ final class GlucoseSync {
     static boolean owns(Context c, File file){return root(c).equals(file.getParentFile());}
 
     static void enqueue(Context context,Glucose reading,Consumer<String> callback){
+        enqueue(context,reading,UUID.randomUUID().toString(),0,callback);
+    }
+    static void enqueue(Context context,Glucose reading,String entry,int revision,Consumer<String> callback){
         Context c=context.getApplicationContext();
         writer.execute(()->{
             String id=UUID.randomUUID()+".json";
@@ -34,7 +37,10 @@ final class GlucoseSync {
                 if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
                 tmp=File.createTempFile("entry-",".tmp",dir);
                 try(FileOutputStream stream=new FileOutputStream(tmp)){
-                    stream.write(reading.json().getBytes(StandardCharsets.UTF_8));
+                    String text=reading.json();
+                    if(PhoneHost.LOCAL)text=new org.json.JSONObject(text).put("kind","glucose-v2")
+                        .put("id",entry).put("revision",revision).toString();
+                    stream.write(text.getBytes(StandardCharsets.UTF_8));
                     stream.getFD().sync();
                 }
                 synchronized(GlucoseSync.class){
@@ -43,7 +49,7 @@ final class GlucoseSync {
                 }
                 ok=true;
                 Latest.note(c,"glucose",reading.at,Integer.toString(reading.value));
-            }catch(IOException ignored){
+            }catch(IOException|org.json.JSONException ignored){
                 // Never print a reading or include it in an error message.
             }finally{if(tmp!=null)tmp.delete();}
             String result=ok?id:null;

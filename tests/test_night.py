@@ -45,3 +45,47 @@ def test_missing_sources_are_not_zeros(tmp_path, monkeypatch):
     part(tmp_path / "sessions", 0, [f"{t * 1_000_000_000} 0 3 60.0" for t in range(4000)])
     [n] = night.nights(base=tmp_path / "sessions")
     assert n["snoring_minutes"] is None and "oxygen_lowest" not in n and "possible snoring: no data" in night.text([n])
+
+
+def test_samsung_intervals_survive_sparse_points_and_late_sync(tmp_path, monkeypatch):
+    monkeypatch.setenv("BODYREADOUT_HOME", str(tmp_path / "home"))
+    t = T0 * 1000
+    part(tmp_path / "sessions", 0, ["0 0 3 62", "4200000000000 -2 0 1"])
+    def write(path, records, kind):
+        dst = tmp_path / path
+        dst.parent.mkdir(exist_ok=True)
+        dst.write_text(json.dumps(dict(kind=kind, records=records)))
+    write("health/1-stage.json", [[t, "deep", t+3600000]], "stage")
+    write("oxygen/1.json", [[t, 95], [t+3800000, 87]], "oxygen-v1")
+    write("oxygen/2-spot.json", [[t+100, 88]], "watch-spot-v1")
+    base = tmp_path / "sessions"
+    first = night.report(ID, base)
+    assert first["oxygen_summary"]["intervals"]["average_pct"] is None
+    rows = [[t, t+600000, 98, 91, 99], [t+1200000, t+3000000, 94, 90, 97]]
+    for prefix in ("1", "2"):
+        write(f"health/{prefix}-oxygen-series.json", rows, "oxygen-series-v1")
+    n = night.report(ID, base)
+    ox = n["oxygen_summary"]
+    assert ox["individual"]["count"] == 0 and ox["individual"]["possible_summary_count"] == 1
+    assert "oxygen_drops_below_90" not in n and "oxygen_lowest" not in n
+    i = ox["intervals"]
+    assert (i["count"], i["average_pct"], i["minimum_pct"], i["maximum_pct"]) == (2, 95, 90, 99)
+    assert (i["covered_min"], i["gap_min"], i["gap_count"], i["longest_gap_min"]) == (40, 20, 2, 10)
+    assert i["coverage_pct"] == 66.67
+    rendered = night.text([n | {"morning_notes": {}}])
+    assert "Samsung intervals" in rendered and "hide brief dips" in rendered
+    assert "40.0 of 60.0 min" in rendered
+
+
+def test_interval_coverage_boundaries_and_overlaps():
+    from pulse_insights.oxygen_summary import summarize
+    minute = 60000
+    rows = [[a*minute, b*minute, v, None, None] for a,b,v in [
+        (0, 3, 88), (4, 7, 97), (6, 8, 96), (9, 12, 90)]]
+    summary, samples = summarize(minute, 10*minute, [], {minute: 96, 2*minute: 98}, rows)
+    i = summary["intervals"]
+    assert (i["covered_min"], i["gap_min"], i["whole_count"]) == (7, 2, 2)
+    assert i["overlapping"] and i["average_pct"] is None
+    assert i["minimum_pct"] is None and i["maximum_pct"] is None
+    assert summary["individual"]["average_pct"] == 97 and len(samples) == 2
+    assert summary["individual"]["sampled_minutes"] == 2

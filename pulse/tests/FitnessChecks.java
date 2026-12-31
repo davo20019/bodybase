@@ -41,20 +41,29 @@ public class FitnessChecks {
         assert cross.rate==110&&cross.moving("elliptical");
         var dir=Files.createTempDirectory("portable");
         var journal=new GymLog(dir.toFile(),"bike");
+        s.pulse=123;
+        try{journal.append(t,s,"Polar H10 SIMULATED");throw new AssertionError();}
+        catch(java.io.IOException expected){}
         for(int i=0;i<30;i++){
-            journal.append(t+1000*i,s);
-            journal.append(t+1000*i+1,s);
+            journal.append(t+1000*i,s,i<12?"polar_h10":"watch");
+            journal.append(t+1000*i+1,s,"machine");
         }
         assert GymLog.pending(dir.toFile()).length==0;
         assert journal.finish();
         var record=GymLog.pending(dir.toFile())[0].toPath();
         String text=Files.readString(record);
         assert text.contains("portable-workout-v1")&&text.contains(s.row(t))&&!text.contains(s.row(t+1));
+        assert text.endsWith("\"heart_rate_sources\":[["+t+",\"polar_h10\"],["+(t+12000)+",\"watch\"]]}");
+        assert !text.contains("SIMULATED");
         if(args.length==1)Files.copy(record,Path.of(args[0]));
         Files.delete(record);
         Files.writeString(dir.resolve("test.part"),text.substring(0,text.indexOf("[[")+1)+"\n"+s.row(t)+"\n[1,");
         GymLog.recover(dir.toFile());
         assert Files.readString(dir.resolve("test.json")).endsWith(s.row(t)+"]}");
+        Files.delete(dir.resolve("test.json"));
+        Files.writeString(dir.resolve("test.part"),text.substring(0,text.indexOf("[[")+1)+"\nwatch\t"+s.row(t)+"\nnone\t[1,");
+        GymLog.recover(dir.toFile());
+        assert Files.readString(dir.resolve("test.json")).endsWith("\"heart_rate_sources\":[["+t+",\"watch\"]]}");
         Files.delete(dir.resolve("test.json"));
         Files.delete(dir);
     }

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "air11",
+  "name": "ResMed Air11",
+  "profile": "air11",
+  "service": "fd56",
+  "characteristic": "a6220003-35f1-4b20-afae-cb089d2044aa",
+  "prefixes": [
+    "resmed",
+    "airsense 11",
+    "aircurve 11"
+  ],
+  "aliases": [
+    "CPAP",
+    "ResMed AirSense 11",
+    "ResMed AirCurve 11"
+  ]
+}

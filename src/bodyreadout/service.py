@@ -51,6 +51,11 @@ class Service:
     def sync_devices(self):
         """Keep unchanged monitors and their sessions running, including during a rename."""
         enabled = {key: d for key, d in self.manager.devices.items() if d.enabled}
+        # A confirmed migration retires this profile's equipment monitors. The dedicated
+        # recorder uses a separate database and an explicit subset of the device registry.
+        if self.db_path.name == "workouts.db" and (self.db_path.parent / "phone-link" / "adopted").is_file():
+            enabled = {}
+            self.manager.error = "History moved to the phone. Use the computer link for assigned machines."
         for key in self.tracking.keys() - enabled.keys():
             m = self.tracking.pop(key)
             m.retired = True
@@ -184,6 +189,9 @@ class Service:
 
     async def _ticks(self):
         while True:
+            if (self.monitors and not any(s.active for s in self.sessions.values())
+                    and (self.db_path.parent / "phone-link" / "adopted").is_file()):
+                self.sync_devices()
             for s in self.sessions.values():
                 if self.is_paused():
                     s.close()

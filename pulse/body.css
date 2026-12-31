@@ -6,6 +6,7 @@
 #derived strong{color:#c5c6ff}
 #bodyForm{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
 #bodyForm .row{grid-column:1/-1}
+#bodyAgeHint{display:block;margin-top:7px}
 #composition #bodyNotice:empty,#composition .bodyTiles:empty{display:none}
 #bodyPlot svg{width:100%;height:auto;display:block;margin:16px 0 6px;overflow:visible}
 #bodyPlot text{fill:var(--soft);font-size:12px}

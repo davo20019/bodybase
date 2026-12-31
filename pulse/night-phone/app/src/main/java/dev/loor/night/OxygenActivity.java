@@ -3,81 +3,72 @@ package dev.loor.night;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
-import dev.loor.night.OxygenReader.Point;
-
 import android.os.*;
+import android.text.SpannableString;
+import android.text.style.ImageSpan;
 import android.view.*;
 import android.widget.*;
-import static dev.loor.night.NightUi.*;
-import org.json.*;
-import java.nio.charset.StandardCharsets;
+import dev.loor.night.OxygenReader.Point;
+import java.math.BigDecimal;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import static dev.loor.night.NightUi.*;
 
 @android.annotation.TargetApi(34)
 public final class OxygenActivity extends Activity {
     private static final String READ=OxygenReader.READ;
     private final ZoneId zone=ZoneId.systemDefault();
-    private final DateTimeFormatter fmt=DateTimeFormatter.ofPattern("MMM d · HH:mm:ss.SSS xxx",Locale.US).withZone(zone);
+    private final DateTimeFormatter fmt=DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(),"MMMd jmm"),Locale.getDefault()).withZone(zone);
     private final ArrayList<Point> rows=new ArrayList<>();
     private LocalDate wake;
     private Instant from,to;
-    private TextView summary,range,outcome;
+    private TextView summary,range,outcome,statsTitle,statsBadge,statsDetail;
     private TextView select,preview,send;
     private NightUi u;
-    private BaseAdapter adapter;
-    private LinearLayout panel;
-    private int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
-    private TextView button(String title,int icon,boolean solid){
-        TextView b=u.button(title,solid);
+    private LinearLayout panel,statsCard,listGroup;
+    private TextView button(String title,int iconRes,boolean primary){
+        TextView b=u.button(title,iconRes,primary);
         panel.addView(b,u.full(12));return b;
     }
+    private void styleIconButton(TextView b,String title,int iconRes,boolean primary){
+        int color=primary?ON_ACCENT:ACCENT;
+        b.setTextColor(color);b.setTextSize(primary?18:BODY);b.setMinHeight(u.dp(primary?54:50));
+        if(primary)u.ripple(b,ACCENT,16,ON_ACCENT);
+        else u.rippleCard(b,CARD,16,EDGE,Math.max(1,u.dp(3)/2),ACCENT);
+        SpannableString label=new SpannableString("   "+title);
+        label.setSpan(new ImageSpan(u.icon(iconRes,color,20),ImageSpan.ALIGN_CENTER),0,1,0);
+        b.setText(label);b.setContentDescription(title);
+    }
+    private static String pct(double v){return BigDecimal.valueOf(v).stripTrailingZeros().toPlainString();}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         u=new NightUi(this);LinearLayout root=u.stack(false);u.insets(root);
-        LinearLayout title=u.stack(true);
-        var back=u.image(R.drawable.ic_back,ACCENT,24);
-        u.pad(back,12,12);u.ripple(back,0,22);
-        back.setContentDescription("Back");back.setOnClickListener(v->finish());
-        title.addView(back,u.size(dp(48),dp(48)));
-        title.addView(u.text("Blood oxygen",21,INK,true));u.pad(title,6,4);
-        root.addView(title,u.full(0));
-        panel=u.stack(false);panel.setPadding(dp(20),0,dp(20),dp(12));
-        ScrollView sc=new ScrollView(this);sc.addView(panel);
+        u.topBar(root,"Blood oxygen",null,null);
+        panel=u.stack(false);panel.setPadding(u.dp(20),u.dp(12),u.dp(20),u.dp(16));
+        ScrollView sc=new ScrollView(this);sc.setVerticalScrollBarEnabled(false);sc.addView(panel);
         root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-        u.heading(panel,"Health Connect",false);
-        u.note(panel,"Preview Samsung Health readings before sending them to your Mac.",5);
         select=button("",R.drawable.ic_clock,false);
         range=u.note(panel,"",10);
         preview=button("Preview readings",R.drawable.ic_oxygen,true);
         summary=u.note(panel,"",16);
         summary.setTextColor(INK);
-        ListView list=new ListView(this);
-        list.setAdapter(adapter=new BaseAdapter(){
-            public int getCount(){return rows.size();}
-            public Object getItem(int i){return rows.get(i);}
-            public long getItemId(int i){return i;}
-            public View getView(int i,View recycled,ViewGroup parent){
-                TextView v=recycled==null?new TextView(OxygenActivity.this):(TextView)recycled;
-                Point r=rows.get(i);v.setTextSize(NightUi.SMALL);v.setTextColor(INK);v.setTypeface(u.face(false));
-                v.setPadding(0,dp(11),0,dp(11));
-                v.setText(fmt.format(Instant.ofEpochMilli(r.ms))+"    "+java.math.BigDecimal.valueOf(r.pct).stripTrailingZeros().toPlainString()+"%");
-                return v;
-            }
-        });
-        list.setBackground(u.round(CARD,16));list.setClipToOutline(true);list.setNestedScrollingEnabled(true);
-        list.setVisibility(View.GONE);list.setPadding(dp(14),0,dp(14),0);
-        var lp=u.size(-1,dp(240));lp.topMargin=dp(14);panel.addView(list,lp);
-        adapter.registerDataSetObserver(new android.database.DataSetObserver(){
-            @Override public void onChanged(){
-                list.setVisibility(rows.isEmpty()?View.GONE:View.VISIBLE);
-                lp.height=dp(Math.min(6,rows.size())*52);list.requestLayout();
-            }
-        });
-        outcome=u.note(panel,"",10);
-        send=button("Send readings to Mac",R.drawable.ic_laptop,true);
+
+        statsCard=u.group(panel,14);u.pad(statsCard,16,14);statsCard.setVisibility(View.GONE);
+        var head=u.stack(true);
+        statsTitle=u.text("",BODY,INK,true);
+        head.addView(statsTitle,new LinearLayout.LayoutParams(0,-2,1));
+        statsBadge=u.badge("",ACCENT);
+        var blp=u.size(-2,-2);blp.leftMargin=u.dp(8);
+        head.addView(statsBadge,blp);
+        statsCard.addView(head,u.full(0));
+        statsDetail=u.note(statsCard,"",6);
+
+        listGroup=u.group(panel,12);listGroup.setVisibility(View.GONE);
+
+        outcome=u.note(panel,"",12);
+        send=button((PhoneHost.LOCAL?"Import readings":"Send readings to Mac"),PhoneHost.LOCAL?R.drawable.ic_phone:R.drawable.ic_laptop,true);
         setContentView(root);
         LocalDate now=LocalDate.now(zone);
         choose(now);
@@ -90,25 +81,30 @@ public final class OxygenActivity extends Activity {
     }
     private void choose(LocalDate day){
         wake=day;reset();
-        select.setText("Wake date   ·   "+day.format(DateTimeFormatter.ofPattern("MMM d, yyyy",Locale.US)));
+        styleIconButton(select,"Wake date · "+day.format(DateTimeFormatter.ofPattern("MMM d, yyyy",Locale.US)),R.drawable.ic_clock,false);
         from=day.minusDays(1).atTime(18,0).atZone(zone).toInstant();
         to=day.atTime(12,0).atZone(zone).toInstant();
         if(to.isAfter(Instant.now()))to=Instant.now();
-        range.setText(DateTimeFormatter.ofPattern("MMM d HH:mm").withZone(zone).format(from)+" – "+
-            DateTimeFormatter.ofPattern("MMM d HH:mm").withZone(zone).format(to)+"  ·  "+zone);
+        range.setText(fmt.format(from)+" – "+
+            fmt.format(to));
         preview.setEnabled(from.isBefore(to));
-        summary.setText(from.isBefore(to)?(OxygenJob.enabled(this)?"Automatic sync is enabled. Preview any night below.":"Check the time and percentage of every shared reading. Nothing is sent during preview."):"Choose a night that has already started.");
+        summary.setVisibility(View.VISIBLE);
+        summary.setText(from.isBefore(to)?(PhoneHost.LOCAL?"":"Nothing is sent until you tap Send."):"Choose a night that has already started.");
     }
     private void reset(){
-        rows.clear();adapter.notifyDataSetChanged();
+        rows.clear();
+        statsCard.setVisibility(View.GONE);
+        listGroup.removeAllViews();listGroup.setVisibility(View.GONE);
+        summary.setVisibility(View.VISIBLE);
         outcome.setText("");send.setVisibility(View.GONE);
+        styleIconButton(preview,"Preview readings",R.drawable.ic_oxygen,true);
     }
     boolean allowed(){return checkSelfPermission(READ)==PackageManager.PERMISSION_GRANTED;}
     @Override public void onRequestPermissionsResult(int request,String[] p,int[] g){
         super.onRequestPermissionsResult(request,p,g);
         if(request!=11)return;
         if(allowed())read();
-        else summary.setText("Oxygen access is off. In Health Connect → App permissions, allow BodyReadout to read oxygen saturation.");
+        else summary.setText("Allow BodyReadout to read oxygen saturation in Health Connect.");
     }
     private void busy(boolean value){
         preview.setEnabled(!value);select.setEnabled(!value);send.setEnabled(!value);
@@ -124,35 +120,69 @@ public final class OxygenActivity extends Activity {
         }).read();
     }
     private void failed(){
-        reset();busy(false);summary.setText("Could not read Health Connect. Check access to oxygen saturation and try again. No readings sent.");
+        reset();busy(false);summary.setText("Couldn’t read Health Connect. Check its oxygen permission and try again.");
     }
     private void showReadings(){
         busy(false);
         rows.sort(Comparator.comparingLong(p->p.ms));
-        adapter.notifyDataSetChanged();
+        listGroup.removeAllViews();
         if(rows.isEmpty()){
-            summary.setText("No Samsung readings for this night. Check the date in Samsung Health and open Settings → Samsung sharing. A graph may stay in Samsung Health.");
+            statsCard.setVisibility(View.GONE);
+            listGroup.setVisibility(View.GONE);
+            summary.setVisibility(View.VISIBLE);
+            summary.setText("No readings for this night");
             return;
         }
+        double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
+        for(Point r:rows){min=Math.min(min,r.pct);max=Math.max(max,r.pct);}
         long distinct=rows.stream().mapToLong(p->p.ms).distinct().count();
-        summary.setText(rows.size()+" readings · "+distinct+" distinct times"+(distinct==1?
-            "\nOne time point cannot establish an overnight trend or a nightly average.":"\nShared points only. Gaps are left blank."));
+        summary.setVisibility(View.GONE);
+        statsCard.setVisibility(View.VISIBLE);
+        u.set(statsTitle,rows.size()+(rows.size()==1?" reading":" readings"));
+        String span=min==max?pct(min)+"%":pct(min)+"–"+pct(max)+"%";
+        u.styleBadge(statsBadge,span,ACCENT);
+        u.set(statsDetail,distinct==1?"All at one time":"");statsDetail.setVisibility(statsDetail.length()==0?View.GONE:View.VISIBLE);
+
+        listGroup.setVisibility(View.VISIBLE);
+        for(int i=0;i<rows.size();i++){
+            if(i>0)u.divider(listGroup,16);
+            Point r=rows.get(i);
+            var row=u.stack(true);u.pad(row,16,12);
+            var ts=u.text(fmt.format(Instant.ofEpochMilli(r.ms)),SMALL,SOFT,false);
+            row.addView(ts,new LinearLayout.LayoutParams(0,-2,1));
+            var val=u.text(pct(r.pct)+"%",BODY,INK,true);
+            var vlp=u.size(-2,-2);vlp.leftMargin=u.dp(12);
+            row.addView(val,vlp);
+            listGroup.addView(row,u.full(0));
+        }
+
+        styleIconButton(preview,"Preview readings",R.drawable.ic_oxygen,false);
         boolean paired=getSharedPreferences("mac",0).contains("token");
-        outcome.setText(paired?(OxygenJob.enabled(this)?"Recent nights sync automatically. You can also send this selection now.":"Preview only. Send these times and percentages to your paired Mac when ready."):"Pair with your Mac on the main screen, then reopen the preview to send.");
-        if(paired){send.setVisibility(View.VISIBLE);send.setText("Send "+rows.size()+" readings to Mac");}
+        int sendIcon=PhoneHost.LOCAL?R.drawable.ic_phone:R.drawable.ic_laptop;
+        if(PhoneHost.LOCAL){
+            outcome.setText("");
+            send.setVisibility(View.VISIBLE);
+            styleIconButton(send,"Import "+rows.size()+" readings",sendIcon,true);
+            return;
+        }
+        outcome.setText(paired?"":"Connect your Mac on Today to send.");
+        if(paired){
+            send.setVisibility(View.VISIBLE);
+            styleIconButton(send,"Send "+rows.size()+" readings to Mac",sendIcon,true);
+        }
     }
     private void upload(){
         if(rows.isEmpty()||!allowed()){failed();return;}
         busy(true);
         ArrayList<Point> snapshot=new ArrayList<>(rows);
-        outcome.setText("Sending over Wi-Fi…");
+        outcome.setText((PhoneHost.LOCAL?"Importing…":"Sending over Wi-Fi…"));
         new Thread(()->{
             try{
                 byte[] doc=OxygenReader.encode(from.toEpochMilli(),to.toEpochMilli(),snapshot);
                 if(!allowed())throw new SecurityException();
                 Push.sendPreview(this,doc);
-                runOnUiThread(()->{busy(false);send.setVisibility(View.GONE);outcome.setText("Mac saved "+snapshot.size()+" readings. Refresh Night Review.");});
-            }catch(Exception e){runOnUiThread(()->{busy(false);outcome.setText("No confirmation. Check home Wi-Fi and the Mac receiver, then retry.");});}
+                runOnUiThread(()->{busy(false);send.setVisibility(View.GONE);outcome.setText((PhoneHost.LOCAL?"Saved ":"Mac saved ")+snapshot.size()+" readings");});
+            }catch(Exception e){runOnUiThread(()->{busy(false);outcome.setText((PhoneHost.LOCAL?"Couldn’t save. Check free space and try again.":"Your Mac didn’t confirm. Check Wi-Fi and try again."));});}
         }).start();
     }
 }

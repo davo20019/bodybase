@@ -21,19 +21,19 @@ public final class OxygenJob extends JobService {
     static boolean allowed(Context c,String permission){return c.checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED;}
     static boolean ready(Context c){
         return enabled(c)&&allowed(c,OxygenReader.READ)&&allowed(c,OxygenReader.BACKGROUND)
-            &&c.getSharedPreferences("mac",0).contains("token");
+            &&(PhoneHost.LOCAL||c.getSharedPreferences("mac",0).contains("token"));
     }
     private static JobInfo.Builder spec(Context c,int id){
         NetworkRequest wifi=new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build();
-        return new JobInfo.Builder(id,new ComponentName(c,OxygenJob.class)).setRequiredNetwork(wifi);
+        return new JobInfo.Builder(id,new ComponentName(c,OxygenJob.class)).setRequiredNetwork(PhoneHost.LOCAL?null:wifi);
     }
     static boolean enable(Context c){
         JobScheduler scheduler=c.getSystemService(JobScheduler.class);
-        if(!allowed(c,OxygenReader.READ)||!allowed(c,OxygenReader.BACKGROUND)||!c.getSharedPreferences("mac",0).contains("token"))return false;
+        if(!allowed(c,OxygenReader.READ)||!allowed(c,OxygenReader.BACKGROUND)||!(PhoneHost.LOCAL||c.getSharedPreferences("mac",0).contains("token")))return false;
         try{
             if(scheduler.schedule(spec(c,REGULAR).setPersisted(true).setPeriodic(3600000L).build())!=JobScheduler.RESULT_SUCCESS)return false;
             prefs(c).edit().putBoolean("enabled",true).putString("first",SyncWindow.completed(ZonedDateTime.now()).toString())
-                .putString("state","Waiting for Wi-Fi").apply();
+                .putString("state",(PhoneHost.LOCAL?"Waiting for local import":"Waiting for Wi-Fi")).apply();
             request(c);
             return true;
         }catch(RuntimeException e){disable(c);return false;}
@@ -52,7 +52,7 @@ public final class OxygenJob extends JobService {
     static String status(Context c){
         if(!enabled(c))return "Read only · Automatic sync off";
         if(!ready(c))return "Sync paused · Check Health Connect permissions";
-        return prefs(c).getString("state","Waiting for Wi-Fi");
+        return prefs(c).getString("state",(PhoneHost.LOCAL?"Waiting for local import":"Waiting for Wi-Fi"));
     }
     @Override public boolean onStartJob(JobParameters params){
         if(!ready(this))return false;
@@ -97,7 +97,7 @@ public final class OxygenJob extends JobService {
                 if(stopped)return; if(!ready(c)){next();return;}
                 worker.execute(()->{
                     int n=rows==null?-1:rows.size();
-                    String state=n<0?"Health Connect read failed":n==0?"No shared oxygen":"Mac saved "+n+" oxygen readings";
+                    String state=n<0?"Health Connect read failed":n==0?"No shared oxygen":(PhoneHost.LOCAL?"Saved on phone · ":"Mac saved ")+n+" oxygen readings";
                     if(n<0)failed=true;
                     try{
                         if(stopped)return; if(!ready(c)){getMainExecutor().execute(this::next);return;}
@@ -112,7 +112,7 @@ public final class OxygenJob extends JobService {
                         }
                         if(!stopped && ready(c))Push.sendPreview(c,new org.json.JSONObject().put("kind","oxygen-check")
                             .put("start",window.start).put("end",window.end).put("count",n).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                    }catch(Exception ex){failed=true;state=(n>0?n+" shared":state)+" · Check Mac connection";}
+                    }catch(Exception ex){failed=true;state=(n>0?n+" shared":state)+(PhoneHost.LOCAL?" · Check local storage":" · Check Mac connection");}
                     for(SamsungSeries source:SamsungSeries.values())if(!stopped && ready(c) && source.enabled(c)){
                         try{
                             String info=source.read(c,window,true);
@@ -152,12 +152,12 @@ public final class OxygenJob extends JobService {
                                 .toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                         }
                         if(latest&&i==2&&!stopped&&Extras.active(c,i)){
-                            String state=rows==null?"Read failed":rows.length()==0?"No Samsung readings shared":rows.length()+" readings saved on Mac";
+                            String state=rows==null?"Read failed":rows.length()==0?"No Samsung readings shared":rows.length()+(PhoneHost.LOCAL?" readings saved on phone":" readings saved on Mac");
                             settings.edit().putString("rrState",state).apply();
                         }
                     }catch(Exception ex){
                         failed=true;
-                        if(latest&&i==2&&!stopped)settings.edit().putString("rrState","Retrying Mac connection").apply();
+                        if(latest&&i==2&&!stopped)settings.edit().putString("rrState",(PhoneHost.LOCAL?"Retrying import":"Retrying Mac connection")).apply();
                     }
                     getMainExecutor().execute(()->extra(w,i+1));
                 });

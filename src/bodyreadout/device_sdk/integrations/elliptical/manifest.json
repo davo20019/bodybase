@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "elliptical",
+  "name": "Elliptical",
+  "profile": "elliptical",
+  "service": "1826",
+  "characteristic": "2ace",
+  "aliases": [
+    "FTMS",
+    "Cross trainer"
+  ]
+}

@@ -1,6 +1,7 @@
 """Run every standalone JVM check against the assembled apps, using synthetic inputs."""
 from pathlib import Path
 import os
+import hmac
 import re
 import struct
 import subprocess
@@ -25,14 +26,24 @@ def check(folder):
         apk, = (build/'outputs/apk/release').glob('*-unsigned.apk')
         with zipfile.ZipFile(apk) as z:
             for name in z.namelist():
+                # ML Kit brings in AndroidX startup profiles. Accept only Gradle's compiled output.
+                if project == 'night-phone/app' and name in ('assets/dexopt/baseline.prof', 'assets/dexopt/baseline.profm'):
+                    kind = 'binary_art_profile_metadata' if name.endswith('.profm') else 'binary_art_profile'
+                    profile = build/'intermediates'/kind/'release/compileReleaseArtProfile'/Path(name).name
+                    if z.read(name) != profile.read_bytes():
+                        raise ValueError('Unexpected Android profile: '+name)
+                    continue
                 if name.startswith('assets/') and name not in (
-                    'assets/notices/flutter_roche_accu_chek_ble-MIT.txt','assets/notices/renpho-escs20m-MIT.txt'):
+                    'assets/notices/flutter_roche_accu_chek_ble-MIT.txt','assets/notices/renpho-escs20m-MIT.txt',
+                    'assets/notices/o2ring-s-protocol-MIT.txt'):
                     raise ValueError('Unexpected bundled asset: '+name)
     cp = os.pathsep.join(map(str,paths))
     tests = sorted((pulse/'tests').glob('*.java'))
     if not tests:
         raise RuntimeError('Missing JVM checks')
-    subprocess.run(['javac','-encoding','UTF-8','-cp',cp,'-d',folder,*tests],check=True)
+    # The camera activity is phone-host only, so compile its pure pose logic for the companion checks.
+    form = pulse/'night-phone/app/src/host/java/dev/loor/night/FormMotion.java'
+    subprocess.run(['javac','-encoding','UTF-8','-cp',cp,'-d',folder,form,*tests],check=True)
     _, cert, _ = host.prepare(folder, '10.0.0.5')
     token = 'a'*64
     (folder/'watch.token').write_text(token)
@@ -45,6 +56,11 @@ def check(folder):
         if src.stem in ('SmartNightChecks','ControlChecks'):
             action = 'wake' if src.stem=='SmartNightChecks' else 'start'
             args = [night_bridge.ticket(folder,action+'/'+'e'*32,stamp).decode().strip()]
+        if src.stem == 'EcgChecks':
+            args = [str(stamp)]
+            for path in ("cuff-v1/ecg","cuff-v1/test","investigate-v1/prepare","investigate-v1/finish","investigate-v1/cancel"):
+                payload = f"{path}/{'b'*32}/{stamp}"
+                args.append("workoutpulse://"+payload+"/"+hmac.digest(token.encode(),payload.encode(),"sha256").hex())
         if src.stem == 'WorkoutChecks':
             args = [workout_live.ticket(token,a,'e'*32,stamp) for a in ('start','stop')]
         if src.stem == 'SmartNightChecks':

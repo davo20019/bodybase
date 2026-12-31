@@ -1,4 +1,4 @@
-"""Private QN acquisition and on-demand Mac calculations. Never rewrite measured data."""
+"""Private QN acquisition and on-demand calculations. Never rewrite measured data."""
 from datetime import date, datetime
 import json
 import os
@@ -64,11 +64,31 @@ def store_scale(root,data):
     store_reading(root/'scale',data)
 
 
-def check_profile(p):
-    if (not isinstance(p,dict) or set(p)!={'height_cm','age','sex','athlete'}
+def age_on(birth,day):
+    # A February 29 birthday advances on March 1 in non-leap years.
+    return day.year-birth.year-((day.month,day.day)<(birth.month,birth.day))
+
+
+def profile_date(value):
+    if not isinstance(value,str):
+        raise ValueError
+    day=date.fromisoformat(value)
+    if value!=day.isoformat():
+        raise ValueError
+    return day
+
+
+def check_profile(p,*,legacy=False):
+    fields={'height_cm','sex','athlete'} | ({'age','as_of'} if legacy else {'date_of_birth'})
+    if (not isinstance(p,dict) or set(p)!=fields
             or type(p['height_cm']) not in (int,float) or not 100<=p['height_cm']<=250
-            or type(p['age']) is not int or not 18<=p['age']<=120
             or p['sex'] not in ('female','male') or type(p['athlete']) is not bool):
+        raise ValueError
+    if legacy:
+        profile_date(p['as_of'])
+        if type(p['age']) is not int or not 18<=p['age']<=120:
+            raise ValueError
+    elif not 18<=age_on(profile_date(p['date_of_birth']),date.today())<=120:
         raise ValueError
     return p
 
@@ -82,7 +102,7 @@ def save_profile(home,p):
     with tempfile.NamedTemporaryFile(dir=home,suffix='.tmp',delete=False) as f:
         tmp=Path(f.name)
         try:
-            f.write(json.dumps(dict(p,as_of=date.today().isoformat()),allow_nan=False).encode())
+            f.write(json.dumps(p,allow_nan=False).encode())
             f.flush()
             os.fsync(f.fileno())
             f.close()
@@ -97,9 +117,7 @@ def load_profile(home):
         return None
     try:
         p=json.loads(target.read_bytes())
-        if not isinstance(p,dict):return None
-        when=date.fromisoformat(p.pop('as_of'))
-        return dict(check_profile(p),as_of=when.isoformat())
+        return check_profile(p,legacy=isinstance(p,dict) and 'age' in p)
     except (ValueError,KeyError,TypeError,OSError):
         return None
 
@@ -111,10 +129,13 @@ def estimates(row,p):
     result={'bmi':round(kg/(h*h),1)}
     resistance=row.get('resistance_1') or row.get('resistance_2')
     if not resistance:return result
-    # Age was given in whole years. Approximate anniversaries without storing a birthday.
     day=datetime.fromtimestamp(row['at']/1000).date()
-    base=date.fromisoformat(p['as_of'])
-    age=p['age']+int((day-base).days/365.2425)
+    if 'date_of_birth' in p:
+        age=age_on(date.fromisoformat(p['date_of_birth']),day)
+    else:
+        # Retain previous estimates until the owner supplies a real birth date.
+        base=date.fromisoformat(p['as_of'])
+        age=p['age']+int((day-base).days/365.2425)
     if not 18<=age<=120:return result
     sex=Sex.Male if p['sex']=='male' else Sex.Female
     fat=calculate_body_fat(kg,h,age,sex,resistance,algorithm=4,athlete=p['athlete'])

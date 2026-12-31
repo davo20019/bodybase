@@ -55,9 +55,11 @@ final class MeterStore extends SQLiteOpenHelper {
         for(var e:completed.entries())Latest.note(app,"glucose",e.at(),Integer.toString(e.value()));
     }
 
+    private static final String UNSURE="unsure";
     record Item(long id,long at,int value,String mark) {
         byte[] payload(){
-            String when=mark==null?"null":"\""+mark+"\"";
+            // "Not sure" ends the question. The reading keeps no timing, as before it was asked.
+            String when=mark==null||mark.equals(UNSURE)?"null":"\""+mark+"\"";
             return ("{\"kind\":\"glucose-v1\",\"at\":"+at+",\"mg_dl\":"+value+
                 ",\"when\":"+when+",\"source\":\"Accu-Chek Guide\"}").getBytes(StandardCharsets.UTF_8);
         }
@@ -71,10 +73,13 @@ final class MeterStore extends SQLiteOpenHelper {
         return out;
     }
     boolean answer(long id,Glucose.Timing timing){
-        if(timing.wire==null)return false;
+        SQLiteDatabase db=getWritableDatabase();
+        // Already delivered without timing: nothing left to send, so only the question goes away.
+        if(timing==Glucose.Timing.UNSURE&&db.delete("inbox","id=? AND meal IS NULL AND dirty=0",new String[]{""+id})==1)
+            return false;
         ContentValues patch=new ContentValues();
-        patch.put("meal",timing.wire);patch.put("dirty",1);
-        return getWritableDatabase().update("inbox",patch,"id=? AND meal IS NULL",new String[]{""+id})==1;
+        patch.put("meal",timing==Glucose.Timing.UNSURE?UNSURE:timing.wire);patch.put("dirty",1);
+        return db.update("inbox",patch,"id=? AND meal IS NULL",new String[]{""+id})==1;
     }
     void acknowledge(Item sent){
         // The user can choose a meal while the initial null upload is in flight.

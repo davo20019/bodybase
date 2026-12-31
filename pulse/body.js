@@ -11,13 +11,30 @@ const BodyView=(()=>{
  const display=(r,k)=>Number.isFinite(r[k])?r[k].toFixed(metrics[k][2]):'—'
  const stamp=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})
  const picker=el('weighDate'), metric=el('bodyMetric'), note=el('bodyNotice'), editor=el('bodyEditor')
- let rows=[],profile=null,days=30,setup=false,revision=0
+ const birth=el('bodyBirthDate')
+ let rows=[],profile=null,model='',days=30,setup=false,revision=0
+ function ageOn(iso,day){
+  const [year,month,date]=iso.split('-').map(Number)
+  const m=day.getMonth()+1
+  return day.getFullYear()-year-Number(m<month||m===month&&day.getDate()<date)
+ }
+ function updateAge(){
+  const today=new Date()
+  const age=birth.value?ageOn(birth.value,today):null
+  const invalid=age!==null&&(age<18||age>120)
+  const limit='Estimates are available for ages 18–120.'
+  birth.setCustomValidity(invalid?limit:'')
+  el('bodyAgeHint').textContent=age===null||invalid?limit:'Age today · '+age+' years'
+ }
  function tiles(id,r,list){
   el(id).innerHTML=list.map(k=>'<div><small>'+metrics[k][0]+'</small><strong>'+display(r,k)+' <em>'+metrics[k][1]+'</em></strong></div>').join('')
  }
  function select(){
   const r=rows[Number(picker.value)]
   if(!r)return
+  const age=profile?.date_of_birth?ageOn(profile.date_of_birth,new Date(r.at)):null
+  el('bodyModel').textContent=profile?model+(profile.athlete?' · Athlete':' · Standard')+
+    (age===null||age<0?'':' · Age at weigh-in '+age):'Calculated locally'
   tiles('measured',r,keys.slice(0,3))
   tiles('derived',r,keys.slice(3).filter(k=>Number.isFinite(r[k])))
   el('bodyDevice').textContent=[r.protocol?'QN '+r.protocol:'',r.battery_pct!=null?'Battery reported '+r.battery_pct+'%':'',r.firmware?'Firmware '+r.firmware:''].filter(Boolean).join('  ·  ')
@@ -29,6 +46,7 @@ const BodyView=(()=>{
    'The scale did not return usable resistance. Weight was saved.'
   el('bodyExplain').textContent=!profile?'Choose Set up estimates to calculate body composition here. No account required.':
    !signal?'BMI uses height and weight. Other estimates require a usable resistance reading.':
+   age!==null&&(age<18||age>120)?'Only BMI is shown for weigh-ins outside ages 18–120.':
    r.fat_pct==null?'The formula returned an unusable result. Check your details.':
    'These numbers describe overlapping parts of the body. Water, muscle and bone are already included in fat-free mass.'
   for(const tr of el('bodyHistory').rows)tr.classList.toggle('selected',tr.dataset.index===picker.value)
@@ -72,10 +90,10 @@ const BodyView=(()=>{
  }
  function render(data){
   const old=rows[Number(picker.value)]?.at
-  rows=data.rows;profile=data.profile
+  rows=data.rows;profile=data.profile;model=data.model
   note.textContent=data.issues?'Some files could not be verified. Their affected fields are omitted.':''
+  if(profile&&!profile.date_of_birth)note.textContent+=' Age is approximate. Choose Edit details to add your date of birth.'
   el('bodySetup').textContent=profile?'Edit details':'Set up estimates'
-  el('bodyModel').textContent=profile?data.model+(profile.athlete?' · Athlete':' · Standard'):'Calculated locally'
   el('bodyResults').hidden=picker.hidden=!rows.length
   if(!rows.length){note.textContent+=' Waiting for your first accepted weigh-in.';return}
   picker.replaceChildren()
@@ -97,13 +115,18 @@ const BodyView=(()=>{
  }
  async function load(p){
   const rev=++revision
+  if(!rows.length&&p===undefined)note.textContent='Loading weigh-ins…'
   try{
    const response=p===undefined?await fetch('body-data'):await fetch('body-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
    if(!response.ok)throw Error()
    const data=await response.json()
    if(rev!==revision)return
    render(data)
-   if(p!==undefined)editor.hidden=true
+   if(p!==undefined){
+    editor.hidden=true
+    el('bodyForm').reset()
+    updateAge()
+   }
   }catch(e){note.textContent=p===undefined?'Could not open scale history. Reopen BodyReadout Dashboard.':'Could not save. Check the form and try again.'}
  }
  function open(){
@@ -119,19 +142,22 @@ const BodyView=(()=>{
     b.textContent=d+'d';b.value=d;b.onclick=()=>{days=d;plot()}
     el('bodySpan').append(b)
    }
+   birth.oninput=updateAge
    el('bodySetup').onclick=()=>{
     editor.hidden=!editor.hidden
     if(editor.hidden)return
     el('heightCm').value=profile?.height_cm??''
-    el('bodyAge').value=profile?.age??''
+    birth.value=profile?.date_of_birth??''
+    updateAge()
     el('bodySex').value=profile?.sex??''
     el('bodyMode').value=profile?.athlete?'athlete':'standard'
     el('forgetBody').hidden=!profile
-    el('heightCm').focus()
+    if(profile&&!profile.date_of_birth)birth.focus()
+    else el('heightCm').focus()
    }
    el('bodyForm').onsubmit=e=>{
     e.preventDefault()
-    load({height_cm:el('heightCm').valueAsNumber,age:el('bodyAge').valueAsNumber,sex:el('bodySex').value,athlete:el('bodyMode').value==='athlete'})
+    load({height_cm:el('heightCm').valueAsNumber,date_of_birth:birth.value,sex:el('bodySex').value,athlete:el('bodyMode').value==='athlete'})
    }
    el('forgetBody').onclick=()=>load(null)
    window.addEventListener('resize',()=>{if(!el('composition').hidden&&rows.length)plot()})

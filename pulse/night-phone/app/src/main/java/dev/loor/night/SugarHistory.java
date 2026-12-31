@@ -10,7 +10,7 @@ import org.json.*;
 /** Blood sugar history as the paired Mac worked it out. The last copy stays here, so it opens away from home too. */
 final class SugarHistory {
     record Before(String what,String name,long at,long from,int minutes){}
-    record Reading(long at,int value,String when,String says,List<Before> before){}
+    record Reading(long at,int value,String when,String says,List<Before> before,String id,int revision){}
     /** Oldest first. A usual range is there only once the Mac has enough readings of that kind. */
     record All(List<Reading> readings,Map<String,int[]> usual,Map<String,String> trend){}
 
@@ -25,7 +25,12 @@ final class SugarHistory {
         worker.execute(()->{
             boolean[] ok={false};
             try{
-                Push.connected(c,(socket,out)->{
+                if(PhoneHost.LOCAL){
+                    String line=PhoneHost.call(c,"history");
+                    read(line);
+                    prefs(c).edit().putString("json",line).apply();
+                    ok[0]=true;
+                }else Push.connected(c,(socket,out)->{
                     out.write("{\"history\":\"glucose\"}\n".getBytes(StandardCharsets.US_ASCII));out.flush();
                     String line=new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8)).readLine();
                     if(line==null)return;
@@ -48,7 +53,7 @@ final class SugarHistory {
                 var x=b.getJSONObject(j);
                 before.add(new Before(x.getString("what"),text(x,"name"),x.getLong("at"),x.optLong("from"),x.optInt("minutes")));
             }
-            readings.add(new Reading(o.getLong("at"),o.getInt("mg_dl"),text(o,"when"),o.getString("says"),before));
+            readings.add(new Reading(o.getLong("at"),o.getInt("mg_dl"),text(o,"when"),o.getString("says"),before,text(o,"id"),o.optInt("revision")));
         }
         var usual=new HashMap<String,int[]>();var trend=new HashMap<String,String>();
         var u=all.optJSONObject("usual");var t=all.optJSONObject("trend");

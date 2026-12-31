@@ -14,7 +14,7 @@ public final class RemoteWorkout extends Activity {
             if(cmd==null || !prefs.edit().putLong("lastWorkoutCommand",Long.parseLong(cmd[3])).commit())return;
             PulseService active=PulseService.active;
             if(cmd[1].equals("stop")){
-                if(active!=null && !active.night && cmd[2].equals(active.workoutId))active.stopSession();
+                if(active!=null && !active.night && cmd[2].equals(active.workoutId))active.workoutEnded();
                 return;
             }
             if(active!=null || DirectActivity.busy || !NightSchedule.allowed(this,NightSchedule.HEART)

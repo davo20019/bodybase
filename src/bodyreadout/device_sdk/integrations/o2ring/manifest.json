@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "o2ring",
+  "name": "O2Ring S",
+  "profile": "o2ring",
+  "service": "e8fb0001-a14b-98f9-831b-4e2941d01248",
+  "characteristic": "e8fb0003-a14b-98f9-831b-4e2941d01248",
+  "prefixes": [
+    "S8-AW",
+    "T8520",
+    "O2RING-S",
+    "O2RING S",
+    "O2RINGS"
+  ],
+  "aliases": [
+    "Wellue",
+    "OxyII",
+    "Wellue O2Ring S"
+  ]
+}

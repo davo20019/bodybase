@@ -76,5 +76,8 @@ def test_ai_tools_read_real_shapes(tmp_path, monkeypatch):
     assert {t.name for t in asyncio.run(ai.server.list_tools())} == {
         "training_summary", "list_workouts", "workout_minutes", "sleep_and_recovery",
         "pulse_nights", "pulse_trends", "workout_recovery",
-        "watch_recordings", "watch_minutes", "watch_raw", "compare_nights", "blood_pressure", "blood_sugar", "meal_glucose", "body_weight", "phone_use",
-        "live_workout", "show_on_workout_screen"}
+        "heartbeat_intervals", "pressure_readings", "snoring_events", "sleep_stages", "cardiac_event_context", "cuff_ring_comparison",
+        "watch_recordings", "watch_minutes", "watch_raw", "ring_recordings", "ring_raw", "compare_nights", "blood_pressure", "blood_sugar", "meal_glucose", "body_weight", "phone_use",
+        "investigate_cuff_event", "analyze_daily", "rhythm_events", "rhythm_trends", "rhythm_summary", "rhythm_correlations", "ecg_recordings",
+        "latest_blood_sugar", "latest_blood_pressure", "latest_body_weight", "arrival_status",
+        "workout_status", "live_workout", "show_on_workout_screen"}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "heart_rate",
+  "name": "Heart rate sensor",
+  "profile": "heart_rate",
+  "service": "180d",
+  "characteristic": "2a37",
+  "aliases": [
+    "HRS",
+    "Polar H10",
+    "RR"
+  ]
+}

@@ -79,10 +79,13 @@ const gap=x=>tm(x[0],true)+' – '+tm(x[1],true),duration=v=>{const s=Math.round
 const table=(heads,rows)=>'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
 const colors=['#84ebd0','#ffc784','#80c3ff','#bda6ff']
 $('heading').textContent='Morning of '+date(d.span).toLocaleDateString('en-US',{month:'long',day:'numeric'})
-$('dates').textContent=date(0).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+' · '+tm(0)+' – '+tm(d.span)+' · '+duration(d.span/1000)+' recorded'
+$('dates').textContent=date(0).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+' · '+tm(0)+' – '+tm(d.span)+' · '+duration(d.span/1000)+' recorded'+(d.interrupted?' · Interrupted':'')
 const markers=d.oxygenMarkers||[]
 const watchAvg=d.watchSummary?.oxygenAveragePct
 const series=d.series||[]
+const oxSummary=d.oxygen_summary, oxIntervals=oxSummary?.intervals, oxPoints=oxSummary?.individual
+const oxAverage=watchAvg??oxIntervals?.average_pct??oxPoints?.average_pct
+const oxSource=watchAvg!=null?'Samsung sleep average':oxIntervals?.average_pct!=null?'Interval average':'Sample average'
 function intervalAt(t){
  let l=0,h=series.length
  while(l<h){const i=(l+h)>>1;if(series[i][0]<=t)l=i+1;else h=i}
@@ -131,7 +134,7 @@ const oxSpan=Math.ceil(d.span/60000)
 const oxHint=series.length?series.length.toLocaleString()+" Samsung intervals":!d.oxygen.length&&markers.length?'Sleep starts only':d.oxygen.length?oxMinutes+' of '+oxSpan+' minutes with samples':
  !d.check?'Waiting for a Pixel check':d.check.count<0?'Health Connect read failed':
  d.check.count===0?'No readings shared by Samsung Health':'No readings in this recording'
-const stats=[['Typical pulse',val(d.hr,' bpm'),'Median outside marked awake time'],['Possible snoring',duration(d.snore),d.mic?d.episodes.length+' sound groups':'No usable microphone input'],['Blood oxygen',watchAvg!=null?watchAvg+'%':series.length?'Intervals':d.oxygen.length||(markers.length?'Limited':'No data'),watchAvg!=null?'Samsung sleep average · '+(series.length||d.oxygen.length?oxHint:markers.length?'Sleep starts only':'No timed values imported'):oxHint],['Watch battery',d.battery?d.battery[2]+'% / h':'Unknown',d.battery?d.battery[0]+'% → '+d.battery[1]+'% · target < 9% / h':'Needs an unplugged 2.3 session']]
+const stats=[['Typical pulse',val(d.hr,' bpm'),'Median outside marked awake time'],['Possible snoring',duration(d.snore),d.mic?d.episodes.length+' sound groups':'No usable microphone input'],['Blood oxygen',oxAverage!=null?oxAverage+'%':series.length?'Intervals':d.oxygen.length||(markers.length?'Limited':'No data'),oxAverage!=null?oxSource+' · '+oxHint:oxHint],['Watch battery',d.battery?d.battery[2]+'% / h':'Unknown',d.battery?d.battery[0]+'% → '+d.battery[1]+'% · target < 9% / h':'Needs an unplugged 2.3 session']]
 $('metrics').innerHTML=stats.map(([s,n,info],i)=>'<div style="--ink:'+colors[i]+'"><small>'+s+'</small><strong>'+n+'</strong><small>'+info+'</small></div>').join('')
 const g=$('graph'),N=d.minutes.length,track=['Pulse','Snoring','Oxygen','Motion'],u=[' bpm',' s','%',' m/s²']
 let current=0,lo=0,hi=N,zoomed=false,X,W
@@ -398,7 +401,7 @@ if(tq){
  if(tq.sdk&&tq.total&&!windows){
     status.push('Longest clean run within one report · '+tq.bestRun+' intervals. Short runs need 31 consecutive valid intervals spanning at least 30 seconds.')
  }
- if(tq.incomplete)status.push('Analysis is waiting for a complete recording.')
+ if(tq.incomplete)status.push(d.interrupted?'Timing analysis unavailable for an interrupted recording.':'Analysis is waiting for a complete recording.')
  if(tq.missingFlag)status.push(tq.missingFlag+' intervals had missing or mismatched quality flags.')
  if(runs.length)status.push('The table below shows '+runs.length+' short, uninterrupted segments separately. Their exact times within each batch are unknown.')
  $('timingStatus').textContent=status.join(' ')
@@ -634,7 +637,7 @@ if(series.length){
  $('summary').textContent+=' '+count+' of '+d.episodes.length+' groups have overlapping oxygen data. An interval covers more than one moment, so its value may differ from oxygen at the time of the sound.'
 }
 const list=(title,arr)=>arr.length?'<details><summary>'+title+' · '+arr.length+'</summary>'+arr.map(x=>'<p>'+gap(x)+'</p>').join('')+'</details>':''
-$('quality').innerHTML='<p>'+(d.final?'Stop received':'Stop pending')+' · '+d.parts+' missing watch files</p><p>'+duration(d.micSecs)+' of usable sound outside marked awake time. '+d.accelEmpty+' minutes without motion samples.</p>'+
+$('quality').innerHTML='<p>'+(d.interrupted?'Interrupted recording · Excluded from baseline and recovery':d.final?'Stop received':'Stop pending')+' · '+d.parts+' missing watch files</p><p>'+duration(d.micSecs)+' of usable sound outside marked awake time. '+d.accelEmpty+' minutes without motion samples.</p>'+
  '<p>'+d.coverage+'% of recording outside pulse gaps over 5 seconds.</p>'+list('Marked awake',d.awake)+list('Wrist contact lost',d.contact)+list('Pulse gaps over 5 s',d.pulseGaps)+list('Sound gaps over 5 s',d.micGaps)
 if(!d.phoneOnly)$('quality').innerHTML+='<hr><p>Breathing · '+rr.length+' Samsung readings · '+motionRate.length+' estimated minutes<br>Wrist temperature · '+(extra.skinQuality?extra.skinQuality.join(' / ')+' usable watch readings':'no direct stream')+' · '+skin.length+' Samsung intervals<br>HRV · '+(ibi.filter(r=>r[3]!=null).length+batches.filter(r=>r[5]!=null).length)+' usable watch windows · '+hcHrv.length+' Health Connect readings<br>Heartbeat timing · '+(ibi.reduce((s,r)=>s+r[2],0)+batches.reduce((s,r)=>s+r[3],0)).toLocaleString()+' usable intervals</p><small>Missing time-stamped readings stay blank. Nightly summaries are listed separately.</small>'
 if(d.phoneOnly)$('quality').innerHTML='<p>Phone audio only. Choose Play with watch in Review Nights for pulse and motion.</p>'+list('Sound gaps over 5 s',d.micGaps)
@@ -663,12 +666,31 @@ const showStamp=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeri
 const markerInfo=markers.length?'<p>Health Connect supplied one value at each of these sleep starts.</p>'+table(['Sleep start','SpO₂'],markers.map(([t,v])=>[tm(t),v+'%']))+'<p class="hint">These may be summaries. They are excluded from minute charts and sound comparisons.</p>':''
 const sampleInfo=series.length?'<p>'+oxHint+' · '+tm(series[0][0],true)+' – '+tm(series.at(-1)[1],true)+'</p><small>The chart shows the original intervals. The selected minute uses the interval covering its midpoint. Gaps remain blank.</small>':d.oxygen.length?'<p>'+d.oxygen.length+' oxygen readings during this recording · '+oxHint+'.</p>'+
  '<p>First '+tm(d.oxygen[0][0],true)+' · Last '+tm(d.oxygen.at(-1)[0],true)+'</p>':markers.length?'<p><em>No continuous oxygen series received.</em></p>':'<p><em>No time-stamped oxygen values imported for this recording.</em></p>'
-const checkInfo=check?'<p>Health Connect · '+(check.count<0?'read failed':check.count+' readings shared')+'<br>'+showStamp(check.start)+' – '+showStamp(check.end)+'</p><small>Mac received the check on '+showStamp(check.checked)+'.</small>':'<p>No matching automatic check received yet.</p>'
+const checkInfo=check?'<p>Health Connect · '+(check.count<0?'read failed':check.count+' readings shared')+'<br>'+showStamp(check.start)+' – '+showStamp(check.end)+'</p><small>Check received on '+showStamp(check.checked)+'.</small>':'<p>No matching automatic check received yet.</p>'
 const nextStep=watchAvg!=null && !d.oxygen.length && check?.count===0?'The watch shows an average. Open BodyReadout on the Pixel to check for time-stamped readings after syncing Samsung Health.':
  check?.count<0?'Check the oxygen and background read permissions for BodyReadout on the Pixel.':
  check?.count>0?'The Pixel check includes time outside the recording. Only matching timestamps appear here.':
  'Check Sleep in Samsung Health on the Pixel. Once the watch syncs, open BodyReadout to check again. An empty Health Connect result cannot tell us whether the watch recorded oxygen.'
-$('health').innerHTML=sampleInfo+markerInfo+checkInfo+
+function oxygenDetails(){
+ if(!oxSummary)return ''
+ const stats=o=>[['Average',o.average_pct],['Low',o.minimum_pct],['High',o.maximum_pct]]
+  .filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+' '+v+'%').join(' · ')
+ const i=oxIntervals, p=oxPoints
+ const windowName=oxSummary.window==='recording'?'recording':'sleep window including awakenings'
+ let html=''
+ if(i.count){
+  html+='<b>Samsung intervals · '+i.coverage_pct+'% of the '+windowName+'</b><p>'+
+   i.covered_min+' of '+oxSummary.window_min+' min covered · '+i.gap_min+' min uncovered'+
+   (i.gap_count?' · Longest gap '+i.longest_gap_min+' min':'')+'</p>'
+  if(stats(i))html+='<p>'+stats(i)+'</p>'
+  html+='<small>Only whole intervals contribute to these statistics. '+
+   (i.overlapping?'Overlapping intervals prevent a reliable average. ':'The average is weighted by duration. ')+
+   'Lows and highs appear where reported. Interval averages can hide brief dips.</small>'
+ }
+ if(p.count)html+='<p><b>Individual readings · '+p.count+' across '+p.sampled_minutes+' sampled minutes</b><br>'+stats(p)+'</p>'
+ return html
+}
+$('health').innerHTML=oxygenDetails()+sampleInfo+markerInfo+checkInfo+
  (d.oxygen.length?'<details><summary>Individual oxygen readings</summary><div class="scroller">'+table(['Time','SpO₂'],d.oxygen.map(([t,v])=>[tm(t,true),v+'%']))+'</div></details>':series.length||markers.length?'':'<p class="hint">'+nextStep+'</p>')
 if(d.watchSummary){
  const w=d.watchSummary, total=w.intervals.reduce((x,[a,b])=>x+b-a,0),overlap=d.manual.reduce((sum,[x,y])=>sum+w.intervals.reduce((m,[a,b])=>m+Math.max(0,Math.min(y,b)-Math.max(x,a)),0),0)

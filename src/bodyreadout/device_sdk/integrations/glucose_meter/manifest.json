@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "glucose_meter",
+  "name": "Bluetooth glucose meter",
+  "profile": "glucose_meter",
+  "service": "1808",
+  "characteristic": "2a18",
+  "aliases": [
+    "GLS",
+    "Accu-Chek Guide"
+  ]
+}

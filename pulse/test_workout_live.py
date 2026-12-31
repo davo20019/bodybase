@@ -144,3 +144,111 @@ class WorkoutTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 task.cancel()
                 await asyncio.gather(task,return_exceptions=True)
+
+    async def test_display_requires_capability_and_matching_workout(self):
+        pem,cert,token=wr.credentials(self.home)
+        ctx=ssl.create_default_context(cadata=base64.b64decode(cert))
+        calls=[]
+        def display(key):
+            calls.append(key)
+            if len(calls)>1:raise ValueError("view unavailable")
+            return "bike|61|Recording|130 W / 75 rpm"
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1',0))
+            port=sock.getsockname()[1]
+        ready=asyncio.Event()
+        def start(state):
+            state.key="a"*32
+            state.active=True
+            state.sent=1
+            ready.set()
+        task=asyncio.create_task(wr.serve("127.0.0.1",pem,token,home=self.home,port=port,
+            monitor_workouts=False,ready=start,workout_display=display))
+        try:
+            await asyncio.wait_for(ready.wait(),3)
+            for capable in (False,True):
+                if capable:ctx.set_alpn_protocols(["bodyreadout-workout-v2"])
+                r,w=await asyncio.open_connection("127.0.0.1",port,ssl=ctx,server_hostname="pulse.local")
+                w.write((token+"\n").encode())
+                self.assertEqual(await r.read(1),b"\x01")
+                if capable:
+                    stamp=int.from_bytes(await asyncio.wait_for(r.readexactly(8),2),"big")
+                    self.assertLess(abs(time.time()*1000-stamp),2000)
+                packet=b"W "+b"a"*32+b" 0 0\n"
+                w.write(packet*2+b"W "+b"b"*32+b" 0 0\n")
+                self.assertEqual(await r.read(1),b"\x01")
+                if capable:
+                    code,size=await asyncio.wait_for(r.readexactly(2),2)
+                    self.assertEqual(code,7)
+                    self.assertEqual(await r.readexactly(size),b"bike|61|Recording|130 W / 75 rpm")
+                self.assertEqual(await r.readexactly(2),b"\x01\x04")
+                w.close()
+                await w.wait_closed()
+            self.assertEqual(calls,["a"*32]*2)
+        finally:
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
+
+    async def test_strength_over_paired_watch_link(self):
+        pem,cert,token=wr.credentials(self.home)
+        ctx=ssl.create_default_context(cadata=base64.b64decode(cert))
+        calls=[]
+        def receive(request):
+            calls.append(request)
+            return {"status":"ready"}
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1',0))
+            port=sock.getsockname()[1]
+        ready=asyncio.Event()
+        task=asyncio.create_task(wr.serve('127.0.0.1',pem,token,home=self.home,port=port,
+            monitor_workouts=False,ready=lambda _:ready.set(),strength_event=receive))
+        try:
+            await asyncio.wait_for(ready.wait(),3)
+            for key in ('wrong',token):
+                r,w=await asyncio.open_connection('127.0.0.1',port,ssl=ctx,server_hostname="pulse.local")
+                w.write((key+'\n').encode())
+                if key==token:
+                    self.assertEqual(await r.read(1),b'\x01')
+                    w.write(b'R current\n')
+                    self.assertEqual(json.loads(await asyncio.wait_for(r.readline(),2)),{"status":"ready"})
+                else:
+                    self.assertEqual(await r.read(1),b'')
+                w.close()
+                await w.wait_closed()
+            self.assertEqual(calls,['current'])
+        finally:
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
+
+    async def test_day_pulse_requires_paired_receiver_and_complete_packet(self):
+        pem,cert,token=wr.credentials(self.home)
+        ctx=ssl.create_default_context(cadata=base64.b64decode(cert))
+        calls=[]
+        def receive(packet):
+            calls.append(packet)
+            return packet.endswith("\n")
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1',0))
+            port=sock.getsockname()[1]
+        ready=asyncio.Event()
+        task=asyncio.create_task(wr.serve('127.0.0.1',pem,token,home=self.home,port=port,
+            monitor_workouts=False,ready=lambda _:ready.set(),day_pulse=receive))
+        try:
+            await asyncio.wait_for(ready.wait(),3)
+            body="".join(f"{1900000000000+i*60000},76\n" for i in range(250))
+            packet=f"D {len(body)}\n{body}".encode()
+            for key,data,ok in [('wrong',packet,False),(token,b'D 30000\n',False),
+                                (token,b'D 3\nbad',False),(token,packet,True)]:
+                r,w=await asyncio.open_connection('127.0.0.1',port,ssl=ctx,server_hostname="pulse.local")
+                w.write((key+'\n').encode())
+                if key==token:
+                    self.assertEqual(await r.read(1),b'\x01')
+                    w.write(data)
+                result=await asyncio.wait_for(r.readline(),3)
+                self.assertEqual(result,b'{"saved":true}\n' if ok else b'')
+                w.close()
+                await w.wait_closed()
+            self.assertEqual(calls,['bad',body])
+        finally:
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)

@@ -10,7 +10,7 @@ public final class UsageJob extends JobService {
     private static final int REGULAR=8501,NOW=8502;
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
     private static JobInfo.Builder spec(Context c,int id){
-        return new JobInfo.Builder(id,new ComponentName(c,UsageJob.class)).setPersisted(true).setRequiredNetwork(
+        return new JobInfo.Builder(id,new ComponentName(c,UsageJob.class)).setPersisted(true).setRequiredNetwork(PhoneHost.LOCAL?null:
             new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build());
     }
     static void plan(Context c){

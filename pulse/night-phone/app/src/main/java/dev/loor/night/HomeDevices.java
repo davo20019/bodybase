@@ -12,7 +12,7 @@ final class HomeDevices {
     static final String[] ACCESSORIES={"cuff","meter","scale","cpap"};
     static final String[] NAMES={"Blood pressure cuff","Blood sugar meter","Scale","CPAP machine"};
     static final Class<?>[] SCREENS={CuffActivity.class,MeterActivity.class,ScaleActivity.class,AirActivity.class};
-    static boolean paired(Context c){return c.getSharedPreferences("mac",0).contains("token");}
+    static boolean paired(Context c){return Push.peer(c).contains("token");}
     static JSONObject args(String... pairs){
         var result=new JSONObject();
         try{for(int i=0;i<pairs.length;i+=2)result.put(pairs[i],pairs[i+1]);}

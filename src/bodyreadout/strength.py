@@ -122,6 +122,8 @@ def state(db, now=None):
     done = len(sets)
     out = {"active": True, "started_at": s["started_at"], "elapsed_s": now - s["started_at"], "done": done,
            "total": sum(e.sets for e in ROUTINE), "exercise": None, "rest_left": 0}
+    # Bind wearable and camera estimates to the exact session and set that requested them.
+    out["set_key"] = f'{s["id"]}-{int(s["started_at"] * 1e6)}-{done}-{int(sets[-1]["done_at"] * 1e6) if sets else 0}'
     first = 0
     for number, e in enumerate(ROUTINE, 1):
         if done < first + e.sets:
@@ -129,9 +131,34 @@ def state(db, now=None):
             if sets and sets[-1]["effort"] != "skip":
                 rest = BY_ID[sets[-1]["exercise"]].rest
                 out["rest_left"] = max(0, round(sets[-1]["done_at"] + rest - now))
+            out["set_key"] += "-" + e.id
             break
         first += e.sets
     return out
+
+
+def watch_request(path, request):
+    """Paired watch can read the current prompt or confirm one active rep set."""
+    with closing(open_db(path)) as db:
+        if request != "current":
+            db.execute("BEGIN IMMEDIATE")
+        s = state(db)
+        e = s.get("exercise")
+        if not e or e["unit"] != "reps":
+            return {"status": "inactive"}
+        if request == "current":
+            return dict(status="ready", key=s["set_key"], exercise=e["id"], name=e["name"],
+                        each=e["each"], goal=e["goal"], number=s["set"], rest=s["rest_left"])
+        fields = request.split()
+        if len(fields) != 3 or fields[2] not in ("easy", "ok", "hard"):
+            raise ValueError("Invalid set")
+        key, reps, effort = fields
+        if not reps.isdecimal() or not 1 <= int(reps) <= 600:
+            raise ValueError("Invalid count")
+        if key != s["set_key"]:
+            return {"status": "changed"}
+        log_set(db, s["done"], int(reps), effort)
+        return {"status": "saved", "rest": BY_ID[e["id"]].rest}
 
 
 def start(db, now=None):
@@ -194,13 +221,18 @@ def active_id(path, now=None):
         return s["id"]
 
 
-def history(db):
+def history(db, window=None):
+    # Fetch the selected sessions and their sets together, including sessions with only skipped sets.
+    bounds = "AND s.started_at >= ? AND s.started_at < ?" if window else ""
+    sessions = {}
+    for row in db.execute("SELECT s.id,s.started_at,s.ended_at,t.exercise,t.amount,t.effort "
+                          "FROM strength_sessions s LEFT JOIN strength_sets t ON t.session_id=s.id "
+                          f"WHERE s.ended_at IS NOT NULL {bounds} ORDER BY s.id,t.n", window or ()):
+        _, done = sessions.setdefault(row["id"], (row, {}))
+        if row["effort"] is not None and row["effort"] != "skip":
+            done.setdefault(row["exercise"], []).append(int(row["amount"]))
     out = []
-    for s in db.execute("SELECT * FROM strength_sessions WHERE ended_at IS NOT NULL"):
-        done = {}
-        for r in _sets(db, s["id"]):
-            if r["effort"] != "skip":
-                done.setdefault(r["exercise"], []).append(int(r["amount"]))
+    for s, done in sessions.values():
         out.append({"id": f"s{s['id']}", "kind": "strength", "started_at": s["started_at"],
                     "moving_s": s["ended_at"] - s["started_at"], "distance_m": 0,
                     "exercises": [{"name": BY_ID[k].name if k in BY_ID else k, "amounts": v,

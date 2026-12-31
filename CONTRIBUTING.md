@@ -2,6 +2,59 @@
 
 Start a branch from current main. Keep related tracker, receiver and companion changes together. Use synthetic examples, including fabricated sensor packets and images. Keep local notes, credentials and SDKs outside tracked sources. See [Security](SECURITY.md) before reporting a privacy issue.
 
+## Device SDK
+
+Start with the Bluetooth service and measurement characteristic. Two different brands may already work with the same integration. Try the existing scan on the phone first. Search by model, protocol or UUID with `bodyreadout list-integrations H10` or `bodyreadout list-integrations 1826`. A search match is a hint. Support depends on the exact model, firmware and packets it sends.
+
+### Ask a coding agent
+
+Give an agent with repository and terminal access the model number or a cropped photo of the model label. Cover serial numbers, QR codes, Bluetooth addresses and personal readings. You can use this prompt.
+
+> Help me connect this device to BodyReadout. Follow the Device SDK guide in CONTRIBUTING.md. Identify the model and check whether an existing profile already works. Verify the protocol and units from public documentation. If evidence is missing, tell me exactly what you need and leave any prototype in simulation mode. If a new adapter is needed, generate it with the CLI and use synthetic tests. Run the simulation and show me which readings and MCP permissions it uses. Explain how to compare a reading with the device. Leave installation and permission changes to me.
+
+### Try the SDK offline
+
+Use Python 3.11 or newer and JDK 17. From a source checkout in an activated virtual environment, run
+
+```sh
+python -m pip install -e .
+bodyreadout list-integrations
+bodyreadout create-integration demo_bike --profile bike --custom
+bodyreadout test-integration demo_bike
+bodyreadout simulate-integration demo_bike
+bodyreadout test-integration --all
+```
+
+The demo should report `km_per_hour=10.0` and the `live` and `training` permission groups. The simulator compiles the phone parsers and checks the phone MCP tool metadata against fresh, empty and pinned grants. It runs locally without pairing, reading personal history or changing an assistant's permissions. Review third-party Java before running it. The harness executes ordinary source code with your account's privileges.
+
+### Add a device
+
+Choose the smallest change that fits.
+
+| What the device sends | What to do |
+| --- | --- |
+| Standard Bluetooth data on the standard endpoints | Use the existing integration. Add a verified model to the manifest's optional `aliases` list for search. |
+| Standard notifications on different UUIDs | Run `create-integration` with the profile and both `--service` and `--characteristic`. The manifest is enough. |
+| Custom notifications carrying a supported measurement | Add `--custom` and implement the generated Java adapter and example. |
+| Pairing commands, session setup, stored records or a new measurement type | Use a native driver and the [phone measurement contracts](pulse/README.md#connecting-another-model). New measurements need storage, validation and permission review. |
+
+Each integration lives in [src/bodyreadout/device_sdk/integrations](src/bodyreadout/device_sdk/integrations). Use a lowercase folder ID with letters, digits and underscores. The CLI defaults to `heart_rate`. Available Android notification profiles are
+
+| Profile | Normalized Bluetooth packet | Standard service / characteristic |
+| --- | --- | --- |
+| `bike` | FTMS Indoor Bike Data | 1826 / 2AD2 |
+| `treadmill` | FTMS Treadmill Data | 1826 / 2ACD |
+| `rower` | FTMS Rower Data | 1826 / 2AD1 |
+| `elliptical` | FTMS Cross Trainer Data | 1826 / 2ACE |
+| `heart_rate` | Heart Rate Measurement, with optional measured RR ticks | 180D / 2A37 |
+| `plx` | PLX Continuous Measurement for live view | 1822 / 2A5F |
+
+1. Set the public model name and documented 16-bit or 128-bit Bluetooth UUIDs in `manifest.json`. Use one integration per distinct service and characteristic pair. A name alone never selects a workout decoder.
+2. For a custom format, replace the demo envelope in `Adapter_<id>.java`. A new adapter is created for each connection. Return standard bytes in wire units or `null` for invalid or incomplete input. Validate lengths, flags, units and contact state. Never synthesize RR intervals from BPM. Keep Bluetooth control, storage, networking and permissions outside the decoder.
+3. In `Example_<id>.java`, generate a synthetic notification with the expected values. Override `public String expected(String standard)` for different outputs, such as `"bpm=75 rr_ticks=[]"` for a BPM-only device. Run both SDK checks. The example stays out of the app. Air11's SDK check covers discovery only. Its session tests run in the Android suite.
+4. After review, set `simulator_only` to `false` in your local checkout and [build the phone preview](README.md#quick-start-on-android). Gradle registers enabled integrations at build time. The desktop collector shares the standard workout manifests and keeps its existing subscription allowlist. A new phone adapter uses the phone's existing recording and reporting path for that profile. Only approved readers appear over MCP.
+5. Check discovery, a reading and its units against the device, disconnect and reconnect, then check the relevant report with permission enabled and disabled. State what was tested on hardware in the pull request. Keep photos, captures and personal measurements out of the repository.
+
 ## Local verification
 
 Use Python 3.13 in a virtual environment, Node 22, stable Rust supporting edition 2024, JDK 17 and Android SDK 36. On Windows set `$env:PYTHONUTF8="1"` before running Python. Keep testing separate from a live archive. Set `BODYREADOUT_HEALTH_HOME` and `BODYREADOUT_HOME` to empty private test directories.

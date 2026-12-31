@@ -20,7 +20,7 @@ final class UsageLog {
         return mode==AppOpsManager.MODE_ALLOWED||mode==AppOpsManager.MODE_DEFAULT
             &&c.checkSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS)==PackageManager.PERMISSION_GRANTED;
     }
-    static boolean paired(Context c){return c.getSharedPreferences("mac",0).contains("token");}
+    static boolean paired(Context c){return PhoneHost.LOCAL||c.getSharedPreferences("mac",0).contains("token");}
     static boolean ready(Context c){return enabled(c)&&allowed(c)&&paired(c);}
     /** Something is owed to the Mac even after this is turned off. */
     static boolean owes(Context c){return paired(c)&&(prefs(c).getBoolean("erase",false)||!names(c,"forget").isEmpty());}

@@ -84,3 +84,15 @@ def test_bad_days_are_refused(tmp_path, bad):
 def test_overlapping_use_is_refused(tmp_path):
     with pytest.raises(ValueError):
         phone_use.save(tmp_path, day(1, [(0, 10, 20), (1, 15, 25)]))
+
+
+def test_stale_retries_follow_removals_even_after_reopening(tmp_path):
+    packet = day(1, [(0, 600, 610), (1, 800, 805)])
+    phone_use.save(tmp_path, packet)
+    phone_use.save(tmp_path, {"kind":phone_use.FORGET,"packages":["org.example.video"]})
+    phone_use.save(tmp_path, packet)
+    assert "Video" not in str(report(tmp_path))
+    assert "video" not in (tmp_path / phone_use.PRIVACY).read_text()
+    phone_use.save(tmp_path, {"kind":phone_use.FORGET,"packages":None})
+    phone_use.save(tmp_path, packet)
+    assert report(tmp_path)["by_day"] == []

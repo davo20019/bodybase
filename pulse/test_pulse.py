@@ -5,6 +5,7 @@ import json
 import pathlib
 import ssl
 import tempfile
+import time
 import unittest
 import uuid
 from unittest.mock import patch
@@ -61,6 +62,49 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 c.update(i,1,i,75)
             self.assertTrue(c.passed)
 
+    async def test_sleep_signals_require_current_authenticated_session(self):
+        with tempfile.TemporaryDirectory() as td:
+            home=pathlib.Path(td)
+            pem,cer,token=wr.credentials(home)
+            context=ssl.create_default_context(cadata=__import__('base64').b64decode(cer))
+            import socket
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1',0))
+                port=sock.getsockname()[1]
+            ready=asyncio.Event()
+            signals=[]
+            def follow(action,sid):
+                signals.append((action,sid))
+                return action!='stop'
+            task=asyncio.create_task(wr.serve('127.0.0.1',pem,token,home=home,port=port,
+                                              sleep_event=follow,ready=lambda _:ready.set()))
+            sid=str(uuid.uuid4())
+            async def send(action,password=token,age=0,session=sid):
+                r,w=await asyncio.open_connection('127.0.0.1',port,ssl=context,server_hostname="pulse.local")
+                try:
+                    w.write((password+'\n').encode())
+                    if await r.read(1)!=b'\x01':return b''
+                    stamp=time.time_ns()//1000000-age
+                    w.write(f'N {action} {session} {stamp}\n'.encode())
+                    return await r.read(1)
+                finally:
+                    w.close()
+                    await w.wait_closed()
+            try:
+                await asyncio.wait_for(ready.wait(),3)
+                self.assertEqual(await send('start',password='wrong'),b'')
+                self.assertEqual(await send('start',age=60000),b'')
+                self.assertEqual(await send('start',session='invalid'),b'')
+                self.assertEqual(await send('other'),b'')
+                self.assertEqual(signals,[])
+                self.assertEqual(await send('start'),b'\x05')
+                self.assertEqual(await send('renew'),b'\x05')
+                self.assertEqual(await send('stop'),b'\x06')
+                self.assertEqual(signals,[(v,sid) for v in ('start','renew','stop')])
+            finally:
+                task.cancel()
+                await asyncio.gather(task,return_exceptions=True)
+
     async def test_receiver(self):
         with tempfile.TemporaryDirectory() as td:
             home=pathlib.Path(td)
@@ -71,7 +115,9 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1',0))
                 port=sock.getsockname()[1]
-            task=asyncio.create_task(wr.serve('127.0.0.1',pem,token,seen.append,home=home,port=port))
+            events=[]
+            task=asyncio.create_task(wr.serve('127.0.0.1',pem,token,seen.append,home=home,port=port,
+                                              watch_event=events.append))
             try:
                 await asyncio.sleep(.1)
                 for password in ('wrong',token):
@@ -79,6 +125,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     w.write((password+'\n').encode())
                     if password!=token:
                         self.assertEqual(await r.read(1),b'')
+                        self.assertEqual(events,[])
                         w.close()
                         continue
                     self.assertEqual(await r.read(1),b'\x01')
@@ -86,6 +133,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(await r.read(1),b'\x01')
                     self.assertEqual(seen,[94])
                     self.assertFalse((home/'sessions').exists())
+                    self.assertEqual(events,['connected'])
                     item=json.dumps(dict(at=1800000000123,pct=97,status='complete')).encode()
                     for _ in range(2):
                         w.write(f'O {len(item)}\n'.encode()+item)
@@ -100,6 +148,12 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                         w.write(f'B {len(raw)}\n'.encode()+raw)
                         self.assertEqual(await r.read(1),b'\x02')
                     self.assertEqual(len(list(archive.parts(home/'sessions'/ident))),1)
+                    expected=['connected']+['synced']*3+['night_final','synced']
+                    self.assertEqual(events,expected)
+                    # A rejected recording closes the channel without reporting a sync.
+                    w.write(b'O 2\n{}')
+                    self.assertEqual(await r.read(1),b'')
+                    self.assertEqual(events,expected+['disconnected'])
                     w.close()
                     await w.wait_closed()
             finally:

@@ -15,7 +15,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 
 from . import health, live, routes, strength
-from .devices import DeviceError
 
 log = logging.getLogger(__name__)
 
@@ -29,22 +28,51 @@ def _local_name(host):
         return name == "localhost" or name.endswith(".local")
 
 
-def make_server(db_path, config, port, devices=None):
+def make_server(db_path, config, port, devices=None, *, phone_prefix=None, display_only=False, screen=None):
+    if screen is not None and not (display_only and phone_prefix):
+        raise ValueError("Remote screens require an isolated display")
     static = resources.files(__package__) / "static"
-    page, figures = (static / "tv.html").read_bytes(), (static / "figure.js").read_bytes()
-    files = {"/": ("text/html; charset=utf-8", page), "/figure.js": ("text/javascript; charset=utf-8", figures),
-             **{f"/{n}": ("text/html; charset=utf-8", (static / f"{n}.html").read_bytes())
-                for n in ("history", "strength", "routes")},
-             **{f"/{n}": ("text/javascript; charset=utf-8", (static / n).read_bytes())
-                for n in ("rider.js", "route.js", "maplibre-gl.js")},
-             "/still.mp4": ("video/mp4", (static / "still.mp4").read_bytes()),
-             "/maplibre-gl.css": ("text/css; charset=utf-8", (static / "maplibre-gl.css").read_bytes())}
-    device_page = (static / "devices.html").read_bytes()
+    if phone_prefix is not None:
+        if not re.fullmatch(r"/[a-zA-Z0-9_-]{30,}/", phone_prefix):
+            raise ValueError("Missing local capability")
+        # A display capability never grants access to private history or write actions.
+        page = figures = device_page = b""
+        files = {}
+        pages = ("tv",) if display_only else ("history", "strength", "routes")
+        scripts = ("figure", "rider", "route") if display_only else ("figure",)
+        for name in [*(n + ".html" for n in pages), *(n + ".js" for n in scripts)]:
+            body = (static / name).read_bytes()
+            if name.endswith(".html"):
+                body = body.replace(b"Check that the Mac is on, then reload.", b"Reopen workout history.")
+                body = body.replace(b"Check that the Mac is on.", b"Reopen the workout screen.")
+                body = body.replace(b"Check your Wi-Fi and tap again.", b"Try again on this phone.")
+            body = body.replace(b'const phoneHost = false;', b'const phoneHost = true;')
+            body = body.replace(b'$("devices").hidden=false;', b'$("devices").hidden=true;')
+            if name == "tv.html":
+                # Android keeps the display awake. Never fetch map tiles from another server.
+                body = body.replace(b'<link rel="stylesheet" href="/maplibre-gl.css">', b'')
+                body = body.replace(b' src="/still.mp4"', b'')
+            if name == "route.js":
+                body = body.replace(b"route = got;", b'route = got; status = "offline"; return;')
+            for mark in (b'fetch("/', b'fetch(`/', b'src="/', b'href="/'):
+                body = body.replace(mark, mark[:-1] + phone_prefix.encode())
+            mime = "text/html" if name.endswith(".html") else "text/javascript"
+            files["/" + name.removesuffix(".html")] = (mime + "; charset=utf-8", body)
+    else:
+        page, figures = (static / "tv.html").read_bytes(), (static / "figure.js").read_bytes()
+        files = {"/": ("text/html; charset=utf-8", page), "/figure.js": ("text/javascript; charset=utf-8", figures),
+                 **{f"/{n}": ("text/html; charset=utf-8", (static / f"{n}.html").read_bytes())
+                    for n in ("history", "strength", "routes")},
+                 **{f"/{n}": ("text/javascript; charset=utf-8", (static / n).read_bytes())
+                    for n in ("rider.js", "route.js", "maplibre-gl.js")},
+                 "/still.mp4": ("video/mp4", (static / "still.mp4").read_bytes()),
+                 "/maplibre-gl.css": ("text/css; charset=utf-8", (static / "maplibre-gl.css").read_bytes())}
+        device_page = (static / "devices.html").read_bytes()
     actions = {f"/strength/{k}": f for k, f in {"start": lambda db, b: strength.start(db), "undo": lambda db, b: strength.undo(db),
                "finish": lambda db, b: strength.finish(db),
                "set": lambda db, b: strength.log_set(db, int(b["n"]), int(b["amount"]), b["effort"])}.items()}
     actions["/routes/choose"] = lambda db, b: routes.choose(db, b["kind"], b["route"], live.live_distance(db, b["kind"]))
-    version = hashlib.sha256(page + figures + files["/rider.js"][1] + files["/route.js"][1]).hexdigest()[:12]
+    version = "" if phone_prefix else hashlib.sha256(page + figures + files["/rider.js"][1] + files["/route.js"][1]).hexdigest()[:12]
 
     strength.spare(config.avoid)
     seen, maps = {}, {}
@@ -57,7 +85,28 @@ def make_server(db_path, config, port, devices=None):
                     and host in (f"localhost:{port}", f"127.0.0.1:{port}")
                     and self.headers.get("Origin", "http://" + host) == "http://" + host)
 
+        def parse_request(self):
+            if not super().parse_request():
+                return False
+            if phone_prefix:
+                if not self._tracker() or not self.path.startswith(phone_prefix):
+                    self.send_error(403)
+                    return False
+                self.path = "/" + self.path[len(phone_prefix):]
+                path = self.path.split("?")[0]
+                if display_only:
+                    allowed = (self.command == "GET" and
+                               (path in files or path == "/state" or re.fullmatch(r"/routes/[a-z-]+", path)
+                                and path != "/routes/list"))
+                else:
+                    allowed = path not in ("/health", "/devices", "/state")
+                if not allowed:
+                    self.send_error(404)
+                    return False
+            return True
+
         def _devices(self):
+            from .devices import DeviceError
             if not self._tracker() or self.headers.get("X-Workout") != "1":
                 return self._send(403, "text/plain", b"Open Devices on the tracker computer.")
             try:
@@ -83,6 +132,15 @@ def make_server(db_path, config, port, devices=None):
                 return self._send(403, "text/plain", b"Open this page by its local address.")
             if file := files.get(self.path.split("?")[0]):
                 return self._send(200, *file)
+            if screen is not None:
+                path = self.path.split("?")[0].lstrip("/")
+                if path != "state" and not re.fullmatch("routes/[a-z-]+", path):
+                    return self._send(404,"text/plain",b"")
+                try:
+                    body = json.dumps(screen.read(path),allow_nan=False).encode()
+                except Exception:
+                    return self._send(503,"text/plain",b"")
+                return self._send(200,"application/json",body)
             if m := re.fullmatch(r"/state(?:\?map=([a-z-]{1,20}))?", self.path):
                 if m[1] and m[1] not in ("none", maps.get(self.client_address[0])):
                     maps[self.client_address[0]] = m[1]
@@ -97,6 +155,17 @@ def make_server(db_path, config, port, devices=None):
                                               "routes": routes.listing(db, lambda k: live.live_distance(db, k))})
             if (m := re.fullmatch(r"/routes/([a-z-]+)", self.path)) and m[1] in routes.load():
                 return self._send(200, "application/json", json.dumps(routes.load()[m[1]]).encode())
+            if m := re.fullmatch(r"/workouts\?from=(\d{1,11})&until=(\d{1,11})", self.path):
+                window = int(m[1]), int(m[2])
+                if not 0 < window[1] - window[0] <= 92 * 86400:
+                    return self._send(400, "text/plain", b"Invalid date range")
+                def history_window(db):
+                    earlier = db.execute("SELECT EXISTS(SELECT 1 FROM workouts WHERE ended_at IS NOT NULL "
+                                         "AND started_at < ?) OR EXISTS(SELECT 1 FROM strength_sessions "
+                                         "WHERE ended_at IS NOT NULL AND started_at < ?)", (window[0], window[0])).fetchone()[0]
+                    return {"workouts": live.history(db, window), "units": config.units, "earlier": bool(earlier)}
+
+                return self._json(history_window)
             if self.path == "/workouts":
                 return self._json(lambda db: {"workouts": live.history(db), "units": config.units})
             if m := re.fullmatch(r"/workouts/(\d{1,9})", self.path):
@@ -153,6 +222,10 @@ def make_server(db_path, config, port, devices=None):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            if phone_prefix:
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self' 'unsafe-inline'; "
+                                 "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
             if self.path == "/devices":
                 self.send_header("X-Frame-Options", "DENY")
                 self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
@@ -163,7 +236,7 @@ def make_server(db_path, config, port, devices=None):
         def log_message(self, *_):
             pass
 
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1" if phone_prefix else "0.0.0.0", port), Handler)
     server.seen = seen  # who has the page open: address -> last request
     return server
 

@@ -1,5 +1,6 @@
 """Read-only meal and glucose alignment. The reporting interface never reads image bytes."""
 import json
+from bisect import bisect_left, bisect_right
 from datetime import datetime
 from uuid import UUID
 
@@ -25,6 +26,8 @@ def read(path):
 def match(meals, readings):
     """Use measured times only. No reuse, no crossing another logged meal."""
     ordered = sorted(meals, key=lambda row: row['at'])
+    readings = sorted(readings, key=lambda row: row['at'])
+    times = [row['at'] for row in readings]
     used = set()
     for i, meal in enumerate(ordered):
         start = meal['at']
@@ -32,7 +35,9 @@ def match(meals, readings):
         following = ordered[i+1]['at'] if i+1 < len(ordered) else float('inf')
         for role, low, high, target in [('before', -30, 0, 0), ('after', 105, 135, 120)]:
             options = []
-            for row in readings:
+            begin = bisect_left(times, start + low*MINUTE)
+            end = bisect_right(times, start + high*MINUTE)
+            for row in readings[begin:end]:
                 at = row['at']
                 delta = (at-start)/MINUTE
                 tag = row.get('when')
@@ -56,9 +61,8 @@ def match(meals, readings):
     return ordered[::-1]
 
 
-def history(home, limit=60, *, private=False):
+def entries(home, *, private=False):
     from .meal_store import active, photo_count
-    from bodyreadout.glucose import readings
     rows = []
     for path in (home/'meals').glob('*'):
         try:
@@ -85,6 +89,12 @@ def history(home, limit=60, *, private=False):
             rows.append(row)
         except (OSError, ValueError, TypeError, KeyError):
             continue
+    return rows
+
+
+def history(home, limit=60, *, private=False):
+    from bodyreadout.glucose import readings
+    rows = entries(home, private=private)
     tests, bad = readings(home/'glucose')
     return dict(meals=match(rows, tests)[:max(1,min(limit,180))], unreadable_glucose=bad,
                 method='Measurement times in ms. Before 0–30 min prior, after 105–135 min from first bite. '

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rower",
+  "name": "Rowing machine",
+  "profile": "rower",
+  "service": "1826",
+  "characteristic": "2ad1",
+  "aliases": [
+    "FTMS"
+  ]
+}

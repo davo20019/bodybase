@@ -4,91 +4,351 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Strength</title>
 <style>
-  :root { color-scheme: dark; --field: #46305c; --line: #6b5484; --weight: #f0a63c; --ink: #fff6e6; --soft: #d5c6e2; }
+  :root { color-scheme: dark; --bg:#09121e; --surface:#111f2f; --line:#223447; --ink:#eef5fc; --soft:#9bafc5; --mint:#92edd4; --gold:#ffbd62; }
   * { box-sizing: border-box; margin: 0; }
-  body { background: var(--field); color: var(--ink); font: 1.125rem/1.4 Roboto, "Helvetica Neue", system-ui, sans-serif; }
-  main { max-width: 30rem; min-height: 100dvh; margin: 0 auto; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
-  h1 { font-size: 2.25rem; line-height: 1.05; letter-spacing: -.02em; }
+  body { background: var(--bg); color: var(--ink); font: 1.05rem/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 34rem; min-height: 100dvh; margin: 0 auto; padding: .85rem 1rem 1.5rem; display: flex; flex-direction: column; gap: .7rem; }
+  .activeGrid { display: flex; flex-direction: column; gap: .7rem; }
+  .activeCol { display: flex; flex-direction: column; gap: .7rem; }
+  @media (min-width: 48rem) {
+    main { max-width: 56rem; }
+    .activeGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 1.25rem; align-items: start; }
+  }
+  nav { display: flex; align-items: center; gap: .35rem; }
+  nav .brand { font-weight: 700; color: var(--mint); margin-right: auto; font-size: 1rem; }
+  nav a { color: var(--soft); text-decoration: none; font-weight: 600; font-size: .92rem; padding: .35rem .6rem; border-radius: .55rem; }
+  nav a[aria-current="page"] { color: var(--ink); background: var(--surface); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 1.1rem; padding: 1rem 1.1rem; }
   .soft { color: var(--soft); }
-  svg { display: block; width: 100%; height: 30dvh; }
-  button { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 2px solid var(--soft); border-radius: .6rem; min-height: 3.5rem; padding: .5rem 1rem; cursor: pointer; }
-  button.main { background: var(--ink); border-color: var(--ink); color: var(--field); }
-  button.plain { border: 0; text-decoration: underline; text-underline-offset: .2em; font-weight: 400; min-height: 3rem; }
-  :focus-visible { outline: 3px solid var(--weight); outline-offset: 2px; }
-  #amount { display: grid; grid-template-columns: 4rem 1fr 4rem; align-items: center; text-align: center; }
-  #amount b { display: block; font-size: 4rem; line-height: 1; font-variant-numeric: tabular-nums; } #amount button { font-size: 1.75rem; padding: 0; }
-  #effort { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
-  .row { display: flex; justify-content: space-between; flex-wrap: wrap; margin-top: auto; }
-  li { display: flex; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); } ul { padding: 0; list-style: none; }
-  li span:last-child { text-align: right; } [hidden] { display: none !important; }
+  h1 { font-size: 1.65rem; letter-spacing: -.02em; line-height: 1.2; }
+  #name { font-size: 1.85rem; }
+  #where { margin-top: .3rem; font-weight: 500; }
+  #progressTrack { height: .35rem; background: var(--surface); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+  #progressFill { height: 100%; width: 0; background: var(--mint); transition: width .3s; }
+  ul#plan { list-style: none; padding: 0; margin-top: .8rem; }
+  ul#plan li { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
+  ul#plan li:last-child { border-bottom: 0; }
+  ul#plan li span:last-child { text-align: right; color: var(--soft); }
+  .warm { display: flex; gap: .5rem; align-items: center; margin: .85rem 0 1rem; font-size: .88rem; color: var(--soft); }
+  .warm svg { flex: none; width: 1.15rem; height: 1.15rem; stroke: var(--gold); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  button, .linkBtn { font: inherit; font-weight: 600; border-radius: .85rem; cursor: pointer; border: 1px solid var(--line); color: var(--ink); background: var(--surface); min-height: 50px; padding: .65rem 1rem; }
+  button.main { background: var(--mint); color: #062018; border-color: var(--mint); }
+  button.plain { background: transparent; color: var(--soft); font-weight: 500; }
+  button:disabled { opacity: .5; }
+  :focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+  #fig { display: block; width: min(100%, 14rem); height: 8.5rem; margin: 0 auto; }
+  @media (min-width: 48rem) { #fig { height: 12.5rem; } }
+  #cue { font-size: .95rem; color: var(--soft); }
+  #pills { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .5rem; }
+  .pill { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; font-weight: 600; padding: .3rem .65rem; border-radius: 999px; background: rgba(146,237,212,.12); color: var(--mint); border: 1px solid rgba(146,237,212,.3); }
+  .pill svg { width: .9rem; height: .9rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  a.pill { text-decoration: none; min-height: 0; }
+  #cameraPill[hidden] { display: none; }
+  #estimate { font-size: .85rem; color: var(--mint); margin-top: .45rem; }
+  #estimate:empty { display: none; }
+  #amount { display: flex; justify-content: space-between; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; padding: .75rem 1rem; }
+  #amount button { width: 3.4rem; height: 3.4rem; font-size: 1.6rem; border-radius: .8rem; }
+  #amount b { font-size: 3.2rem; line-height: 1; display: block; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  #amount #unit { display: block; text-align: center; font-size: .85rem; margin-top: .2rem; }
+  #restCard { display: flex; align-items: center; gap: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; padding: .8rem 1rem; }
+  #restCard.resting { border-color: rgba(255,189,98,.45); }
+  #ringWrap { width: 4.5rem; height: 4.5rem; position: relative; flex: none; display: none; }
+  #restCard.resting #ringWrap { display: block; }
+  #ringWrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  #restTrack { fill: none; stroke: var(--line); stroke-width: 8; }
+  #restArc { fill: none; stroke: var(--gold); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 263.9; stroke-dashoffset: 0; transition: stroke-dashoffset .25s linear; }
+  #restSeconds { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+  #rest { font-size: .98rem; font-weight: 600; color: var(--ink); }
+  #effort { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: .45rem; margin-top: .7rem; }
+  #effort button { display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: .92rem; padding: .65rem .4rem; background: #16283b; }
+  #effort button svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #effort button[data-effort="easy"] { color: #6db5f6; }
+  #effort button[data-effort="ok"] { background: var(--mint); color: #062018; border-color: var(--mint); }
+  #effort button[data-effort="hard"] { color: var(--gold); }
+  .row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
+  .row button { flex: 1; font-size: .9rem; padding: .55rem .5rem; white-space: nowrap; }
+  #error { color: #ff9e8a; font-size: .92rem; min-height: 0; }
+  #error:empty { display: none; }
+  #summary { border-color: rgba(146,237,212,.4); }
+  #summary h2 { font-size: 1.2rem; margin-bottom: .6rem; }
+  #sumStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .6rem; }
+  #sumStats div { background: var(--bg); border-radius: .75rem; padding: .55rem .6rem; }
+  #sumStats b { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+  #sumStats span { font-size: .78rem; color: var(--soft); }
+  #pb { color: var(--mint); font-size: .9rem; margin-bottom: .7rem; }
+  #pb:empty { display: none; }
+  [hidden] { display: none !important; }
 </style>
 <main>
-  <section id="before" hidden>
+  <nav aria-label="Workout sections">
+    <span class="brand">BodyReadout</span>
+    <a href="/history">History</a>
+    <a href="/strength" aria-current="page">Strength</a>
+    <a href="/routes">Routes</a>
+  </nav>
+  <div id="progressTrack" hidden><div id="progressFill"></div></div>
+
+  <section id="before" class="card" hidden>
     <h1>Strength</h1>
-    <p id="last" class="soft"></p>
+    <p id="last" class="soft" style="font-size:.88rem; margin-top:.2rem"></p>
     <ul id="plan"></ul>
-    <p style="margin:1rem 0">Ride or walk for 5 minutes first to warm up. Stop if anything hurts sharply.</p>
-    <button class="main" id="start" style="width:100%">Start</button>
+    <div class="warm" title="5 minutes of light cardio warms up joints and raises muscle temperature.">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4-4 5-4 10a4 4 0 008 0c0-2-1-3.5-1.5-4.5-.5 1.5-1.5 2-1.5 2s1-4-1-7.5z"/></svg>
+      <span>Warm up 5 min. Stop if anything hurts sharply.</span>
+    </div>
+    <button class="main" id="start" style="width:100%">Start workout</button>
   </section>
-  <div><h1 id="name"></h1><p id="where" class="soft"></p></div>
-  <svg id="fig" aria-hidden="true"></svg>
-  <p id="cue"></p>
-  <div id="amount"><button id="less" aria-label="Fewer">−</button><div><b id="number"></b><span id="unit" class="soft"></span></div><button id="more" aria-label="More">+</button></div>
-  <div id="ask"><p id="rest" role="status" style="margin-bottom:.6rem"></p>
-    <div id="effort"><button data-effort="easy">Too easy</button><button data-effort="ok" class="main">Good</button><button data-effort="hard">Too hard</button></div></div>
-  <div class="row"><button class="plain" id="undo">Undo last set</button><button class="plain" id="skip">Skip exercise</button><button class="plain" id="finish">Finish</button></div>
+
+  <section id="summary" class="card" hidden>
+    <h2 id="sumTitle">Session summary</h2>
+    <div id="sumStats">
+      <div><b id="sumSets">0</b><span>sets</span></div>
+      <div><b id="sumReps">0</b><span id="sumRepsLabel">reps</span></div>
+      <div><b id="sumTime">0m</b><span>time</span></div>
+    </div>
+    <p id="pb"></p>
+    <button class="main" id="dismissSummary" style="width:100%">Done</button>
+  </section>
+
+  <div class="activeGrid">
+    <div class="activeCol">
+      <div id="nameBlock"><h1 id="name"></h1><p id="where" class="soft"></p></div>
+      <svg id="fig" aria-hidden="true"></svg>
+      <p id="cue"></p>
+      <section id="assist" hidden>
+        <div id="pills">
+          <span class="pill" title="Open Strength on your paired watch to count reps. Keep the phone watch receiver on, and save each set on one device.">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="14" rx="3"/><path d="M9 5V2h6v3M9 19v3h6v-3"/></svg>
+            Watch reps
+          </span>
+          <a id="camera" class="pill" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/></svg>
+            Camera check
+          </a>
+        </div>
+        <p id="estimate" role="status"></p>
+      </section>
+    </div>
+    <div class="activeCol">
+      <div id="amount"><button id="less" aria-label="Fewer">−</button><div><b id="number"></b><span id="unit" class="soft"></span></div><button id="more" aria-label="More">+</button></div>
+      <div id="restCard">
+        <div id="ringWrap">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><circle id="restTrack" cx="50" cy="50" r="42"/><circle id="restArc" cx="50" cy="50" r="42"/></svg>
+          <span id="restSeconds"></span>
+        </div>
+        <div style="flex:1">
+          <div id="ask">
+            <p id="rest" role="status"></p>
+            <div id="effort">
+              <button data-effort="easy" title="Next set: reduce difficulty or repetitions">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8.5 12.5L12 16l3.5-3.5"/></svg>
+                Easy
+              </button>
+              <button data-effort="ok" title="Next set: keep this load and target">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+                Good
+              </button>
+              <button data-effort="hard" title="Next set: increase difficulty or reduce repetitions">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/></svg>
+                Hard
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="row"><button class="plain" id="undo">Undo</button><button class="plain" id="skip">Skip</button><button class="plain" id="finish">Finish</button></div>
+    </div>
+  </div>
   <p id="error" role="alert"></p>
 </main>
 <script src="/figure.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const phoneHost = false;
 let s = null, amount = 0, key = "", busy = false;
-const during = ["name", "where", "fig", "cue", "amount", "ask", "undo", "skip", "finish"];
-const clock = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+const during = ["nameBlock", "fig", "cue", "amount", "restCard", "undo", "skip", "finish", "progressTrack"];
+const clock = n => `${Math.floor(n / 60)}:${String(Math.max(0, Math.floor(n)) % 60).padStart(2, "0")}`;
+let restStart = 1, restBase = 0, restAt = 0, wasActive = false, dismissKey = "", finishTimer = 0, historyCache = [];
+
+window.formEstimate = (setKey, reps) => {
+  if (!phoneHost || !s?.exercise || key !== setKey || !Number.isInteger(reps) || reps < 1 || reps > 600) return;
+  amount = reps;
+  $("estimate").textContent = "Camera estimate · Check the count and tap effort to save." +
+    (s.exercise.each ? " Confirm after completing both sides." : "");
+  show();
+};
+
+async function loadHistory() {
+  try {
+    const r = await fetch("/workouts", { signal: AbortSignal.timeout(5000) });
+    if (r.ok) historyCache = (await r.json()).workouts || [];
+  } catch {}
+}
+
+function exerciseStats(exercises) {
+  let sets = 0, reps = 0, secs = 0;
+  const best = {};
+  for (const e of exercises || []) {
+    const amounts = e.amounts || [];
+    sets += amounts.length;
+    for (const a of amounts) {
+      if (e.unit === "seconds") secs += a; else reps += a;
+      if (!best[e.name] || a > best[e.name]) best[e.name] = a;
+    }
+  }
+  return { sets, reps, secs, best };
+}
+
+function renderSummary(session, liveOnly) {
+  $("summary").hidden = false;
+  $("dismissSummary").textContent = liveOnly ? "Keep going" : "Done";
+  const exercises = session ? session.exercises || [] : [];
+  const cur = exerciseStats(exercises);
+  let sets = cur.sets, reps = cur.reps, secs = cur.secs, minutes = 0;
+  if (liveOnly && s) {
+    sets = s.done || 0;
+    minutes = Math.round((s.elapsed_s || 0) / 60);
+  } else if (session) {
+    minutes = Math.max(1, Math.round(((session.ended_at || session.started_at + 60) - session.started_at) / 60));
+  }
+  $("sumTitle").textContent = liveOnly ? "All sets complete" : "Workout saved";
+  $("sumSets").textContent = sets;
+  $("sumReps").textContent = reps || secs;
+  $("sumRepsLabel").textContent = reps ? "reps" : secs ? "seconds" : "reps";
+  $("sumTime").textContent = `${minutes}m`;
+  let bestText = "";
+  if (!liveOnly && session) {
+    const priorBest = {};
+    for (const w of historyCache) {
+      if (w.kind !== "strength" || String(w.id) === String(session.id) || w.started_at >= session.started_at) continue;
+      const b = exerciseStats(w.exercises).best;
+      for (const [k, v] of Object.entries(b)) if (!priorBest[k] || v > priorBest[k]) priorBest[k] = v;
+    }
+    const hits = Object.entries(cur.best).filter(([name, v]) => v > (priorBest[name] || 0) && priorBest[name]);
+    if (hits.length) bestText = `New personal best: ${hits.slice(0, 2).map(([n, v]) => `${n} (${v})`).join(", ")}`;
+  }
+  $("pb").textContent = bestText;
+}
+
+function tickRest() {
+  if (!s || !s.active) return;
+  const left = s.rest_left ? Math.max(0, s.rest_left - Math.floor((performance.now() - restAt) / 1000)) : 0;
+  const resting = left > 0;
+  $("restCard").classList.toggle("resting", resting);
+  $("restSeconds").textContent = left;
+  const arc = $("restArc"), circ = 2 * Math.PI * 42;
+  arc.setAttribute("stroke-dasharray", circ.toFixed(1));
+  arc.setAttribute("stroke-dashoffset", (circ * (1 - Math.min(1, left / Math.max(1, restStart)))).toFixed(1));
+  const e = s.exercise;
+  if (resting) {
+    $("rest").textContent = `Rest · next: ${e ? `${e.name}, ${e.load}` : "done"}`;
+  } else {
+    $("rest").textContent = e && e.unit === "seconds" ? "Tap effort after your hold:" : "After the set, how did it feel?";
+  }
+}
+
+function resetFinish() {
+  clearTimeout(finishTimer);
+  const b = $("finish");
+  b.textContent = "Finish";
+  b.dataset.armed = "";
+  b.classList.toggle("plain", !!(s && s.exercise));
+  b.classList.toggle("main", !!(s && !s.exercise));
+}
 
 function show() {
+  if (!s) return;
   const e = s.exercise;
   $("before").hidden = s.active;
+  $("progressTrack").hidden = !s.active;
+  if (s.active) $("progressFill").style.width = `${s.total ? Math.min(100, (s.done || 0) / s.total * 100) : 0}%`;
+  $("assist").hidden = !phoneHost || !s.active || e?.unit !== "reps";
   for (const id of during) $(id).hidden = !s.active;
   if (!s.active) {
-    $("last").textContent = s.last_at ? `Last time: ${new Date(s.last_at * 1000).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}` : "Six exercises, about 40 minutes.";
+    resetFinish();
+    const dkey = s.last_at ? String(s.last_at) : "";
+    if (!dkey || dismissKey !== dkey) {
+      const match = dkey ? historyCache.find(w => w.kind === "strength" && Math.abs(w.started_at - s.last_at) < 5) : historyCache.find(w => w.kind === "strength");
+      if (match) renderSummary(match, false); else $("summary").hidden = true;
+    } else $("summary").hidden = true;
+    $("last").textContent = s.last_at ? `Last session · ${new Date(s.last_at * 1000).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}` : `${s.plan.length} exercises · ${s.plan.reduce((t, p) => t + p.sets, 0)} sets`;
     $("plan").replaceChildren(...s.plan.map(p => {
       const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("span");
-      a.textContent = p.name; b.textContent = `${p.sets} × ${p.goal}${p.unit === "seconds" ? " sec" : ""}, ${p.load}`; b.className = "soft"; li.append(a, b); return li;
+      a.textContent = p.name; b.textContent = `${p.sets} × ${p.goal}${p.unit === "seconds" ? " sec" : ""} · ${p.load}`; li.append(a, b); return li;
     }));
     return;
   }
+  $("dismissSummary").textContent = "Keep going";
+  if (!e) renderSummary(null, true);
+  else if (!dismissKey || dismissKey !== key) $("summary").hidden = true;
   $("undo").hidden = !s.done;
-  for (const id of ["fig", "cue", "amount", "ask", "skip"]) $(id).hidden = !e;
-  $("finish").className = e ? "plain" : "main";
-  if (!e) { $("name").textContent = "All done"; $("where").textContent = "Tap Finish to save it."; return; }
+  for (const id of ["fig", "cue", "amount", "skip"]) $(id).hidden = !e;
+  resetFinish();
+  if (!e) { $("restCard").hidden = true; $("name").textContent = "All done"; $("where").textContent = `${s.done} sets complete`; return; }
+  $("restCard").hidden = false;
   $("name").textContent = e.name;
-  $("where").textContent = `Set ${s.set} of ${e.sets}, ${e.load}. Exercise ${s.number} of ${s.of}.`;
-  $("cue").textContent = e.harder ? `${e.cue} Ready for more: ${e.harder.toLowerCase()}.` : e.cue;
-  figure($("fig"), e.id);
-  if (key !== `${s.started_at}-${s.done}`) { key = `${s.started_at}-${s.done}`; amount = e.goal; }
+  $("where").textContent = `Set ${s.set} of ${e.sets} · ${e.load} · Exercise ${s.number}/${s.of}`;
+  $("cue").textContent = e.harder ? `${e.cue} · Progress: ${e.harder}` : e.cue;
+  if (typeof figure === "function") figure($("fig"), e.id);
+  if (key !== s.set_key) {
+    key = s.set_key;
+    amount = e.goal;
+    dismissKey = "";
+    $("estimate").textContent = "";
+    $("camera").hidden = !phoneHost || !["chair_squat", "goblet_squat", "split_squat", "press", "glute_bridge"].includes(e.id);
+    if (!$("camera").hidden) $("camera").href = "form-check?" + new URLSearchParams({exercise: e.id, key});
+  }
   $("number").textContent = amount;
-  $("unit").textContent = e.unit + (e.each ? ` ${e.each}` : "");
-  $("rest").textContent = s.rest_left ? `Rest ${clock(s.rest_left)}. After the next set, tap how it felt:` : "After the set, tap how it felt:";
+  $("unit").textContent = (e.unit === "seconds" ? "sec" : e.unit) + (e.each ? ` ${e.each}` : "");
+  tickRest();
 }
+
+$("dismissSummary").onclick = () => {
+  if (s && s.active) {
+    $("summary").hidden = true;
+    dismissKey = "keep";
+    setTimeout(() => { if (dismissKey === "keep") $("summary").hidden = true; }, 100);
+  } else {
+    dismissKey = s?.last_at ? String(s.last_at) : "none";
+    $("summary").hidden = true;
+  }
+};
+
 async function call(path, body) {
   if (busy) return; busy = !!body;
   try {
     const r = await fetch(`/strength/${path}`, body ? { method: "POST", headers: { "X-Workout": "1" }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) } : { signal: AbortSignal.timeout(4000) });
     if (!r.ok) throw 0;
     const next = await r.json();
-    if (body || !busy) { s = next; $("error").textContent = ""; show(); }
+    if (body || !busy) {
+      const prevKey = s?.set_key, prevRest = s?.rest_left || 0;
+      const startedBefore = s?.active, endedNow = next.active === false;
+      s = next; $("error").textContent = "";
+      restBase = next.rest_left || 0; restAt = performance.now();
+      if (restBase && (s.set_key !== prevKey || restBase > prevRest)) restStart = restBase;
+      if (endedNow && startedBefore) { dismissKey = ""; await loadHistory(); }
+      show();
+    }
   } catch { $("error").textContent = body ? "That wasn't saved. Check your Wi-Fi and tap again." : "Can't reach the tracker. Check that the Mac is on."; }
   finally { if (body) busy = false; }
 }
-$("start").onclick = () => call("start", {});
-$("finish").onclick = () => { if (!s.exercise || confirm("Finish now? Your sets so far are saved.")) call("finish", {}); };
-$("undo").onclick = () => call("undo", {});
-$("skip").onclick = () => call("set", { n: s.done, amount: 0, effort: "skip" });
-$("less").onclick = () => { amount = Math.max(0, amount - s.exercise.step); show(); };
-$("more").onclick = () => { amount = Math.min(600, amount + s.exercise.step); show(); };
-for (const b of document.querySelectorAll("[data-effort]")) b.onclick = () => { navigator.vibrate?.(30); call("set", { n: s.done, amount, effort: b.dataset.effort }); };
-for (const id of [...during, "before"]) $(id).hidden = true;
+
+$("start").onclick = () => { dismissKey = ""; loadHistory(); call("start", {}); };
+$("finish").onclick = () => {
+  if (s && !s.exercise) { resetFinish(); call("finish", {}); return; }
+  if ($("finish").dataset.armed === "1") { resetFinish(); call("finish", {}); return; }
+  const b = $("finish");
+  b.dataset.armed = "1"; b.textContent = "Confirm?"; b.classList.remove("plain"); b.classList.add("main");
+  clearTimeout(finishTimer);
+  finishTimer = setTimeout(resetFinish, 4000);
+};
+$("undo").onclick = () => { resetFinish(); call("undo", {}); };
+$("skip").onclick = () => { resetFinish(); call("set", { n: s.done, amount: 0, effort: "skip" }); };
+$("less").onclick = () => { if (s?.exercise) amount = Math.max(0, amount - s.exercise.step); $("number").textContent = amount; };
+$("more").onclick = () => { if (s?.exercise) amount = Math.min(600, amount + s.exercise.step); $("number").textContent = amount; };
+for (const b of document.querySelectorAll("[data-effort]")) b.onclick = () => { resetFinish(); navigator.vibrate?.(30); call("set", { n: s.done, amount, effort: b.dataset.effort }); };
+for (const id of [...during, "before", "summary"]) $(id).hidden = true;
+loadHistory();
+setInterval(tickRest, 250);
 (async function loop() { await call("state"); setTimeout(loop, 1000); })();
 </script>
-</html>

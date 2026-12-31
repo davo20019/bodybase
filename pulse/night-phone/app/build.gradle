@@ -1,13 +1,40 @@
 plugins { id 'com.android.application' }
 
+def phoneUpdate = project.hasProperty('phoneUpdate')
+if (phoneUpdate && (project.hasProperty('publicBuild') || !project.hasProperty('localSigning'))) {
+    throw new GradleException('An in-place phone build requires private local signing')
+}
+def phoneHost = phoneUpdate || project.hasProperty('phoneHost')
+if (phoneHost) apply plugin: 'com.chaquo.python'
+
 def publicBuild = project.hasProperty('publicBuild')
+// Private firmware support is opt-in. Never bundle vendor binaries in community builds.
+def ringLibs = file(System.getenv('BODYREADOUT_O2RING_LIBS') ?: new File(System.getProperty('user.home'), '.bodyreadout/o2ring'))
+def ringSdk = new File(ringLibs, 'lepu-blepro-1.4.3.aar')
+def ringBus = new File(ringLibs, 'LiveEventBus-1.8.14.aar')
+def hasRingSdk = !publicBuild && (phoneUpdate || project.hasProperty('ringSdk')) && ringSdk.isFile() && ringBus.isFile()
+if (!publicBuild && project.hasProperty('ringSdk') && !hasRingSdk) {
+    throw new GradleException('Missing private O2Ring SDK or LiveEventBus')
+}
 def sdkFile = file(System.getenv("BODYREADOUT_DATA_AAR") ?: "libs/samsung-health-data-api-1.1.0.aar")
 def hasSamsung = !publicBuild && sdkFile.isFile()
 if (!publicBuild && System.getenv('BODYREADOUT_DATA_AAR') && !hasSamsung) {
     throw new GradleException('Missing configured Samsung AAR')
 }
 
+def deviceSdk = file('../../../src/bodyreadout/device_sdk')
+def deviceSources = layout.buildDirectory.dir('generated/deviceSdk')
+def generateDevices = tasks.register('generateDevices', Exec) {
+    inputs.files(fileTree(deviceSdk) { include '**/*.py', '**/*.json', '**/*.java' })
+    outputs.dir(deviceSources)
+    def python = System.getProperty('os.name').startsWith('Windows') ? 'python' : 'python3'
+    commandLine python, '-B', new File(deviceSdk, 'generate.py'), deviceSources.get().asFile
+}
+
 android {
+    sourceSets.main.java.srcDir(deviceSources.get().asFile)
+    sourceSets.main.java.srcDir(hasRingSdk ? 'src/lepu/java' : 'src/openRing/java')
+    sourceSets.main.java.srcDir(phoneHost ? 'src/host/java' : 'src/companion/java')
     buildFeatures { buildConfig true }
     sourceSets.main.java.srcDir(hasSamsung ? 'src/samsung/java' : 'src/community/java')
     sourceSets.main.java.srcDir('../../brand/java')
@@ -18,18 +45,44 @@ android {
     defaultConfig {
         buildConfigField "boolean", "HAS_SAMSUNG", hasSamsung.toString()
         applicationId 'dev.loor.night'
+        if (phoneHost) {
+            manifestPlaceholders.phoneLabel = phoneUpdate ? 'BodyReadout' : 'BodyReadout Preview'
+            if (!phoneUpdate) {
+                applicationIdSuffix '.preview'
+                versionNameSuffix '-preview'
+            }
+            ndk { abiFilters 'arm64-v8a', 'x86_64' }
+        }
         minSdk 31
         targetSdk 36
-        versionCode 33
-        versionName '1.31'
+        versionCode 34
+        versionName '1.32'
+        if (phoneUpdate) {
+            versionCode 112
+            versionName '1.110'
+        }
     }
     buildTypes { release { if (!publicBuild && project.hasProperty("localSigning")) signingConfig signingConfigs.debug } }
+    // Never exercise the generated guest sessions against a regular app installation.
+    if (project.hasProperty("guestChecks") && !phoneHost) {
+        buildTypes.debug.applicationIdSuffix = ".guestcheck"
+        defaultConfig.testInstrumentationRunner = "dev.loor.night.GuestChecks"
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
 dependencies {
+    if (hasRingSdk) {
+        implementation files(ringSdk, ringBus)
+        implementation 'no.nordicsemi.android:ble:2.10.0'
+        implementation 'androidx.lifecycle:lifecycle-livedata:2.8.7'
+        implementation 'commons-io:commons-io:2.18.0'
+        implementation 'io.getstream:stream-log-android:1.1.4'
+        implementation 'io.getstream:stream-log-android-file:1.1.4'
+    }
+    implementation 'com.google.mlkit:genai-prompt:1.0.0'
     implementation 'com.google.zxing:core:3.5.3'
     implementation 'androidx.core:core:1.9.0'
     if (hasSamsung) implementation files(sdkFile)
@@ -50,3 +103,58 @@ if (!publicBuild) {
     android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/soundModel').get().asFile)
     tasks.named('preBuild') { dependsOn(phoneAssets) }
 }
+
+// Opt in only. Ship the same validators and analysis code as the desktop.
+// Use a source allowlist to avoid ever packaging a working tree or local records.
+if (phoneHost) {
+    android.sourceSets.main.res.srcDir("src/host/res")
+    android.sourceSets.debug.manifest.srcFile("src/host/AndroidManifest.xml")
+    if (phoneUpdate) android.sourceSets.release.manifest.srcFile("src/host/AndroidManifest.xml")
+    dependencies {
+        implementation "androidx.activity:activity:1.9.3"
+        implementation "androidx.camera:camera-camera2:1.4.2"
+        implementation "androidx.camera:camera-lifecycle:1.4.2"
+        implementation "androidx.camera:camera-view:1.4.2"
+        implementation "com.google.mlkit:pose-detection:18.0.0-beta5"
+        implementation "org.bouncycastle:bcpkix-jdk18on:1.87"
+        implementation "com.google.android.gms:play-services-wearable:17.1.0"
+        implementation "com.google.android.gms:play-services-basement:18.10.0"
+    }
+    android.packaging.resources.excludes += ["META-INF/versions/**/OSGI-INF/MANIFEST.MF"]
+    android.packaging.resources.merges += ["META-INF/LICENSE.md", "META-INF/NOTICE.md"]
+    // The standalone preview is debug only. An explicit private update keeps the companion identity.
+    androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
+        it.enable = phoneUpdate
+    }
+    android.defaultConfig.testInstrumentationRunner = "test.generated.PhoneCheck"
+    android.sourceSets.androidTest.java.srcDir("src/hostTest/java")
+    def shared = tasks.register('preparePhonePython', Sync) {
+        from('../../') {
+            include 'third_party/renpho/body_metrics.py', 'third_party/renpho/LICENSE', 'archive.py', 'breath_compare.py', 'cpap.py', 'dashboard.py', 'device_bridge.py',
+                'morning.py', 'night_bridge.py', 'night_signals.py', 'optical_rate.py', 'oxygen_data.py',
+                'phone_archive.py', 'history_exchange.py', 'phone_receiver.py', 'pressure.py', 'pulse_data.py', 'reading_store.py', 'replay.py',
+                'review.py', 'scale_data.py', 'sound_data.py', 'wifi_receiver.py', 'workout_live.py',
+                'wrist_timing.py', 'morning.html', 'review.html', 'body.css', 'body.js',
+                'dashboard.css', 'dashboard.js', 'meal_view.css', 'meal_view.js', 'phone_use.js',
+                'ecg-research/analysis.js', 'ecg-research/viewer.js', 'ecg-research/viewer.css'
+        }
+        from('../../../src') {
+            include 'pulse_insights/*.py', 'bodyreadout/*.py', 'bodyreadout/routes/acadia.json',
+                'bodyreadout/routes/blue-ridge.json', 'bodyreadout/routes/grand-canyon.json',
+                'bodyreadout/static/history.html', 'bodyreadout/static/strength.html',
+                'bodyreadout/static/routes.html', 'bodyreadout/static/figure.js',
+                'bodyreadout/static/tv.html', 'bodyreadout/static/rider.js', 'bodyreadout/static/route.js'
+        }
+        into layout.buildDirectory.dir('generated/phonePython')
+    }
+    chaquopy {
+        defaultConfig {
+            version = '3.13'
+            pyc { src = false }
+        }
+        sourceSets.main.srcDir(layout.buildDirectory.dir('generated/phonePython'))
+    }
+    tasks.configureEach { if (it.name.endsWith('PythonSources')) it.dependsOn(shared) }
+}
+
+tasks.named('preBuild') { dependsOn generateDevices }

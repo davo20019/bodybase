@@ -1,5 +1,6 @@
 """Encrypted, expiring 16 kHz mono recordings. No plaintext audio files."""
-from pulse_insights.platform_io import sync_dir, private_file
+from pulse_insights.platform_io import publish_new, sync_dir, private_file
+from pathlib import Path
 import base64
 import io
 import os
@@ -10,8 +11,12 @@ import tempfile
 import time
 import uuid
 import wave
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.exceptions import InvalidTag
+import sys
+if hasattr(sys, "getandroidapilevel"):
+    from mobile_io import AESGCM, InvalidTag
+else:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.exceptions import InvalidTag
 
 DAY=86400000
 NAME=re.compile(r'(\d{13})-(\d{1,5})-(1|7|30)\.enc')
@@ -32,11 +37,11 @@ def commit(path,data):
             os.unlink(f.name)
             raise
     try:
-        try:os.link(f.name,path)
+        try:publish_new(f.name,path)
         except FileExistsError:return False
         sync_dir(path.parent)
         return True
-    finally:os.unlink(f.name)
+    finally:Path(f.name).unlink(missing_ok=True)
 
 def cipher(home,create=False):
     key=home/'private'/'replay.key'

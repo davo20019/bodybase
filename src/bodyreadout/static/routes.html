@@ -4,48 +4,223 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Routes</title>
 <style>
-  :root { color-scheme: dark; --field: #1d3f58; --line: #3b5b72; --ridge: #f0a63c; --ink: #fff6e6; --soft: #b9cfdc; }
+  :root { color-scheme: dark; --bg:#09121e; --surface:#111f2f; --line:#223447; --ink:#eef5fc; --soft:#9bafc5; --mint:#92edd4; --gold:#ffbd62; }
   * { box-sizing: border-box; margin: 0; }
-  body { background: var(--field); color: var(--ink); font: 1.0625rem/1.45 Roboto, "Helvetica Neue", system-ui, sans-serif; }
-  main { max-width: 34rem; margin: 0 auto; padding: 1.75rem 1.25rem 4rem; }
-  h1 { font-size: 2.25rem; line-height: 1.05; letter-spacing: -.02em; } h2 { font-size: 1.35rem; line-height: 1.2; }
-  p { color: var(--soft); } article { padding: 1.75rem 0; border-bottom: 1px solid var(--line); }
-  svg { display: block; width: 100%; height: 5rem; margin: .75rem 0; }
-  button { font: inherit; font-weight: 600; min-height: 3rem; padding: 0 1.1rem; margin: .25rem .6rem 0 0; border: 2px solid var(--soft); border-radius: .6rem; background: none; color: var(--ink); cursor: pointer; }
-  button.main { background: var(--ink); border-color: var(--ink); color: var(--field); }
-  :focus-visible { outline: 3px solid var(--ridge); outline-offset: 2px; }
+  body { background: var(--bg); color: var(--ink); font: 1rem/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 70rem; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
+  nav { display: flex; align-items: center; gap: .35rem; margin-bottom: 1rem; }
+  nav .brand { font-weight: 700; color: var(--mint); margin-right: auto; font-size: 1rem; }
+  nav a { color: var(--soft); text-decoration: none; font-weight: 600; font-size: .92rem; padding: .35rem .6rem; border-radius: .55rem; }
+  nav a[aria-current="page"] { color: var(--ink); background: var(--surface); }
+  h1 { font-size: 1.6rem; letter-spacing: -.02em; margin-bottom: .8rem; }
+  #error { color: #ff9e8a; font-size: .92rem; margin-bottom: .75rem; }
+  #error:empty { display: none; }
+  #notice { color: var(--mint); font-size: .9rem; margin-bottom: .6rem; }
+  #notice:empty { display: none; }
+  #list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .85rem; }
+  article { background: var(--surface); border: 1px solid var(--line); border-radius: 1.1rem; padding: 1rem 1.1rem; }
+  article.active { border-color: rgba(146,237,212,.45); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+  .who { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+  .badge { width: 2.4rem; height: 2.4rem; border-radius: .75rem; background: var(--bg); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; flex: none; }
+  .badge svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: var(--mint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .who h2 { font-size: 1.15rem; line-height: 1.25; letter-spacing: -.01em; }
+  .meta { color: var(--soft); font-size: .86rem; margin-top: .15rem; }
+  .chip { font-size: .78rem; font-weight: 700; padding: .25rem .6rem; border-radius: 999px; background: rgba(146,237,212,.14); color: var(--mint); white-space: nowrap; }
+  .chip.idle { background: var(--bg); color: var(--soft); border: 1px solid var(--line); font-weight: 600; }
+  .profile { margin-top: .85rem; }
+  .profile { position: relative; }
+  .profile svg { display: block; width: 100%; height: 5.4rem; overflow: visible; }
+  .pin { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); padding-bottom: 0; pointer-events: none; }
+  .pinLabel { font-size: .7rem; font-weight: 700; color: #09121e; background: var(--mint); padding: .05rem .35rem; border-radius: .3rem; white-space: nowrap; margin-bottom: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .pinDot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 2px #09121e; }
+  .here { font-size: .86rem; color: var(--mint); margin-top: .5rem; font-weight: 600; }
+  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+  button { font: inherit; font-weight: 600; font-size: .92rem; border-radius: .8rem; cursor: pointer; border: 1px solid var(--line); color: var(--ink); background: #16283b; min-height: 46px; padding: .55rem 1rem; }
+  button.main { background: var(--mint); color: #062018; border-color: var(--mint); }
+  button.danger { color: #ff9e8a; border-color: rgba(255,158,138,.4); background: rgba(255,158,138,.08); }
+  button:disabled { opacity: .5; }
+  :focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+  details.overflow { position: relative; margin-left: auto; }
+  details.overflow summary { list-style: none; cursor: pointer; font-size: .88rem; font-weight: 600; color: var(--soft); border: 1px solid var(--line); border-radius: .8rem; padding: .55rem .8rem; min-height: 46px; display: flex; align-items: center; }
+  details.overflow summary::-webkit-details-marker { display: none; }
+  details.overflow[open] summary { color: var(--ink); background: var(--bg); }
+  details.overflow .menu { position: absolute; right: 0; top: calc(100% + .4rem); background: #16283b; border: 1px solid var(--line); border-radius: .85rem; padding: .4rem; min-width: 12.5rem; z-index: 5; box-shadow: 0 10px 28px rgba(0,0,0,.4); }
+  details.overflow .menu button { width: 100%; text-align: left; border: 0; background: transparent; font-size: .88rem; }
+  details.overflow .menu button.danger { color: #ff9e8a; }
 </style>
-<main><h1>Routes</h1><p>Your real distance moves you along. You pick up where you left off next time.</p><div id="list"></div><p id="error" role="alert"></p></main>
+<main>
+  <nav aria-label="Workout sections">
+    <span class="brand">BodyReadout</span>
+    <a href="/history">History</a>
+    <a href="/strength">Strength</a>
+    <a href="/routes" aria-current="page">Routes</a>
+  </nav>
+  <h1>Routes</h1>
+  <p id="error" role="alert"></p>
+  <p id="notice" role="status"></p>
+  <div id="list"></div>
+</main>
 <script>
 const $ = id => document.getElementById(id);
-const el = (t, x, c) => { const e = document.createElement(t); if (x) e.textContent = x; if (c) e.className = c; return e; };
-let metric = false;
-const far = m => metric ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} miles`, up = m => metric ? `${m} m` : `${Math.round(m * 3.28084 / 10) * 10} ft`;
+const phoneHost = false;
+const el = (t, x, c) => { const e = document.createElement(t); if (x !== null && x !== undefined && x !== "") e.textContent = x; if (c) e.className = c; return e; };
+let metric = false, lastRoutes = [], busy = false;
+const far = m => metric ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`;
+const up = m => metric ? `${Math.round(m)} m` : `${Math.round(m * 3.28084 / 10) * 10} ft`;
+
+const ICONS = {
+  bike: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5L10 9h5.5l3 7.5M10 9L8 5h2.5M12.5 16.5L10 9"/></svg>',
+  walk: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="1.8"/><path d="M11 20l1.5-5-2-3 2-4 3 2.5 2.5.5M12.5 15l3 5M8.5 14l2-3"/></svg>'
+};
+
 async function load() {
-  try { const r = await fetch("/routes/list"); if (!r.ok) throw 0; const d = await r.json(); metric = d.units === "km"; show(d.routes); $("error").textContent = ""; }
-  catch { $("error").textContent = "Can't reach the tracker. Check that the Mac is on."; }
+  try {
+    const r = await fetch("/routes/list", { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    metric = d.units === "km";
+    lastRoutes = d.routes || [];
+    show(lastRoutes);
+    $("error").textContent = "";
+  } catch {
+    $("error").textContent = "Can't reach the tracker. Check that the Mac is on.";
+  }
 }
+
 async function choose(kind, route) {
-  try { const r = await fetch("/routes/choose", { method: "POST", headers: { "X-Workout": "1" }, body: JSON.stringify({ kind, route }) }); if (!r.ok) throw 0; await load(); }
-  catch { $("error").textContent = "That wasn't saved. Check your Wi-Fi and tap again."; }
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await fetch("/routes/choose", { method: "POST", headers: { "X-Workout": "1", "Content-Type": "application/json" }, body: JSON.stringify({ kind, route }), signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw 0;
+    await load();
+  } catch {
+    $("error").textContent = "That wasn't saved. Check your Wi-Fi and tap again.";
+  } finally { busy = false; }
 }
-function button(text, fn, main) { const b = el("button", text, main && "main"); b.onclick = fn; return b; }
+
+function button(text, fn, cls) {
+  const b = el("button", text, cls || "");
+  b.type = "button";
+  b.onclick = () => fn(b);
+  return b;
+}
+
+function twoStepButton(initialText, armedText, cls, action, danger) {
+  const b = button(initialText, () => {}, cls);
+  b.dataset.label = initialText;
+  b.onclick = () => {
+    if (b.dataset.armed === "1") {
+      clearTimeout(b._t);
+      b.dataset.armed = "";
+      b.textContent = b.dataset.label;
+      b.className = cls || "";
+      action();
+      return;
+    }
+    clearTimeout(b._t);
+    b.dataset.armed = "1";
+    b.textContent = armedText;
+    b.className = (cls && cls !== "danger" ? cls + " " : "") + "main";
+    b._t = setTimeout(() => { b.dataset.armed = ""; b.textContent = b.dataset.label; b.className = cls || ""; }, 4000);
+  };
+  return b;
+}
+
+function drawProfile(r) {
+  const wrap = el("div", null, "profile");
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 120 60"); svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", `${r.name} elevation profile`);
+  const pts = (r.profile && r.profile.length >= 2) ? r.profile : [0, 0, 0, 0];
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = (hi - lo) || 1, n = pts.length - 1;
+  const y = h => 46 - (h - lo) / span * 32;
+  const coords = pts.map((h, i) => [i / n * 120, y(h)]);
+  const line = coords.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(" ");
+  const area = document.createElementNS(NS, "path");
+  area.setAttribute("d", `${line} L120,52 L0,52 Z`);
+  area.setAttribute("fill", "rgba(146,237,212,.12)");
+  svg.append(area);
+  const full = document.createElementNS(NS, "path");
+  full.setAttribute("d", line);
+  full.setAttribute("fill", "none"); full.setAttribute("stroke", "rgba(155,175,197,.55)"); full.setAttribute("stroke-width", "1.2");
+  full.setAttribute("vector-effect", "non-scaling-stroke");
+  svg.append(full);
+  wrap.append(svg);
+  if (r.now) {
+    const pct = Math.min(100, Math.max(0, r.now.position_m / Math.max(1, r.length_m) * 100));
+    const px = pct / 100 * 120, py = y(hAt(pts, pct));
+    const clipId = "prog-" + String(r.id).replace(/[^a-z0-9]/gi, "");
+    const defs = document.createElementNS(NS, "defs"), clip = document.createElementNS(NS, "clipPath");
+    clip.setAttribute("id", clipId);
+    const rect = document.createElementNS(NS, "rect");
+    rect.setAttribute("x", "0"); rect.setAttribute("y", "0"); rect.setAttribute("width", px.toFixed(2)); rect.setAttribute("height", "60");
+    clip.append(rect); defs.append(clip); svg.append(defs);
+    const doneArea = document.createElementNS(NS, "path");
+    doneArea.setAttribute("d", `${line} L120,52 L0,52 Z`);
+    doneArea.setAttribute("fill", "rgba(146,237,212,.32)"); doneArea.setAttribute("clip-path", `url(#${clipId})`);
+    const doneLine = document.createElementNS(NS, "path");
+    doneLine.setAttribute("d", line);
+    doneLine.setAttribute("fill", "none"); doneLine.setAttribute("stroke", "#92edd4"); doneLine.setAttribute("stroke-width", "2");
+    doneLine.setAttribute("vector-effect", "non-scaling-stroke"); doneLine.setAttribute("clip-path", `url(#${clipId})`);
+    svg.append(doneArea, doneLine);
+    const pin = el("div", null, "pin"), dot = el("span", null, "pinDot"), lbl = el("span", "You are here", "pinLabel");
+    pin.style.left = `${pct}%`; pin.style.top = `${py / 60 * 100}%`;
+    if (pct > 72) pin.classList.add("left-align");
+    pin.append(lbl, dot);
+    wrap.append(pin);
+  }
+  return wrap;
+}
+
+function hAt(pts, pct) {
+  const n = pts.length - 1, idx = Math.min(100, Math.max(0, pct)) / 100 * n, i0 = Math.floor(idx), i1 = Math.min(n, i0 + 1);
+  return pts[i0] + (pts[i1] - pts[i0]) * (idx - i0);
+}
+
 function show(routes) {
   $("list").replaceChildren(...routes.map(r => {
-    const a = el("article"), lo = Math.min(...r.profile), hi = Math.max(...r.profile), n = r.profile.length - 1;
-    const pts = r.profile.map((h, i) => `${i / n * 100},${95 - (h - lo) / (hi - lo) * 85}`).join(" L"), done = r.now ? r.now.position_m / r.length_m * 100 : 0;
-    a.append(el("h2", r.name), el("p", `${r.kind === "bike" ? "Bike" : "Treadmill"}. ${far(r.length_m)}${r.loop ? " around" : ""}, ${up(r.climb_m)} of climbing.`));
-    a.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><clipPath id="c-${r.id}"><path d="M0,0H${done}V100H0Z"/></clipPath><path d="M0,100 L${pts} L100,100Z" fill="var(--line)"/><path d="M0,100 L${pts} L100,100Z" fill="var(--ridge)" clip-path="url(#c-${r.id})"/></svg>`);
+    const a = el("article", null, r.now ? "active" : "");
+    const top = el("div", null, "top"), who = el("div", null, "who"), badge = el("div", null, "badge");
+    badge.innerHTML = ICONS[r.kind === "bike" ? "bike" : "walk"];
+    const titles = el("div"), name = el("h2", r.name), meta = el("div", `${r.kind === "bike" ? "Bike" : "Treadmill"} · ${far(r.length_m)}${r.loop ? " loop" : ""} · ${up(r.climb_m)} climb`, "meta");
+    titles.append(name, meta); who.append(badge, titles);
+    top.append(who, el("span", r.now ? "On" : "Off", r.now ? "chip" : "chip idle"));
+    a.append(top, drawProfile(r));
     if (r.now) {
-      a.append(el("p", r.now.finished && !r.loop ? "You finished this one." : `You're ${far(r.now.position_m)} in, ${far(r.length_m - r.now.position_m)} to go.`));
-      a.append(button("Stop using routes", () => choose(r.kind, null)), button("Start over", () => confirm("Go back to the beginning of this route?") && choose(r.kind, r.id)));
-    } else a.append(button(r.kind === "bike" ? "Ride this" : "Walk this", () => {
+      const stateText = r.now.finished && !r.loop ? "Route complete" : `${far(r.now.position_m)} in · ${far(Math.max(0, r.length_m - r.now.position_m))} to go`;
+      a.append(el("p", stateText, "here"));
+      const actions = el("div", null, "actions");
+      actions.append(button("Continue", () => {
+        if (!phoneHost) { location.href = "/"; return; }
+        load().then(() => { $("notice").textContent = "Route is active. Position updates as you move on your machine."; });
+      }, "main"));
+      const stop = button("Stop", () => choose(r.kind, null));
+      stop.title = "Stop using routes and return to the standard workout view";
+      actions.append(stop);
+      const det = el("details", null, "overflow"), sum = el("summary", "Options"), menu = el("div", null, "menu");
+      menu.append(twoStepButton("Start over", "Confirm start over", "danger", () => { det.open = false; choose(r.kind, r.id); }, true));
+      det.append(sum, menu);
+      actions.append(det);
+      a.append(actions);
+    } else {
+      const actions = el("div", null, "actions");
       const other = routes.find(o => o.kind === r.kind && o.now && o.now.position_m > 100 && !o.now.finished);
-      if (!other || confirm(`This drops your progress on ${other.name}. Switch?`)) choose(r.kind, r.id);
-    }, true));
+      const label = r.kind === "bike" ? "Ride this route" : "Walk this route";
+      if (other) {
+        actions.append(twoStepButton(label, `Switch from ${other.name}?`, "main", () => choose(r.kind, r.id), false));
+      } else {
+        actions.append(button(label, () => choose(r.kind, r.id), "main"));
+      }
+      a.append(actions);
+    }
     return a;
   }));
 }
-load(); document.addEventListener("visibilitychange", () => document.hidden || load());
+
+load();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
 </html>

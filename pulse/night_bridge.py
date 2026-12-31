@@ -15,8 +15,16 @@ def snapshot(home, name, doc):
     folder=home/'health'
     folder.mkdir(mode=0o700,parents=True,exist_ok=True)
     dst=folder/name
-    if dst.exists() and json.loads(dst.read_bytes())['end']>doc['end']:
-        raise ValueError('Stale snapshot')
+    if dst.exists():
+        old=json.loads(dst.read_bytes())
+        if old['end']>doc['end']:raise ValueError('Stale snapshot')
+        # Preserve the receipt time of status checks, but avoid republishing data.
+        if 'records' in doc and old==doc:return
+    publish_snapshot(dst, doc)
+
+def publish_snapshot(dst, doc):
+    """Atomically replace a validated history snapshot and flush it before acknowledging."""
+    folder=dst.parent
     with tempfile.NamedTemporaryFile(dir=folder, delete=False) as f:
         f.write(json.dumps(doc,allow_nan=False,separators=(',',':')).encode())
         f.flush()

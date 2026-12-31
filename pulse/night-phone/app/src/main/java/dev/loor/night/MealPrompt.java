@@ -9,7 +9,7 @@ import java.util.Date;
 /** One private notification for the most recent unanswered test. Older items stay in the inbox. */
 public final class MealPrompt extends BroadcastReceiver {
     private static final int ID=73;
-    private static final int[] buttons={R.id.meal_fasting,R.id.meal_before,R.id.meal_after,R.id.meal_bedtime};
+    private static final int[] buttons={R.id.meal_fasting,R.id.meal_before,R.id.meal_after,R.id.meal_bedtime,R.id.meal_unsure};
     static String time(long at){
         return DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(new Date(at));
     }
@@ -32,7 +32,7 @@ public final class MealPrompt extends BroadcastReceiver {
         var open=PendingIntent.getActivity(c,ID,new Intent(c,MeterActivity.class).putExtra("inbox",true),
             PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n=new Notification.Builder(c,"guide_meal").setSmallIcon(R.drawable.ic_glucose)
-            .setVisibility(Notification.VISIBILITY_SECRET).setContentTitle("Blood sugar · Add timing")
+            .setVisibility(Notification.VISIBILITY_SECRET).setContentTitle("Blood sugar · Before or after food?")
             .setContentText(time(item.at())+" · Tap to choose").setContentIntent(open)
             .setStyle(new Notification.DecoratedCustomViewStyle()).setCustomBigContentView(content).build();
         nm.notify(ID,n);

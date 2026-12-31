@@ -5,7 +5,7 @@ from bisect import bisect_left
 import os, json, tempfile, statistics, subprocess, sys, hashlib, time
 from pulse_insights.platform_io import lock as acquire_lock
 import pulse_insights
-from pulse_insights import air_summary
+from pulse_insights import air_summary, oxygen_summary
 import cpap
 from pulse_data import summarize, median, HOME
 from archive import decode
@@ -13,6 +13,13 @@ from oxygen_data import merge_oxygen
 from wrist_timing import clean_segments, timing_quality
 
 TEMPLATE=Path(__file__).with_name('morning.html')
+# Bundled Android files may share a timestamp across app updates.
+REPORT_VERSION=b'night-cache-v3'
+CHECK_SUFFIXES=('-oxygen-check.json', '-respiration-check.json')
+ANALYSIS_FILES=(Path(__file__),Path(cpap.__file__),Path(oxygen_summary.__file__),
+                *(Path(__file__).with_name(name+'.py') for name in
+                  ('night_signals','wrist_timing','optical_rate','breath_compare','pulse_data','oxygen_data')))
+
 def save(path,content):
     path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
@@ -21,8 +28,24 @@ def save(path,content):
         os.fsync(f.fileno())
     os.replace(f.name,path)
 
+class SoundFrames(dict):
+    """Index the existing timestamps once per build instead of scanning all nights for each session."""
+    def between(self, start, stop):
+        if not hasattr(self, 'times'):
+            self.times = sorted(self)
+        for i in range(bisect_left(self.times,start),bisect_left(self.times,stop)):
+            t = self.times[i]
+            yield t,self[t]
+
+
+def frame_window(frames,start,stop):
+    if isinstance(frames,SoundFrames):
+        return frames.between(start,stop)
+    return ((t,f) for t,f in frames.items() if start<=t<stop)
+
+
 def sound_frames(home):
-    frames={}
+    frames=SoundFrames()
     for path in sorted((home/'sound').glob('*/*.json')):
         for f in json.loads(path.read_bytes())['frames']:
             frames[f[0]]=f[1:]
@@ -108,7 +131,30 @@ def set_awake(home, payload):
     if not isinstance(rows,list) or len(rows)>100:raise ValueError
     for pair in rows:
         if not isinstance(pair,list) or len(pair)!=2 or any(type(n)!=int for n in pair) or not 0<=pair[0]<pair[1]<=span:raise ValueError
-    save(home/'awake'/(sid+'.json'),json.dumps(sorted(rows)))
+    path=home/'awake'/(sid+'.json')
+    if not path.exists() or json.loads(path.read_bytes())!=sorted(rows):
+        save(path,json.dumps(sorted(rows)))
+
+def with_checks(home, night):
+    """Sync receipts can change without any new measurements."""
+    start=night['base']
+    end=start+night['span']
+    check=None
+    breaths=[]
+    for path in sorted((home/'health').glob('*-check.json')):
+        doc=json.loads(path.read_bytes())
+        if doc['start']>=end or doc['end']<=start:continue
+        if doc['kind']=='respiration-check':
+            breaths.append([doc['end']-start,doc['count']])
+        elif doc['kind']=='oxygen-check':
+            checked=path.stat().st_mtime_ns//1000000
+            if check is None or checked>check['checked']:
+                check=dict(count=doc['count'],checked=checked,start=doc['start'],end=doc['end'])
+    extras=dict(night['extras'])
+    extras.pop('breathChecks',None)
+    if breaths:extras['breathChecks']=sorted(breaths)
+    return dict(night,check=check,extras=extras)
+
 
 def analyze(home,folder,frames,phone=None):
     detail={'battery':[],'contact':[],'pulse':[],'motionRequested':True,'timingRequested':True}
@@ -130,8 +176,9 @@ def analyze(home,folder,frames,phone=None):
             if t>lost:contact.append([lost,t])
             lost=None
     if lost is not None:contact.append([lost,span])
-    extras={};check=None
+    extras={}
     for p in sorted((home/'health').glob('*.json')):
+        if p.name.endswith(CHECK_SUFFIXES):continue
         d=json.loads(p.read_bytes())
         if d['start']>=stop or d['end']<=base:continue
         k=d['kind']
@@ -139,14 +186,6 @@ def analyze(home,folder,frames,phone=None):
         if k=='skin-series-v1':
             for a,b,v,low,high in d['records']:
                 if a<stop and b>base:extras.setdefault('skin',[]).append([a-base,b-base,v,low,high])
-            continue
-        if k=='respiration-check':
-            extras.setdefault('breathChecks',[]).append([d['end']-base,d['count']])
-            continue
-        if k=='oxygen-check':
-            checked=int(p.stat().st_mtime*1000)
-            if check is None or checked>check['checked']:
-                check=dict(count=d['count'],checked=checked,start=d['start'],end=d['end'])
             continue
         for rec in d['records']:
             t,v=rec[:2]
@@ -187,7 +226,7 @@ def analyze(home,folder,frames,phone=None):
         if detail.get(key):extras[key]=[r for r in detail[key] if clear_minute(r[0])]
     candidates=[(t,v) for t,v in detail.get('motionRate',[]) if clear_minute(t)]
     if candidates:extras['motionRate']=candidates
-    complete=r['has_stop'] and not r['missing_parts']
+    complete=r['has_stop'] and not r['missing_parts'] and not r.get('interrupted')
     beats=[]
     for r_min in rows:
         t=r_min['minute']*60000
@@ -246,7 +285,7 @@ def analyze(home,folder,frames,phone=None):
         detail['battery']=[[t,v,0,0,0] for t,v in archive['samples']]
     pulse=detail['pulse']
     keep=[(t,v) for t,v in pulse if usable(t)]
-    sounds=sorted((t-base,f) for t,f in frames.items() if base<=t<stop and len(f)==3)
+    sounds=sorted((t-base,f) for t,f in frame_window(frames,base,stop) if len(f)==3)
     mic=[t for t,f in sounds]
     hits=[t for t,f in sounds if f[0]>=5000 and asleep(t)]
     soundgaps=gaps(mic,span)
@@ -276,13 +315,16 @@ def analyze(home,folder,frames,phone=None):
     secs=sum(asleep(t) for t in mic)*.975
     gaps_hr=gaps([t for t,v in pulse],span)
     observation=home/'observations'/(r['session']+'.json')
-    return dict(watchSummary=json.loads(observation.read_bytes()) if observation.exists() else None,id=r['session'],base=base,span=span,cpap=cpap.timeline(home,base,stop),parts=r['missing_parts'],final=r['has_stop'],
+    night=dict(watchSummary=json.loads(observation.read_bytes()) if observation.exists() else None,id=r['session'],base=base,span=span,cpap=cpap.timeline(home,base,stop),parts=r['missing_parts'],final=r['has_stop'],
+        interrupted=r.get('interrupted',False),
         date=datetime.fromtimestamp(stop/1000).date().isoformat(),minutes=mins,awake=awake,manual=json.loads(labels.read_bytes()) if labels.exists() else [],contact=contact,
         batterySource=source,batteryLevels=[[t,v] for t,v,*_ in detail['battery'] if 0<=v<=100],battery=battery(detail['battery']),mic=len(mic),micSecs=secs,rate=round(matched*3600/secs,1) if secs else None,
-        snore=matched if secs else None,episodes=eps,oxygen=oxy,series=series,intervalStats=interval_stats,oxygenMarkers=[[t-base,v] for t,v in r['oxygen_markers']],check=check,extras=extras,hr=median([v for t,v in keep]),
+        snore=matched if secs else None,episodes=eps,oxygen=oxy,oxygen_summary=r["oxygen_summary"],series=series,intervalStats=interval_stats,oxygenMarkers=[[t-base,v] for t,v in r['oxygen_markers']],extras=extras,hr=median([v for t,v in keep]),
         pulseGaps=gaps_hr,micGaps=soundgaps,accelEmpty=sum(not m['accel_samples'] for m in rows),
-        baselineEligible=not r.get('benchmark') and span>=7200000 and not r['missing_parts'] and r['has_stop'] and len(keep)>=span/2000,
+        baselineEligible=not r.get('benchmark') and span>=7200000 and complete and len(keep)>=span/2000,
         coverage=round(100*(1-sum(b-a for a,b in gaps_hr)/max(1,span)),1))
+
+    return with_checks(home,night)
 
 def with_baseline(data,history):
     data=dict(data)
@@ -298,42 +340,85 @@ def report(data,history):
     payload=json.dumps(with_baseline(data,history),allow_nan=False,separators=(',',':')).replace('<','\\u003c')
     return TEMPLATE.read_text().replace('/*NIGHT_DATA*/null',payload)
 
-def cached(home,folder,base,frames,force,check_id=None):
-    # Reuse past nights. A late phone batch invalidates only overlapping sessions.
-    end=base+13*3600000
-    digest=hashlib.sha256()
-    for p in (Path(__file__),Path(cpap.__file__),Path(__file__).with_name('night_signals.py'),Path(__file__).with_name('wrist_timing.py'),Path(__file__).with_name('optical_rate.py'),Path(__file__).with_name('breath_compare.py'),Path(__file__).with_name('pulse_data.py'),Path(__file__).with_name('oxygen_data.py'),folder,home/'benchmarks'/(folder.name+'.breaths.json'),home/'awake'/(folder.name+'.json'),home/'benchmarks'/(folder.name+'.levels.json'),home/'observations'/(folder.name+'.json')):
-        if p.exists():digest.update(str(p.stat().st_mtime_ns).encode())
+def measurement_files(home):
+    for group in ('health','oxygen'):
+        for path in sorted((home/group).glob('*.json')):
+            if not path.name.endswith(CHECK_SUFFIXES):
+                yield path
+
+
+def recording_key(home,folder,base,end,frames,check_id):
+    digest=hashlib.sha256(REPORT_VERSION)
+    paths=[*ANALYSIS_FILES,folder,home/'benchmarks'/(folder.name+'.breaths.json'),
+           home/'awake'/(folder.name+'.json'),home/'benchmarks'/(folder.name+'.levels.json'),
+           home/'observations'/(folder.name+'.json')]
     if isinstance(check_id,str) and len(check_id)==32 and all(c in '0123456789abcdef' for c in check_id):
-        check=home/'breath-checks'/(check_id+'.json')
-        if check.exists():digest.update(str(check.stat().st_mtime_ns).encode())
+        paths.append(home/'breath-checks'/(check_id+'.json'))
+    for p in paths:
+        if p.exists():digest.update(f'{p.name}/{p.stat().st_mtime_ns};'.encode())
     for p in cpap.files(home,base,end):
-        digest.update(f'{p.name}/{p.stat().st_mtime_ns}'.encode())
-    for group in ['health','oxygen']:
-        for p in sorted((home/group).glob('*.json')):
-            if base-72000000<=int(p.name.split('-')[0].split('.')[0])<end:digest.update(str(p.stat().st_mtime_ns).encode())
-    for t,f in frames.items():
-        if base<=t<end:digest.update(str((t,f)).encode())
-    key=digest.hexdigest()
+        digest.update(f'{p.name}/{p.stat().st_mtime_ns};'.encode())
+    # A sync window may grow during the day. Only rows touching this recording
+    # matter, even when a fresh upload replaces the entire window.
+    for p in measurement_files(home):
+        if not base-72000000<=int(p.name.split('-')[0].split('.')[0])<end:continue
+        doc=json.loads(p.read_bytes())
+        kind=doc['kind']
+        for row in doc['records']:
+            stop=row[2] if kind=='stage' else row[1] if kind.endswith('-series-v1') else row[0]+1
+            if row[0]<end and stop>base:
+                digest.update(str((kind,row)).encode())
+    for t,f in frame_window(frames,base,end):
+        digest.update(str((t,f)).encode())
+    return digest.hexdigest()
+
+
+def cached(home,folder,base,end,frames,force,check_id=None):
     path=home/'reports'/'.cache'/(folder.name+'.json')
+    # Compute the key before analysis so a concurrent import stays pending.
+    key=recording_key(home,folder,base,end,frames,check_id)
     if not force and path.exists():
-        doc=json.loads(path.read_bytes())
-        if doc['key']==key:return doc['data']
+        try:
+            doc=json.loads(path.read_bytes())
+            if doc['key']==key and doc['data']['id']==folder.name:
+                return with_checks(home,doc['data'])
+        except (ValueError,KeyError,TypeError):
+            pass  # Rebuild damaged derived data from the original recording.
     d=analyze(home,folder,frames)
     save(path,json.dumps(dict(key=key,data=d),allow_nan=False))
     return d
 
-def generate(home=HOME,notify=False,force=False):
+
+def summary_row(night):
+    item={k:night[k] for k in ('date','id','span','hr','rate','coverage','battery','baselineEligible','final','parts')}
+    watch=night.get('watchSummary') or {}
+    item.update(interrupted=night.get('interrupted',False),base=night['base'],snore=night['snore'],micSecs=night['micSecs'],episodeCount=len(night['episodes']))
+    item.update(oxygen_summary=night.get("oxygen_summary"),oxygen=watch.get('oxygenAveragePct'),sleep=watch.get('minutes'))
+    item['metrics']=pulse_insights.nightly(night)
+    return item
+
+
+def generate(home=HOME,notify=False,force=False,*,index_only=False,progress=None):
     out=home/'reports'
     out.mkdir(exist_ok=True,parents=True,mode=0o700)
     with (out/'.morning.lock').open('a') as lock:
         acquire_lock(lock)
-        paths=[home/'cpap-summaries',Path(air_summary.__file__),home/'cpap',Path(cpap.__file__),Path(pulse_insights.__file__),Path(__file__),Path(__file__).with_name("night_signals.py"),Path(__file__).with_name("wrist_timing.py"),Path(__file__).with_name("optical_rate.py"),Path(__file__).with_name("breath_compare.py"),home/'breath-checks',Path(__file__).with_name("pulse_data.py"),Path(__file__).with_name("oxygen_data.py"),TEMPLATE,home/'observations',home/'benchmarks',home/'sessions',home/'health',home/'oxygen',home/'awake',
-            *(home/'sessions').glob('*'),*(home/'sound').glob('*')]
-        stamp=hashlib.sha256(str([(p.name,p.stat().st_mtime_ns) for p in paths if p.exists()]).encode()).hexdigest()
-        state=out/'.revision'
+        paths=[*ANALYSIS_FILES,Path(pulse_insights.__file__),Path(air_summary.__file__),
+               home/'cpap-summaries',home/'cpap',home/'breath-checks',home/'observations',
+               home/'benchmarks',home/'sessions',home/'awake',*measurement_files(home),
+               *sorted((home/'sessions').glob('*')),*sorted((home/'sound').glob('*'))]
+        # Standalone HTML embeds the check status. The phone reads it live.
+        if not index_only:paths.extend([TEMPLATE,home/'health'])
+        stamp=hashlib.sha256(REPORT_VERSION+str([(p.name,p.stat().st_mtime_ns) for p in paths if p.exists()]).encode()).hexdigest()
+        state=out/('.phone-revision' if index_only else '.revision')
         index=out/'.dashboard.json'
-        if not force and index.exists() and state.exists() and state.read_text()==stamp and (out/'latest.html').exists():return
+        if not force and index.exists() and state.exists() and state.read_text()==stamp and (index_only or (out/'latest.html').exists()):
+            try:
+                rows=json.loads(index.read_bytes())
+                if isinstance(rows,list) and all((out/'.cache'/(r['id']+'.json')).is_file() for r in rows):
+                    return
+            except (ValueError,KeyError,TypeError):
+                pass
         sessions=[]
         waiting=False
         for folder in (home/'sessions').glob('*'):
@@ -341,9 +426,13 @@ def generate(home=HOME,notify=False,force=False):
             if not files:continue
             last,body=decode(files[-1].read_bytes())
             if last['mode']!='night':continue
+            if type(last.get('final')) is not bool:continue
+            # Use the last batch clock and the same precision as pulse_data.summarize.
+            last_ns=max((int(line.split(None,1)[0]) for line in body.splitlines()),default=0)
+            end=last['epoch_ms']+round(round(last_ns/1e9,2)*1000)
             if last.get('benchmark')=='green-ppg-v1':
                 if last['final']:
-                    doc=cached(home,folder,last['epoch_ms'],{},force,last.get('breathId'))
+                    doc=cached(home,folder,last['epoch_ms'],end,{},force,last.get('breathId'))
                     target=home/'benchmarks'/(folder.name+'.optical.json')
                     content=json.dumps(dict(session=folder.name,base=doc['base'],final=doc['final'],
                         missingParts=doc['parts'],**doc['extras']['optical']),allow_nan=False,indent=2)
@@ -354,16 +443,24 @@ def generate(home=HOME,notify=False,force=False):
                 waiting=True
                 continue
             if last['part']<10:continue
-            sessions.append((last['epoch_ms'],folder))
+            sessions.append((last['epoch_ms'],folder,end))
         history=[]
+        nights={}
         if sessions:
+            if progress:progress(0,len(sessions),None)
             frames=sound_frames(home)
-            nights={}
-            for base,folder in sorted(sessions):
-                d=cached(home,folder,base,frames,force)
-                if d['span']<600000:continue
+            for count,(base,folder,end) in enumerate(sorted(sessions,reverse=index_only),1):
+                d=cached(home,folder,base,end,frames,force)
                 curr=nights.get(d['date'])
-                if not curr or curr['span']<d['span']:nights[d['date']]=d
+                # Reversing the order for previews must still prefer the earlier session on ties.
+                if d['span']>=600000 and (not curr or curr['span']<d['span'] or
+                                         (index_only and curr['span']==d['span'])):
+                    nights[d['date']]=summary_row(d) if index_only else d
+                if progress:progress(count,len(sessions),nights[max(nights)] if nights else None)
+        if index_only:
+            # Android renders from JSON. Don't retain every raw timeline or write standalone HTML.
+            history=[nights[day] for day in sorted(nights)]
+        elif nights:
             air_days=air_summary.recent(home,limit=None)
             for day,d in sorted(nights.items()):
                 page=report(air_summary.for_night(d,air_days),history)
@@ -379,10 +476,7 @@ def generate(home=HOME,notify=False,force=False):
         # Only aggregate fields are needed to navigate between reports.
         summary=[]
         for night in history:
-            item={k:night[k] for k in ('date','id','span','hr','rate','coverage','battery','baselineEligible','final','parts')}
-            watch=night.get('watchSummary') or {}
-            item.update(oxygen=watch.get('oxygenAveragePct'),sleep=watch.get('minutes'))
-            item['metrics']=pulse_insights.nightly(night)
+            item=night if index_only else summary_row(night)
             item['recovery']=pulse_insights.recovery(item,summary)
             summary.append(item)
         save(index,json.dumps(summary,allow_nan=False))

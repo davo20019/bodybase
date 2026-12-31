@@ -116,3 +116,14 @@ def private_file(path):
         if header[0] != sec.ACCESS_DENIED_ACE_TYPE and sec.ConvertSidToStringSid(sid) not in allowed:
             return False
     return True
+
+
+def publish_new(temporary, target):
+    """Publish a flushed sibling exactly once. Android app storage forbids hard links."""
+    if not hasattr(sys, "getandroidapilevel"):
+        os.link(temporary, target)
+        return
+    with lock_directory(target.parent):
+        if is_link(target) or target.exists():
+            raise FileExistsError
+        os.rename(temporary, target)

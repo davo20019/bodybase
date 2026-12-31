@@ -19,8 +19,46 @@ final class GymStore {
             if(pending(c).length>0)PressureSync.retry(c);
         });
     }
+    /** The training unit is set under Training and imports. Remember it so live numbers never wait for storage. */
+    static void units(Context c,boolean miles){
+        FitnessData.miles=miles;
+        c.getSharedPreferences("controls",0).edit().putBoolean("miles",miles).apply();
+    }
+    static void loadUnits(Context context){
+        Context c=context.getApplicationContext();
+        FitnessData.miles=c.getSharedPreferences("controls",0).getBoolean("miles",PhoneHost.LOCAL);
+        if(!PhoneHost.LOCAL)return;
+        disk.execute(()->{
+            try{units(c,new JSONObject(PhoneHost.call(c,"preferences")).getString("units").equals("mi"));}
+            catch(Exception ignored){/* Keep the last known unit. */}
+        });
+    }
     record Machine(String address,String name,String kind,int mode,long last){}
-    static void forget(Context c,String address){prefs(c).edit().remove(address).apply();}
+    static SharedPreferences autoPrefs(Context c){return c.getSharedPreferences("gym-automatic",0);}
+    static void stopAutomatic(Context c){autoPrefs(c).edit().clear().apply();}
+    static boolean eligible(Context c,Machine d){
+        return d.address()!=null&&d.kind()!=null&&FitnessData.MACHINES.contains(d.kind())&&
+            !c.getSharedPreferences("gym-desktop",0).getBoolean(d.address(),false)&&
+            !c.getSharedPreferences("gym-disabled",0).getBoolean(d.address(),false);
+    }
+    static List<Machine> automatic(Context c){
+        var result=new ArrayList<Machine>();
+        if(!PhoneHost.LOCAL||new File(c.getNoBackupFilesDir(),"return-paused").exists())return result;
+        for(var d:saved(c))if(eligible(c,d)&&autoPrefs(c).getBoolean(d.address(),false))result.add(d);
+        return result;
+    }
+    static void setAutomatic(Context c,Machine d,boolean on){
+        if(on){
+            if(!eligible(c,d))return;
+            remember(c,new Machine(d.address(),d.name(),d.kind(),FitnessData.ALWAYS,d.last()),System.currentTimeMillis());
+        }
+        autoPrefs(c).edit().putBoolean(d.address(),on).apply();
+    }
+    static void forget(Context c,String address){
+        autoPrefs(c).edit().remove(address).apply();
+        prefs(c).edit().remove(address).apply();
+        c.getSharedPreferences("gym-disabled",0).edit().remove(address).apply();
+    }
     static void remember(Context c,Machine d,long now){
         if(d.mode()==FitnessData.ONCE){forget(c,d.address());return;}
         try{

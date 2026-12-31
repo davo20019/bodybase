@@ -37,7 +37,7 @@ final class HeartServer extends BluetoothGattServerCallback {
         BluetoothAdapter adapter = manager.getAdapter();
         if (adapter == null || !adapter.isEnabled()) { owner.fail("Turn on Bluetooth"); return; }
         advertiser = adapter.getBluetoothLeAdvertiser();
-        if (advertiser == null) { owner.fail("BLE sharing unavailable"); return; }
+        if (advertiser == null) { owner.fail("Bluetooth unavailable · Try again"); return; }
         server = manager.openGattServer(owner, this);
         BluetoothGattService service = new BluetoothGattService(id("180d"), BluetoothGattService.SERVICE_TYPE_PRIMARY);
         measurement.addDescriptor(cccd);
@@ -55,7 +55,7 @@ final class HeartServer extends BluetoothGattServerCallback {
 
     @Override public void onServiceAdded(int status, BluetoothGattService service) {
         dispatch(() -> {
-            if (status != GATT_SUCCESS) { owner.fail("BLE service unavailable"); return; }
+            if (status != GATT_SUCCESS) { owner.fail("Restart Bluetooth and retry"); return; }
             AdvertiseSettings settings = new AdvertiseSettings.Builder().setConnectable(true)
                 .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_BALANCED)
                 .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_LOW).build();
@@ -71,7 +71,7 @@ final class HeartServer extends BluetoothGattServerCallback {
         }
         @Override public void onStartFailure(int code) {
             dispatch(() -> owner.fail(code == ADVERTISE_FAILED_DATA_TOO_LARGE
-                ? "Shorten watch name" : "BLE start failed (" + code + ")"));
+                ? "Shorten watch name" : "Restart Bluetooth and retry"));
         }
     };
 
@@ -118,6 +118,28 @@ final class HeartServer extends BluetoothGattServerCallback {
     boolean waiting() { return peers.waiting(); }
     boolean sharing() { return peers.sharing(); }
     boolean ready() { return advertising; }
+    String identity(){
+        BluetoothDevice device=peers.current();
+        if(device==null)return "Unknown device";
+        String address=device.getAddress();
+        try{
+            String name=device.getName();
+            if(name!=null&&!name.isBlank()){
+                name=name.replaceAll("[\\p{Cc}\\p{Cf}]","").trim();
+                if(name.length()>16)name=name.substring(0,15)+"…";
+                return name+"\n"+address;
+            }
+        }catch(SecurityException ignored){}
+        return address;
+    }
+    void decline(long request){
+        var rejected=peers.decline(request);
+        if(rejected==null)return;
+        busy=false;
+        failures=0;
+        owner.refresh();
+        try{server.cancelConnection(rejected);}catch(SecurityException ignored){}
+    }
     void approve(long request) { peers.approve(request); owner.refresh(); }
 
     // Send empty measurements while awaiting consent so the Mac won't time out.

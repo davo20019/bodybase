@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "treadmill",
+  "name": "Treadmill",
+  "profile": "treadmill",
+  "service": "1826",
+  "characteristic": "2acd",
+  "extra": "fff1",
+  "aliases": [
+    "FTMS",
+    "FitShow",
+    "FitShow FS-BT-C1"
+  ]
+}

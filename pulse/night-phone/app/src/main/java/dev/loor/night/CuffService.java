@@ -11,10 +11,11 @@ import android.os.*;
 import java.time.*;
 import java.util.*;
 
-/** One user-selected, bonded monitor. No microphone or watch interaction. */
+/** One user-selected, bonded monitor. PressureSync handles storage and watch prompts. */
 @SuppressLint("MissingPermission")
 public final class CuffService extends Service {
-    static final UUID BP=uuid("1810"), MEASUREMENT=uuid("2a35");
+    static final DeviceProfile DEVICE=DeviceProfile.get("ua_651");
+    static final UUID BP=DEVICE.service(), MEASUREMENT=DEVICE.data();
     private static final UUID CLOCK=uuid("2a08"), CCCD=uuid("2902");
     private static UUID uuid(String n){return UUID.fromString("0000"+n+"-0000-1000-8000-00805f9b34fb");}
     static volatile String state="";
@@ -23,7 +24,17 @@ public final class CuffService extends Service {
     private BluetoothDevice device;
     private BluetoothLeScanner scanner;
     private BluetoothGatt link;
-    private BluetoothGattCharacteristic measurement,clock;
+    private BluetoothGattCharacteristic measurement,clock,feature;
+    private Integer features;
+    private boolean intermediate;
+    private boolean bypassFeatures;
+    private final Runnable featureDeadline=()->{
+        if(feature!=null && link!=null){
+            // A timed-out Android read may still own the GATT queue. Bypass it on reconnect.
+            feature=null; bypassFeatures=true;
+            prepareClock(link);
+        }
+    };
     private BluetoothGattDescriptor subscription;
     private String selected;
     private ZoneId packetZone;
@@ -48,7 +59,7 @@ public final class CuffService extends Service {
     }
     public static final class Restore extends BroadcastReceiver {
         @Override public void onReceive(Context c,Intent i){
-            if(Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())||Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())){restore(c);MeterService.restore(c);ScaleService.restore(c);}
+            if(Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())||Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())){restore(c);MeterService.restore(c);ScaleService.restore(c);RingService.restore(c);}
         }
     }
     @Override public IBinder onBind(Intent i){return null;}
@@ -172,7 +183,8 @@ public final class CuffService extends Service {
     private void close(){
         main.removeCallbacks(deadline);
         BluetoothGatt old=link;link=null;clockPending=false;
-        measurement=null;clock=null;subscription=null;
+        main.removeCallbacks(featureDeadline);
+        measurement=null;clock=null;subscription=null;feature=null;features=null;intermediate=false;
         cooldown=SystemClock.elapsedRealtime()+900;
         if(old!=null){
             try{old.disconnect();}catch(RuntimeException ignored){}
@@ -218,24 +230,33 @@ public final class CuffService extends Service {
             if(!accepts(measurement)){close();return;}
             subscription=measurement.getDescriptor(CCCD);
             if(subscription==null||!g.setCharacteristicNotification(measurement,true)){close();return;}
-            clock=null;
-            for(BluetoothGattService s:g.getServices()){
-                BluetoothGattCharacteristic c=s.getCharacteristic(CLOCK);
-                if(c!=null&&(c.getProperties()&(BluetoothGattCharacteristic.PROPERTY_WRITE|BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE))!=0){clock=c;break;}
-            }
-            if(clock!=null&&setClock(g)){clockPending=true;arm(7000);}
-            else {
-                prefs(CuffService.this).edit().putBoolean("clockSet",false).apply();
-                subscribe(g);
-            }
+            intermediate=bp.getCharacteristic(uuid("2a36"))!=null;
+            // Optional read. Never delay a result indefinitely for quality metadata.
+            feature=bypassFeatures?null:bp.getCharacteristic(uuid("2a49"));
+            try{
+                if(feature!=null && (feature.getProperties()&BluetoothGattCharacteristic.PROPERTY_READ)!=0
+                        && g.readCharacteristic(feature)){
+                    main.postDelayed(featureDeadline,1800);
+                    return;
+                }
+            }catch(RuntimeException ignored){}
+            feature=null;
+            prepareClock(g);
+        }
+        @Override public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic ch,byte[] value,int status){
+            featureResult(g,ch,value,status);
+        }
+        @Override public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic ch,int status){
+            if(Build.VERSION.SDK_INT<33)featureResult(g,ch,ch.getValue(),status);
+        }
+        private void featureResult(BluetoothGatt g,BluetoothGattCharacteristic ch,byte[] value,int status){
+            if(!current(g)||feature==null||ch!=feature)return;
+            main.removeCallbacks(featureDeadline);feature=null;
+            if(status==0&&value!=null&&value.length>=2)features=(value[0]&255)|((value[1]&255)<<8);
+            prepareClock(g);
         }
         @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic ch,int status){
-            if(!current(g)||!clockPending||ch!=clock||!CLOCK.equals(ch.getUuid()))return;
-            clockPending=false;
-            SharedPreferences.Editor p=prefs(CuffService.this).edit().putBoolean("clockSet",status==0);
-            if(status==0)p.putString("zone",ZoneId.systemDefault().getId());
-            p.apply();
-            subscribe(g);
+            clockWritten(g,ch,status);
         }
         @Override public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor d,int status){
             if(!current(g)||d!=subscription)return;
@@ -250,16 +271,33 @@ public final class CuffService extends Service {
             if(Build.VERSION.SDK_INT<33)received(g,ch,ch.getValue());
         }
     };
+    private void prepareClock(BluetoothGatt g){
+            clock=null;
+            for(BluetoothGattService s:g.getServices()){
+                BluetoothGattCharacteristic c=s.getCharacteristic(CLOCK);
+                if(c!=null&&(c.getProperties()&(BluetoothGattCharacteristic.PROPERTY_WRITE|BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE))!=0){clock=c;break;}
+            }
+            if(clock!=null&&setClock(g)){clockPending=true;arm(7000);}
+            else {
+                prefs(CuffService.this).edit().putBoolean("clockSet",false).apply();
+                subscribe(g);
+            }
+        }
+    private void clockWritten(BluetoothGatt g,BluetoothGattCharacteristic ch,int status){
+            if(!current(g)||!clockPending||ch!=clock||!CLOCK.equals(ch.getUuid()))return;
+            clockPending=false;
+            SharedPreferences.Editor p=prefs(CuffService.this).edit().putBoolean("clockSet",status==0);
+            if(status==0)p.putString("zone",ZoneId.systemDefault().getId());
+            p.apply();
+            subscribe(g);
+        }
     private void received(BluetoothGatt g,BluetoothGattCharacteristic ch,byte[] bytes){
         if(!current(g)||!accepts(ch))return;
         // Extend the quiet timeout for every indication, even a failed result.
         arm(30000);
-        Pressure reading=Pressure.decode(bytes,packetZone,System.currentTimeMillis());
-        if(reading==null){
-            prefs(this).edit().putBoolean("skipped",true).apply();return;
-        }
-        state="Receiving saved readings";
-        PressureSync.receive(this,reading);
+        Pressure.Result result=Pressure.decode(bytes,packetZone,System.currentTimeMillis());
+        if(result.reading()!=null)state="Receiving saved readings";
+        PressureSync.receive(this,result,features,intermediate);
     }
 
     // Only these two GATT writes are permitted, and only after Android confirms the bond.

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "ua_651",
+  "name": "A&D UA-651BLE",
+  "profile": "ua_651",
+  "service": "1810",
+  "characteristic": "2a35",
+  "aliases": [
+    "cuff",
+    "blood pressure"
+  ]
+}

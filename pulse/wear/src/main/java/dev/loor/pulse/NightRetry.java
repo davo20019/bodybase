@@ -1,10 +1,13 @@
 package dev.loor.pulse;
 
-/** Main thread. Limit Wi-Fi discovery and failed connections, never a busy transfer. */
+/** Main thread. Bound each Wi-Fi request independently of a blocked socket worker. */
 final class NightRetry {
     private static final long JOIN_MS=15_000;
+    // Allow the 20 s socket read timeout plus scheduling slack. TCP writes can
+    // stall indefinitely and a successful Wi-Fi join says nothing about the phone.
+    private static final long RECEIPT_MS=25_000;
     private static final long[] OFFSETS={0,40_000,99_000};
-    private long started,joinUntil,retryAt;
+    private long started,joinUntil,retryAt,receiptUntil;
     private int attempt,failures;
 
     void begin(long now){
@@ -14,14 +17,21 @@ final class NightRetry {
     }
     private void opened(long now){
         retryAt=0;
+        receiptUntil=0;
         failures=0;
         // Give a slow access point the whole remaining time on the last try.
         joinUntil=attempt==OFFSETS.length-1 ? Long.MAX_VALUE : now+JOIN_MS;
     }
-    void progress(){failures=0;}
+    void progress(long now){
+        failures=0;
+        receiptUntil=now+RECEIPT_MS;
+    }
     void failed(){failures++;}
     boolean shouldPause(long now,boolean hasNetwork){
-        return failures>=2 || (!hasNetwork && now>=joinUntil);
+        if(failures>=2)return true;
+        if(!hasNetwork)return now>=joinUntil;
+        if(receiptUntil==0)receiptUntil=now+RECEIPT_MS;
+        return now>=receiptUntil;
     }
     void pause(long now,long deadline){
         retryAt=0;

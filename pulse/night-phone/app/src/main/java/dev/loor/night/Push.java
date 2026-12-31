@@ -42,10 +42,15 @@ final class Push {
         Files.move(temp.toPath(),new File(root,name+".json").toPath(),StandardCopyOption.ATOMIC_MOVE);
         sync(c);
     }
+    // Keep the companion token private to desktop mode. A local mirror needs its own consent.
+    static SharedPreferences peer(Context c){
+        return c.getSharedPreferences(PhoneHost.LOCAL&&!BuildConfig.APPLICATION_ID.endsWith(".preview")
+            ?"desktop-copies":"mac",0);
+    }
     static void pair(Context c,String code,String descriptor) throws Exception {
         ReceiverCode receiver=ReceiverCode.parse(descriptor);
         String host=receiver.host(),cert=receiver.cert();
-        if(c.getSharedPreferences("mac",0).contains("token"))throw new IOException();
+        if(peer(c).contains("token"))throw new IOException();
         try(Socket raw=new Socket()){
             raw.connect(new InetSocketAddress(host,18773),3500);raw.setSoTimeout(6000);
             try(SSLSocket s=(SSLSocket)context(cert).getSocketFactory().createSocket(raw,"pulse.local",18773,true)){
@@ -53,7 +58,7 @@ final class Push {
                 s.getOutputStream().write(("PAIR "+code+"\n").getBytes(StandardCharsets.US_ASCII));
                 String t=new BufferedReader(new InputStreamReader(s.getInputStream())).readLine();
                 if(t==null || !t.matches("[a-f0-9]{64}"))throw new IOException();
-                if(!c.getSharedPreferences("mac",0).edit().putString("ip",host).putString("cert",cert).putString("token",t).commit())throw new IOException();
+                if(!peer(c).edit().putString("ip",host).putString("cert",cert).putString("token",t).commit())throw new IOException();
             }
         }
     }
@@ -65,6 +70,15 @@ final class Push {
                 File[] files=out(c).listFiles((d,n)->n.endsWith(".json"));
                 if(files==null||files.length==0)return;
                 Arrays.sort(files);
+                if(PhoneHost.LOCAL){
+                    for(File file:files){
+                        PhoneHost.call(c,"save",new String(Files.readAllBytes(file.toPath()),StandardCharsets.UTF_8));
+                        Files.delete(file.toPath());
+                        synced=System.currentTimeMillis();
+                        status="Saved on phone";
+                    }
+                    return;
+                }
                 connected(c,(s,os)->{
                         for(File file:files){
                             os.write(Files.readAllBytes(file.toPath()));
@@ -75,7 +89,7 @@ final class Push {
                             status="Saved on Mac";
                         }
                 });
-            }catch(Exception e){status="Queued · check home Wi-Fi";}
+            }catch(Exception e){status=PhoneHost.LOCAL?"Queued · check local storage":"Queued · check home Wi-Fi";}
             finally{busy.set(false);}
         });
     }
@@ -85,7 +99,7 @@ final class Push {
         connected(c,18773,"",transfer);
     }
     static void connected(Context c,int port,String prefix,Transfer transfer)throws Exception {
-                SharedPreferences p=c.getSharedPreferences("mac",0);
+                SharedPreferences p=peer(c);
                 ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
                 Network net=cm.getActiveNetwork();
                 NetworkCapabilities caps=cm.getNetworkCapabilities(net);
@@ -113,12 +127,17 @@ final class Push {
         return response;
     }
     static String command(Context c,String action)throws Exception {
+        if(PhoneHost.LOCAL)return PhoneHost.call(c,"command",action);
         String[] result={null};
         connected(c,(socket,out)->result[0]=exchange(socket,out,action));
         return result[0];
     }
     static CheckClock checkTicket(Context c,String key)throws Exception {
         String action="check/"+key;
+        if(PhoneHost.LOCAL){
+            long before=android.os.SystemClock.elapsedRealtime();
+            return new CheckClock(action,command(c,action),before,android.os.SystemClock.elapsedRealtime());
+        }
         CheckClock[] result={null};
         connected(c,(socket,out)->{
             long before=android.os.SystemClock.elapsedRealtime();
@@ -129,6 +148,7 @@ final class Push {
     }
     static void sendPreview(Context c,byte[] bytes)throws Exception {
         if(bytes.length>6000000)throw new IOException();
+        if(PhoneHost.LOCAL){PhoneHost.call(c,"save",new String(bytes,StandardCharsets.UTF_8));return;}
         connected(c,(socket,out)->{
             out.write(bytes);out.write(10);out.flush();
             if(socket.getInputStream().read()!=2)throw new IOException();

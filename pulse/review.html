@@ -3,13 +3,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BodyReadout Dashboard</title>
 <style>@@STYLE@@</style>
-</head><body>
+</head><body data-device="@@DEVICE@@">
 <div id="rail">
-<a class="brand" href="./" aria-label="BodyReadout Dashboard, latest overview">
+<a class="brand" href="./" aria-label="BodyReadout, latest overview">
 <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M17 2A16 16 0 1 0 33 21A15 15 0 0 1 17 2Z"/><path d="M16 12H20L22 7L25 17L27 12H34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
-<span>BodyReadout Dashboard</span></a>
+<span>BodyReadout</span></a>
+<label id="sectionPicker">Section<select id="dashboardSection" aria-label="Dashboard section"></select></label>
 <nav id="nav" aria-label="Main"></nav>
-<a class="local" href="#devices"><span data-icon="lock"></span>Private on this Mac</a></div>
+<a class="local" href="#devices" title="Private on this @@DEVICE@@"><span data-icon="lock"></span>Local · @@DEVICE@@</a></div>
 <main>
 <header><div class="eyebrow" id="sectionLabel"></div>
 <div class="row tools"><div class="picker" id="selector"><button id="previous" aria-label="Previous night" data-icon="back"></button>
@@ -17,35 +18,57 @@
 <button id="next" aria-label="Next night" data-icon="next"></button></div>
 <button id="reload" data-icon="reload" title="Refresh dashboard" aria-label="Refresh dashboard"></button></div>
 </header>
+<article id="nightLoading" hidden>
+<div id="nightPreview" hidden><h2 id="previewDate"></h2><div id="previewValues"></div></div>
+<div role="status" id="loadStatus">Opening your history…</div>
+<progress id="nightProgress" aria-label="Preparing night recordings"></progress>
+<button id="retryNight" hidden>Try again</button>
+</article>
 <div class="hero" id="hero"><canvas id="lake" aria-hidden="true"></canvas>
-<div><h1 id="title" tabindex="-1"></h1><p id="subtitle"></p></div></div>
+<div><div id="durationLabel" hidden></div><h1 id="title" tabindex="-1"></h1><p id="subtitle"></p><a id="timelineLink" href="#timeline" hidden>View timeline →</a></div></div>
 <article id="empty" hidden><h2>Waiting for your first night</h2>
-<p>Start Night on your watch and listening on your Pixel. Once a recording of at least ten minutes arrives, its timeline will appear here.</p>
-<a href="#archive">Browse shorter recordings →</a></article>
-<section id="cards" class="cards"></section>
+<p>Start Night on your watch and open Sleep on your phone to start listening. Once a recording of at least ten minutes arrives, its timeline will appear here.</p>
+<a href="#archive">Browse shorter recordings →</a>
+<div id="otherHistory" hidden><h3>Other history</h3><a href="#meals">Meals →</a><a href="#composition">Body composition →</a><a href="#phone">Phone use →</a></div></article>
+<a id="nightQuality" href="#quality" hidden></a>
+<section id="cards" class="cards" aria-label="Night summary"></section>
+<article id="weekPanel" hidden>
+<div class="row"><h2 id="weekName"></h2><a id="allTrends" href="#trends">All trends →</a></div>
+<p id="weekRange"></p>
+<div id="weekPlot" role="group" aria-labelledby="weekName" aria-describedby="weekRange"></div>
+<p id="weekKey" hidden>Stripes mark incomplete watch recordings.</p>
+<div id="weekDetail"><span id="weekReading" role="status"></span><a id="openNight" hidden>Open night →</a></div>
+<details><summary>Exact values</summary><table><thead><tr><th>Wake date</th><th id="weekUnit"></th></tr></thead><tbody id="weekRows"></tbody></table></details>
+</article>
+<div class="overviewSplit">
 <section id="report">@@NIGHT@@</section>
 <section id="quick" class="grid" hidden></section>
+</div>
 <section id="trends" hidden>
-<article><div id="signalReview"></div>
-<details><summary>How these estimates work</summary>
-<p>Sleep interruptions require an awake stage between two sleep stages. Gaps and the final wake are excluded. A moving minute has at least five seconds of wrist movement. Unmarked time can include quiet waking.</p>
-<p>Breathing variability is the standard deviation (SD) of at least five rates. Pulse wave swing uses sensor counts from the same device. Oxygen compares adjacent interval averages for decreases of at least three percentage points. The rate needs five pairs and one hour of comparable time.</p>
-<p>Recovery averages your percentile ranks for lower pulse, less motion and higher variability against at least seven prior nights in 30 days. It uses one timing source at a time. This is an experimental comparison, not training advice.</p></details></article>
-<article><div class="row"><h2>Nightly comparisons</h2>
+<div id="trendMultiples" class="multiples" hidden></div>
+<div class="trendsSplit">
+<article id="comparisons"><div class="row"><h2>Nightly comparisons</h2>
 <div id="periods" class="keys"><button data-period="day" aria-pressed="true">Nights</button><button data-period="week">Weeks</button><button data-period="month">Months</button></div></div>
 <div class="row trendOptions">
 <select id="measure" aria-label="Comparison metric"><option value="span">Recording length</option><option value="sleep">Samsung sleep time</option><option value="hr">Median pulse</option><option value="oxygen">Samsung sleep oxygen</option><option value="rate">Possible snoring · s/h</option><option value="coverage">Pulse coverage</option></select>
-<p id="trendHint"></p></div><div id="trendChart"></div><div class="scroller" id="trendTable"></div></article>
+<p id="trendHint"></p></div><div id="trendChart"></div><details id="trendDetails"><summary>All values by date</summary><div class="scroller" id="trendTable"></div></details></article>
 <article id="rolling"><h2>Personal trends</h2><p id="rollingEnd"></p><div class="scroller" id="rollingTable"></div></article>
+</div>
+<article id="nightSignals"><div id="signalReview"></div>
+<details class="info"><summary>ⓘ Method notes</summary>
+<p>Sleep interruptions require an awake stage between two sleep stages. Gaps and the final wake are excluded. A moving minute has at least five seconds of wrist movement. Unmarked time can include quiet waking.</p>
+<p>Breathing variability is the standard deviation (SD) of at least five rates. Pulse wave amplitude uses sensor counts from the same device. Oxygen compares adjacent interval averages for decreases of at least three percentage points. The rate needs five pairs and one hour of comparable time.</p>
+<p>Recovery averages your percentile ranks for lower pulse, less motion and higher variability against at least seven prior nights in 30 days. It uses one timing source at a time. Experimental comparison, not training advice.</p></details></article>
 <article><h2>Heart rate recovery</h2><p id="hrrSummary"></p><div class="scroller" id="hrrTable"></div></article></section>
 <section id="devices" hidden><div id="receivers" class="grid" role="status"></div>
-<article><h2>Latest files on this Mac</h2><div id="arrivals"></div>
-<p>Watch batches normally arrive every 30 minutes during Night and when you stop. Pixel health imports can arrive later. These timestamps show deliveries, not current device connections.</p><div id="soundSlot"></div></article></section>
+<article><h2>Latest arrivals</h2><div id="arrivals"></div>
+<details class="info"><summary>ⓘ Sync schedule</summary><p>Watch batches normally arrive every 30 minutes during Sleep and when stopped. Health imports can arrive later. Timestamps show deliveries, not live connections.</p></details><div id="soundSlot"></div></article></section>
 <section id="meals" hidden>
 <article id="mealEmpty" hidden><h2>Log your first meal</h2>
-<p>On your Pixel, open BodyReadout → Log a meal. Take a photo or choose one, confirm the first bite time and save. It will appear here after Wi-Fi sync.</p></article>
+<p>@@MEAL@@</p></article>
 <div id="mealDetail" hidden>
 <div class="row"><select id="mealList" aria-label="Choose meal"></select><small id="mealCount"></small></div>
+<div class="mealGrid">
 <article>
 <div class="mealSplit">
 <div><img alt="Your meal" id="mealPhoto"><div id="mealThumbs" hidden></div><p id="mealNote"></p></div>
@@ -56,60 +79,65 @@
 <button id="mealEdit">Review estimate</button></div></div>
 <form id="mealReview" hidden autocomplete="off"><div id="mealFields"></div>
 <button class="primary">Save corrections</button> <button type="button" id="mealCancel">Cancel</button></form>
-<p>Estimates cover the visible serving. Check portions, sauces and leftovers. Leave unknown amounts blank. Do not use estimates for dosing.</p></article>
+<details class="info"><summary>ⓘ Estimate limits</summary><p>Estimates cover the visible serving. Check portions, sauces and leftovers. Leave unknown amounts blank. Do not use estimates for dosing.</p></details></article>
 <article><h2>Blood sugar · mg/dL</h2>
 <div class="mealNumbers">
 <div>Before meal<b id="mealbefore"></b><span id="mealbeforeAt"></span></div>
 <div>Around 2 hours<b id="mealafter"></b><span id="mealafterAt"></span></div>
 <div>Change<b id="mealDelta"></b><span id="mealDeltaNote"></span></div>
 </div>
-<small>From 30 minutes before to first bite, then 105–135 minutes after. Meal tags take priority. Time-only matches are tentative. A change can have several causes.</small>
-</article></div>
+<details class="info"><summary>ⓘ Matching window</summary><p>30 minutes before to first bite, then 105–135 minutes after. Meal tags take priority; time-only matches are tentative.</p></details>
+</article></div></div>
 <p id="mealError" role="status"></p>
 </section>
 <section id="phone" hidden>
 <p id="phoneError" role="status"></p>
 <article id="phoneEmpty" hidden><h2>Phone use is off</h2>
-<p>On your phone, open BodyReadout → Settings → Phone use and turn it on.</p></article>
+<p>On your phone, open BodyReadout → Settings → Automatic tracking → Phone use and turn it on.</p></article>
 <div id="phoneDetail" hidden>
 <article><h2>Time on your phone</h2><p id="phoneAverage"></p><div id="phoneDays"></div></article>
+<div class="phoneSplit">
 <article><h2 id="phoneDay"></h2><p id="phoneTotal"></p><div class="scroll"><table><thead><tr><th>App</th><th>Time</th></tr></thead><tbody id="phoneApps"></tbody></table></div></article>
 <article><h2>Before and during sleep</h2><p>Sleep times come from your watch. A pattern here does not show a cause.</p>
 <p id="phoneNightEmpty">Nights appear once both your sleep and your phone use have arrived.</p>
 <div class="scroll" id="phoneNightTable"><table><thead><tr><th>Woke on</th><th>Asleep</th><th>Hour before</th><th>Apps before</th><th>During sleep</th></tr></thead><tbody id="phoneNights"></tbody></table></div></article>
-</div></section>
+</div></div></section>
 <section id="composition" hidden>
 <div class="row"><select id="weighDate" aria-label="Select weigh-in"></select>
 <button id="bodySetup">Set up estimates</button></div>
 <article id="bodyEditor" hidden>
-<h2>Personal details</h2><p>Optional. These details stay on this Mac. Saving them recalculates estimates for past and future weigh-ins. You can remove them without deleting any measurements.</p>
+<h2>Personal details</h2><p>This @@DEVICE@@ uses your age on each weigh-in date to estimate body composition. You can remove these details without deleting any measurements.</p>
 <form id="bodyForm" autocomplete="off">
 <label>Height (cm)<input id="heightCm" type="number" required min="100" max="250" step="0.1" placeholder="Centimeters"></label>
-<label>Current age (years)<input id="bodyAge" type="number" required min="18" max="120" placeholder="Years"></label>
+<label>Date of birth<input id="bodyBirthDate" type="date" required aria-describedby="bodyAgeHint"><small id="bodyAgeHint" aria-live="polite"></small></label>
 <label>Sex for formula<select id="bodySex" required><option value="">Choose</option><option value="female">Female</option><option value="male">Male</option></select></label>
 <label>Calculation<select id="bodyMode"><option value="standard">Standard</option><option value="athlete">Athlete</option></select></label>
-<div class="row"><button type="submit">Save on this Mac</button><button type="button" id="forgetBody">Remove details</button></div>
+<div class="row"><button type="submit">Save on this @@DEVICE@@</button><button type="button" id="forgetBody">Remove details</button></div>
 </form><small>Use the standard formula unless you want the athlete equation. The athlete equation uses BMI, age and sex without weighting resistance. Both require a resistance reading here.</small>
 </article>
 <p id="bodyNotice" role="status"></p>
 <div id="bodyResults" hidden>
+<div class="compTop">
 <article><div class="row"><h2>Scale measurements</h2><small id="bodyDevice"></small></div>
 <div class="bodyTiles" id="measured"></div><p id="bodyQuality"></p></article>
 <article><div class="row"><h2>Estimates</h2><small id="bodyModel"></small></div>
 <div class="bodyTiles" id="derived"></div><p id="bodyExplain"></p></article>
+</div>
+<div class="compMain">
 <article><div class="row"><select id="bodyMetric" aria-label="Trend metric"></select>
 <div id="bodySpan" class="keys" aria-label="Trend range"></div></div>
 <div id="bodyPlot"></div><small id="bodyChange"></small></article>
-<article><h2>Weigh-ins</h2><div class="scroll"><table><thead><tr><th>Local time</th><th>Weight · kg</th><th>R1 · Ω</th><th>R2 · Ω</th><th>Fat · %</th><th>Lean · kg</th></tr></thead><tbody id="bodyHistory"></tbody></table></div></article>
-<footer>Impedance depends on hydration and foot contact. Compare measurements taken under similar conditions. Estimates use an open-source approximation and can differ from RENPHO. Bone mass is an estimate, not a bone density test.</footer>
-</div></section>
+<article><h2>Weigh-ins</h2><div class="scroll"><table><thead><tr><th>Local time</th><th>Weight · kg</th><th>R1 · Ω</th><th>R2 · Ω</th><th>Fat · %</th><th>Lean · kg</th></tr></thead><tbody id="bodyHistory"></tbody></table></div>
+<details class="info"><summary>ⓘ Measurement notes</summary><p>Impedance depends on hydration and foot contact. Compare under similar conditions. Estimates use an open-source approximation and can differ from RENPHO. Bone mass is an estimate, not a bone density test.</p></details></article>
+</div></div></section>
 <section id="ecg" hidden><p>Reopen BodyReadout Dashboard to load the ECG viewer.</p></section>
-<section id="archive" hidden><div class="row"><h2>Recording library</h2><button id="refresh">Refresh library</button></div><article><div id="audioArchive" hidden></div><h2>Watch recordings</h2>
+<p id="libraryStatus" role="status" hidden></p>
+<section id="archive" hidden><div class="row"><h2>Recording library</h2><button id="refresh">Refresh library</button></div><div class="archiveGrid"><article><div id="audioArchive" hidden></div><h2>Watch recordings</h2>
 <div id="recordings"><p class="block">Checking for recordings…</p></div>
 </article>
 <article>
 <h2>All oxygen readings</h2>
-<div id="imports"></div></article>
+<div id="imports"></div></article></div>
 </section>
 <section id="journal" class="grid" hidden><article><h2>Morning journal</h2>
 <p class="block">Compare nights from your existing records. Keep using prescribed therapy as directed.</p>
@@ -145,9 +173,10 @@
 <div id="liveSound" hidden style="padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid #364454"></div>
 <footer>Local time · Gaps stay blank. These recordings cannot diagnose sleep apnea or heart rhythm disorders.</footer>
 </main><script>
-const bodyMetrics=@@METRICS@@
-const nights=@@HISTORY@@
-const night=@@DATA@@
+let bodyMetrics=@@METRICS@@
+let preparing=@@DEFERRED@@
+@@BINDING@@ nights=@@HISTORY@@
+@@BINDING@@ night=@@DATA@@
 function startNight(d){
 @@REPORT@@
 }
@@ -279,7 +308,7 @@ function showSession(i){
  currentLab++
  if(r.mode==="research"){showLab(r,currentLab);return}
  $('charts').innerHTML='<div class="stat"><div><small>Recorded span</small><strong>'+Math.round(r.duration_s/6)/10+' <small>min</small></strong></div><div><small>Median pulse</small><strong class="accent">'+disp(r.typical_pulse_bpm)+' <small>bpm</small></strong></div><div><small>Longest pulse gap</small><strong>'+disp(r.max_pulse_gap_s)+' <small>s</small></strong></div></div>'+
- '<p>'+esc(r.has_stop?'Stopped normally':'No stop marker')+' · '+r.missing_parts+' missing batches</p>'+
+ '<p>'+esc(r.interrupted?'Interrupted recording':r.has_stop?'Stopped normally':'No stop marker')+' · '+r.missing_parts+' missing batches</p>'+
  '<div class="chart"><h3>Pulse · median bpm by minute</h3>'+plot(m,'pulse_bpm','#76e7c6','bpm')+'</div>'+
  '<div class="chart"><h3>Wrist motion · acceleration SD, m/s²</h3>'+plot(m,'movement_sd','#bdb5ff','m/s²')+'</div>'+
  '<small>Blank intervals have no usable readings. Movement measures variation in acceleration, not wakefulness. A still wrist can be awake.</small>'+
@@ -315,12 +344,12 @@ function updateSessions(){
  const pick=fields.watch_session, old=pick.value
  pick.length=1
  for(const r of sessions){
-  if(r.mode==='night' && !r.benchmark && r.has_stop && !r.missing_parts)
+  if(r.mode==='night' && !r.benchmark && r.has_stop && !r.interrupted && !r.missing_parts)
    pick.add(new Option(new Date(r.start_utc).toLocaleString()+' · '+Math.round(r.duration_s/60)+' min',r.session))
  }
  pick.value=old
 
- if(!sessions.length){$('recordings').innerHTML='<div class="empty"><h3>Waiting for a recording</h3><p class="block">On your watch, choose Record and select Day or Night while the Mac receiver is running. Use Refresh after it syncs.</p><small>Night saves locally and syncs every 30 minutes or when you stop. Live pulse sessions leave no recording here.</small></div>';return}
+ if(!sessions.length){$('recordings').innerHTML='<div class="empty"><h3>Waiting for a recording</h3><p class="block">On your watch, choose Record and select Day or Night while @@WATCH@@. Use Refresh after it syncs.</p><small>Night saves locally and syncs every 30 minutes or when you stop. Live pulse sessions leave no recording here.</small></div>';return}
  $('recordings').innerHTML='<select id="selected" aria-label="Choose a recording">'+sessions.map((s,i)=>'<option value="'+i+'">'+esc(new Date(s.start_utc).toLocaleString())+' · '+esc(s.breathingCheck?'Breathing check':s.benchmark?'PPG battery test':s.streams?.[0]?.type==='samsung.sdk.ecg'?'ECG':s.mode)+'</option>').join('')+'</select><div id="charts"></div>'
   const pickSession=Math.max(0,sessions.findIndex(s=>s.session===chosenSession))
  $('selected').value=pickSession
@@ -337,7 +366,7 @@ function mid(list,key){
 }
 function updateNotes(){
  const rows=journal.map(n=>{
-   const r=sessions.find(x=>x.session===n.watch_session && x.mode==='night' && x.has_stop && !x.missing_parts)
+   const r=sessions.find(x=>x.session===n.watch_session && x.mode==='night' && x.has_stop && !x.interrupted && !x.missing_parts)
    if(!r)return n
    const observed=r.minutes.filter(m=>m.pulse_events>0).length
    return {...n,pulse:r.typical_pulse_bpm,coverage:Math.round(100*observed/r.minutes.length)}
@@ -366,13 +395,37 @@ form.onsubmit=async e=>{
  let body=Object.fromEntries(new FormData(form))
  let response
  try{response=await fetch('night',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
- catch{$('noteFeedback').textContent='Could not reach the Mac. Your changes are still here.';return}
+ catch{$('noteFeedback').textContent='Could not save your note. Your changes are still here.';return}
  if(!response.ok){$('noteFeedback').textContent='Check the report fields. Enter machine data only for Used. Link each recording to one date.';return}
  journal=await response.json();updateNotes();loadNight();$('noteFeedback').textContent='Saved locally for '+body.wake_date
 }
+const mobile=document.body.dataset.device==='phone'
+const libraryStatus=$('libraryStatus')
+function libraryMessage(text){
+ libraryStatus.textContent=text
+ libraryStatus.hidden=!text||($('archive').hidden&&$('journal').hidden)
+}
+async function readLibrary(){
+ if(!mobile)return (await fetch('data')).json()
+ libraryMessage('Loading recordings…')
+ if(!loaded){
+  const notes=await fetch('journal')
+  if(notes.ok){journal=await notes.json();updateNotes()}
+ }
+ for(;;){
+  const response=await fetch('library')
+  if(!response.ok)throw Error()
+  const result=await response.json()
+  if(result.failed)throw Error()
+  if(!result.loading)return result
+  if(result.total)libraryMessage('Reading watch recordings · '+result.done+' of '+result.total)
+  await new Promise(resolve=>setTimeout(resolve,600))
+ }
+}
 async function refresh(first=false){
  $('refresh').disabled=true
- try{let r=await (await fetch('data')).json();revision=r.revision;sessions=r.sessions;audioArchive(r.audio||[]);journal=r.nights;
+ if(mobile&&!loaded)form.inert=true
+ try{const r=await readLibrary();revision=r.revision;sessions=r.sessions;audioArchive(r.audio||[]);journal=r.nights;
  const panel=document.getElementById('cpapLive');
  panel.replaceChildren();
  if(r.airDays?.length){
@@ -410,8 +463,8 @@ async function refresh(first=false){
      panel.append(item);
    }
  }
- oxygenArchive(r.oxygen||[]);updateSessions();updateNotes();if(first&&!dirty)loadNight();loaded=true}
- catch(e){$('recordings').textContent='Unable to read the archive. Reopen Review Nights and check the local receiver.'}
+ oxygenArchive(r.oxygen||[]);updateSessions();updateNotes();if(first&&!dirty)loadNight();loaded=true;form.inert=false;libraryMessage('')}
+ catch(e){libraryMessage('Couldn’t load recordings. Refresh to try again.')}
  finally{$('refresh').disabled=false}
 }
 $('refresh').onclick=()=>refresh(!loaded)
@@ -438,8 +491,22 @@ window.addEventListener('beforeunload',event=>{
  if(!dirty)return
  event.preventDefault();event.returnValue=''
 })
-document.addEventListener('archive-visible',()=>{
- if(!$('refresh').disabled&&!dirty)refresh(!loaded)
+document.addEventListener('night-ready',()=>{
+ // Never replace a journal entry or a recording selection the user has already opened.
+ if(!night||dirty||loaded||$('refresh').disabled)return
+ fields.wake_date.value=night.date
+ chosenSession=night.id
+})
+document.addEventListener('archive-visible',async()=>{
+ libraryMessage(libraryStatus.textContent)
+ if($('refresh').disabled||dirty)return
+ if(mobile&&loaded){
+  try{
+   const status=await (await fetch('sound')).json()
+   if(status.revision===revision||dirty||$('refresh').disabled)return
+  }catch{}
+ }
+ refresh(!loaded)
 })
 document.addEventListener('devices-visible',soundStatus)
 setInterval(async()=>{

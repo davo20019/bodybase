@@ -17,8 +17,8 @@ import static dev.loor.night.NightUi.*;
 public final class ScaleActivity extends Activity {
     private final Handler main=new Handler(Looper.getMainLooper());
     private NightUi u;
-    private TextView state,delivery,choose,guide,retry,issue,review,alerts;
-    private CheckBox signals;
+    private GuestControl guest;
+    private TextView state,statusBadge,delivery,choose,pauseBtn,stopScanBtn,guide,retry,issue,review,alerts,outliers;
     private String message="";
     private boolean prompted;
     private final Runnable tick=new Runnable(){
@@ -27,57 +27,85 @@ public final class ScaleActivity extends Activity {
     private TextView button(LinearLayout parent,String label,boolean primary,Runnable action){
         var b=u.button(label,primary);parent.addView(b,u.full(12));b.setOnClickListener(v->action.run());return b;
     }
+    private void styleChoose(boolean primary){
+        choose.setTextColor(primary?ON_ACCENT:ACCENT);
+        choose.setTextSize(primary?18:BODY);
+        choose.setMinHeight(u.dp(primary?52:48));
+        if(primary)u.ripple(choose,ACCENT,16,ON_ACCENT);
+        else u.rippleCard(choose,CARD,16,EDGE,Math.max(1,u.dp(3)/2),ACCENT);
+    }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         u=new NightUi(this);
-        var scroll=new ScrollView(this);u.insets(scroll);
-        var body=u.stack(false);scroll.addView(body);u.pad(body,20,10);
-        u.back(body);
-        u.heading(body,"Weight",true);
-        var card=u.group(body,18);u.pad(card,18,18);
-        state=u.text("",NightUi.BODY+1,INK,true);card.addView(state,u.full(0));
+        var root=u.stack(false);u.insets(root);
+        boolean lb=Latest.pounds(this);
+        u.topBar(root,"Weight",u.info("saving",(lb?"Changes over 6.6 lb":"Changes over 3 kg")+" ask you first. Changes over "+(lb?"22 lb":"10 kg")
+            +" wait under Review unusual readings.\n\nThe time shown is when this phone got the reading."),null);
+        var scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        var body=u.stack(false);scroll.addView(body);u.pad(body,20,12);
+        guest=new GuestControl(u,body);
+        var card=u.group(body,16);u.pad(card,18,16);
+        var head=u.stack(true);
+        state=u.text("",NightUi.BODY+1,INK,true);
+        head.addView(state,new LinearLayout.LayoutParams(0,-2,1));
+        statusBadge=u.badge("",SOFT);
+        var blp=u.size(-2,-2);blp.leftMargin=u.dp(8);
+        head.addView(statusBadge,blp);
+        card.addView(head,u.full(0));
         delivery=u.note(card,"",8);
         review=button(card,"Is this you?",true,this::confirm);
-        retry=button(card,"Send to Mac now",false,()->PressureSync.retry(this));
-        guide=u.note(body,"",19);
+        outliers=button(card,"Review unusual readings",false,this::showOutliers);
+        retry=button(card,(PhoneHost.LOCAL?"Try again":"Send to Mac now"),false,()->PressureSync.retry(this));
+        guide=u.note(body,"",18);
         issue=u.note(body,"",9);issue.setTextColor(WARN);
         choose=button(body,"Find scale",true,this::setup);
+        stopScanBtn=u.stopButton("Stop search",true);
+        stopScanBtn.setOnClickListener(v->setup());
+        body.addView(stopScanBtn,u.full(12));
+        pauseBtn=u.stopButton("Pause automatic import",false);
+        pauseBtn.setOnClickListener(v->setup());
+        body.addView(pauseBtn,u.full(12));
         alerts=button(body,"Turn on notifications",false,()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
         u.heading(body,"Body composition",false);
-        signals=new CheckBox(this);
-        signals.setText("Also send body composition data");
-        signals.setTextColor(INK);signals.setTextSize(16);signals.setMinHeight(u.dp(48));
-        signals.setChecked(ScaleService.prefs(this).getBoolean("signals",true));
-        signals.setOnCheckedChangeListener((box,on)->ScaleService.prefs(this).edit().putBoolean("signals",on).apply());
-        body.addView(signals,u.full(5));
-        u.note(body,"Used to estimate body fat and similar. Turn it off to send only your weight.",6);
-        u.note(body,"The scale may pass a small current through bare feet even when this is off. Read RENPHO’s safety instructions first.",9);
-        u.heading(body,"Sharing a scale",false);
-        u.note(body,"You are asked “Was this you?” when the weight changes by more than 3 kg. Someone close to your weight could be saved as you.",10);
-        setContentView(scroll);
+        var compGroup=u.group(body,10);
+        u.toggleRow(compGroup,R.drawable.ic_scale,"Include body composition data",
+            "Off records weight only",
+            ScaleService.prefs(this).getBoolean("signals",true),
+            (box,on)->ScaleService.prefs(this).edit().putBoolean("signals",on).apply());
+        u.note(body,"The scale may pass a small current through bare feet even when this is off. Read RENPHO’s safety instructions first.",10);
+        setContentView(root);
         if(b==null&&getIntent().getBooleanExtra("review",false))confirm();
     }
     private boolean running(){return !ScaleService.state.isEmpty()&&ScaleService.prefs(this).getBoolean("enabled",false);}
     private void render(){
+        guest.refresh();
         var p=ScaleService.prefs(this);
-        boolean on=running();
+        boolean on=running(),searching=scanner!=null;
         var db=ScaleStore.get(this);
         var last=db.accepted();
         int pending=db.pending();
-        boolean paired=getSharedPreferences("mac",0).contains("token");
+        boolean paired=PhoneHost.LOCAL||getSharedPreferences("mac",0).contains("token");
         var question=db.review();
-        u.set(state,on?ScaleService.state:p.contains("address")?"Automatic import paused":"RENPHO ES-CS20M");
-        u.set(delivery,(last==null?"":"Last confirmed  ·  "+last.kg()+" kg  ·  "+MealPrompt.time(last.at())+"\n"+last.signal()+"\n")+
-            (pending>0?pending+" waiting on phone  ·  "+(paired?"Will retry":"Pair Mac"):
-                last==null?"No confirmed weigh-ins yet":"Saved on Mac"));
+        u.set(state,on?ScaleService.state:p.contains("address")?"Automatic import paused":"No scale connected");
+        if(on)u.styleBadge(statusBadge,"On",ACCENT);
+        else if(searching)u.styleBadge(statusBadge,"Searching",ACCENT);
+        else u.styleBadge(statusBadge,"Off",SOFT);
+
+        u.set(delivery,(last==null?"":Latest.mass(this,last.weight())+"  ·  "+Latest.when(this,last.at())+"\n")+
+            (pending>0?pending+" waiting"+(paired?"":" · Connect your Mac on Today"):
+                last==null?"No weigh-ins yet":(PhoneHost.LOCAL?"Saved on phone":"Saved on Mac")));
         retry.setVisibility(pending>0&&paired?View.VISIBLE:View.GONE);
         review.setVisibility(question==null?View.GONE:View.VISIBLE);
-        u.set(choose,on?"Pause automatic import":scanner!=null?"Stop search":"Find scale");
-        u.set(guide,on?"RENPHO ES-CS20M  ·  "+p.getString("address","")+"\nKeep Bluetooth on. Step on the scale with your phone nearby, even with the screen off.":
-            scanner!=null?"Tap the scale with your foot to wake it. Choose your scale below.":
-            "Tap Find scale, then wake your ES-CS20M with a quick tap of your foot. Close other scale apps during setup.");
+        outliers.setVisibility(db.hasOutliers()?View.VISIBLE:View.GONE);
+        choose.setVisibility(!on&&!searching?View.VISIBLE:View.GONE);
+        styleChoose(question==null);
+        stopScanBtn.setVisibility(searching?View.VISIBLE:View.GONE);
+        pauseBtn.setVisibility(on&&!searching?View.VISIBLE:View.GONE);
+        u.set(guide,on?"Step on with your phone nearby.":
+            searching?"Tap the scale with your foot to wake it.":"Works with the RENPHO ES-CS20M. Close other scale apps first.");
         var nm=getSystemService(NotificationManager.class);
         var channel=nm.getNotificationChannel("scale_review");
         alerts.setVisibility(!nm.areNotificationsEnabled()||(channel!=null&&channel.getImportance()==0)?View.VISIBLE:View.GONE);
@@ -126,7 +154,9 @@ public final class ScaleActivity extends Activity {
             if(chooser==null){
                 chooser=new AlertDialog.Builder(ScaleActivity.this).setTitle("Choose your RENPHO")
                     .setAdapter(names,(d,k)->unit(addresses.get(k))).setNegativeButton("Cancel",(d,k)->stopSearch())
-                    .setOnCancelListener(d->stopSearch()).show();
+                    .setOnCancelListener(d->stopSearch()).create();
+                chooser.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                chooser.show();
             }
         }
     };
@@ -144,18 +174,33 @@ public final class ScaleActivity extends Activity {
     }
     private void unit(String address){
         stopSearch();
-        new AlertDialog.Builder(this).setTitle("What does the scale display?")
-            .setItems(new String[]{"Kilograms (kg)","Pounds (lb)"},(d,k)->{
-                ScaleService.prefs(this).edit().putString("address",address).putInt("display",k+1)
-                    .putBoolean("enabled",true).remove("issue").apply();
-                ScaleService.restore(this);render();
-            }).setNegativeButton("Cancel",null).show();
+        u.choose("What does the scale display?",new String[]{"Kilograms (kg)","Pounds (lb)"},null,-1,k->{
+            ScaleService.prefs(this).edit().putString("address",address).putInt("display",k+1)
+                .putBoolean("enabled",true).remove("issue").apply();
+            ScaleService.restore(this);render();
+        });
     }
     private void confirm(){
         var item=ScaleStore.get(this).review();
-        if(item==null)return;
-        var dialog=new AlertDialog.Builder(this).setTitle("Is this you?")
-            .setMessage(item.kg()+" kg\n"+MealPrompt.time(item.at())+"\n"+item.signal()+"\n\nOnly confirmed weigh-ins go to your Mac.")
+        if(item!=null)confirm(item,false);
+    }
+    private void showOutliers(){
+        var items=ScaleStore.get(this).outliers();
+        if(items.isEmpty()){render();return;}
+        var labels=new String[items.size()];
+        var hints=new String[items.size()];
+        for(int i=0;i<labels.length;i++){
+            var item=items.get(i);
+            labels[i]=Latest.mass(this,item.weight());
+            hints[i]=MealPrompt.time(item.at());
+        }
+        u.choose("Unusual readings",labels,hints,-1,i->confirm(items.get(i),true));
+    }
+    private void confirm(QnScale.Reading item,boolean unusual){
+        var dialog=new AlertDialog.Builder(this).setTitle(unusual?"Save this unusual reading?":"Is this you?")
+            .setMessage(Latest.mass(this,item.weight())+"\n"+MealPrompt.time(item.at())+
+                (unusual?"\n\nMore than "+(Latest.pounds(this)?"22 lb":"10 kg")+" from your last weight. “Not me” discards it.":""))
+
             .setPositiveButton("Yes, save",(d,k)->answer(item,true))
             .setNegativeButton("Not me",(d,k)->answer(item,false))
             .setNeutralButton("Later",null).create();

@@ -35,7 +35,11 @@ public final class Digits extends View {
             for(int i=0;i<7;i++)if((lit>>i&1)!=0)shape(on,SEGMENTS[i],x);
             x+=60;
         }
-        width=x+14;requestLayout();invalidate();
+        float next=x+14;
+        boolean resized=Math.abs(next-width)>.5f;
+        width=next;
+        if(resized)requestLayout();
+        invalidate();
     }
     private static void shape(Path path,float[] p,float x){
         path.moveTo(p[0]+x,p[1]);

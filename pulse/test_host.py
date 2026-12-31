@@ -58,6 +58,16 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
                     writer.close()
                     await writer.wait_closed()
 
+            async def request_move(token):
+                reader, writer = await asyncio.open_connection(
+                    '127.0.0.1', port, ssl=context, server_hostname='pulse.local')
+                try:
+                    writer.write(token + b'\n{"setup":"move-history"}\n')
+                    return await asyncio.wait_for(reader.read(), 2)
+                finally:
+                    writer.close()
+                    await writer.wait_closed()
+
             server = asyncio.create_task(phone_receiver.run(home,port))
             try:
                 await asyncio.sleep(.15)
@@ -71,6 +81,12 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
                 code = phone_receiver.issue(home)
                 self.assertCountEqual(await asyncio.gather(pair(code),pair(code)),[b'synthetic\n',b''])
                 self.assertFalse((home/'join').exists())
+                with patch.object(phone_receiver, 'open_transfer_window', return_value=True) as show:
+                    self.assertEqual(await request_move(b'invalid'), b'')
+                    show.assert_not_called()
+                    self.assertEqual(await request_move(b'synthetic'), b'\x01\x02')
+                    self.assertEqual(await request_move(b'synthetic'), b'\x01\x02')
+                    show.assert_called_once_with()
             finally:
                 server.cancel()
                 await asyncio.gather(server,return_exceptions=True)

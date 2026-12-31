@@ -24,7 +24,7 @@ public class WifiChecks {
         assert !retry.shouldPause(start+50000,true);
         retry.failed();
         assert !retry.shouldPause(start+50000,true);
-        retry.progress();
+        retry.progress(start+50000);
         retry.failed();
         assert !retry.shouldPause(start+51000,true);
         retry.failed();
@@ -43,6 +43,36 @@ public class WifiChecks {
         retry.begin(start);
         retry.pause(start+15000,deadline);
         assert !retry.resume(deadline,deadline) && !retry.pending();
+    }
+    static void stalledReceiver(){
+        NightRetry retry=new NightRetry();
+        long start=5000,end=start+120000;
+        retry.begin(start);
+        // Wi-Fi is still connected. A blocked write or repeated handshakes
+        // without any file receipts must not keep the request alive.
+        for(long t=start;t<start+25000;t+=1000)assert !retry.shouldPause(t,true);
+        assert retry.shouldPause(start+25000,true);
+        retry.pause(start+25000,end);
+        assert !retry.resume(start+39000,end);
+        assert retry.resume(start+40000,end);
+        assert !retry.shouldPause(start+40000,true);
+        // A slow but productive transfer can outlive several timeout periods.
+        for(long t=start+60000;t<end;t+=20000){
+            assert !retry.shouldPause(t,true);
+            retry.progress(t);
+        }
+        assert !retry.shouldPause(end-1,true);
+        // The next checkpoint has its own join and receipt deadlines.
+        start=end+1800000;
+        retry.begin(start);
+        assert !retry.shouldPause(start+14000,false);
+        assert !retry.shouldPause(start+15000,true);
+        retry.progress(start+34000);
+        assert !retry.shouldPause(start+58999,true);
+        assert retry.shouldPause(start+59000,true);
+        retry.pause(start+59000,start+120000);
+        assert retry.resume(start+99000,start+120000);
+        assert !retry.shouldPause(start+99000,true);
     }
     static class SocketSink extends ByteArrayOutputStream {
         int writes;
@@ -90,6 +120,7 @@ public class WifiChecks {
     public static void main(String[] args)throws Exception{
         if(!WifiChecks.class.desiredAssertionStatus())throw new IllegalStateException("Run with -ea");
         schedule();
+        stalledReceiver();
         File dir=Files.createTempDirectory("pulse-wifi").toFile();
         try{upload(dir);}
         finally{

@@ -10,8 +10,18 @@ import java.nio.charset.StandardCharsets;
 /** ADB shell only. Paired Mac provisions the TLS certificate and receiver token
  * through a temporary loopback tunnel. Credentials are never put in the APK or argv. */
 public final class SetupActivity extends Activity {
+    private static volatile long allowedUntil;
+    static void allowDesktop(){allowedUntil=android.os.SystemClock.elapsedRealtime()+120000;}
+    static long remaining(){
+        return Math.max(0,(allowedUntil-android.os.SystemClock.elapsedRealtime()+999)/1000);
+    }
+    static void cancelDesktop(){allowedUntil=0;}
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if(getIntent().getBooleanExtra("measureSync",false)){
+            if(DayPulseService.active!=null)DayPulseService.active.armTrial(getIntent().getStringExtra("wifiHost"));
+            finish();return;
+        }
         if(getIntent().getBooleanExtra("syncSaved",false)){
             if(PulseService.active==null&&!DirectActivity.busy&&NightSchedule.paired(this))
                 startForegroundService(new android.content.Intent(this,PulseService.class).setAction("SYNC_ONLY"));
@@ -48,8 +58,14 @@ public final class SetupActivity extends Activity {
                 if (token == null || !token.matches("[a-f0-9]{64}") || !InetAddress.getByName(ip).isSiteLocalAddress())
                     throw new IOException();
                 WifiLink.context(cert);
-                if (!getSharedPreferences("mac",MODE_PRIVATE).edit().putString("ip",ip)
-                     .putString("cert",cert).putString("token",token).commit()) throw new IOException();
+                var current=getSharedPreferences("mac",MODE_PRIVATE);
+                boolean change=current.contains("token")&&!token.equals(current.getString("token",""));
+                if(current.getBoolean("phone",false)&&android.os.SystemClock.elapsedRealtime()>=allowedUntil)
+                    throw new IOException();
+                if(change&&(!PhonePair.idle(this)||!WifiLink.drained(getDir("outbox",0))))throw new IOException();
+                cancelDesktop();
+                if (!current.edit().putString("ip",ip)
+                     .putString("cert",cert).putString("token",token).remove("phone").commit()) throw new IOException();
                 socket.getOutputStream().write(1);
                 runOnUiThread(() -> {
                     startActivity(new android.content.Intent(this,MainActivity.class)
@@ -57,7 +73,13 @@ public final class SetupActivity extends Activity {
                     finish();
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> { Toast.makeText(this,"Setup failed",Toast.LENGTH_SHORT).show(); finish(); });
+                runOnUiThread(()->{
+                    String reason=!PhonePair.idle(this)?"Recording or startup in progress":
+                        !WifiLink.drained(getDir("outbox",0))?"Sync recordings first":
+                        Look.toPhone(this)&&remaining()==0?"Allow Mac setup again":"Check Mac connection and retry";
+                    Toast.makeText(this,reason,Toast.LENGTH_LONG).show();
+                    finish();
+                });
             }
         }).start();
     }

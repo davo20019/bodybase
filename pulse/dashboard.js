@@ -27,19 +27,23 @@ function setIcons(root=document){
   el.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[el.dataset.icon]+'"/></svg>'
  }
 }
+const onPhone=document.body.dataset.device==='phone'
 const views={
  overview:['Overview',''],
- timeline:['Timeline','Inspect pulse, sound, oxygen and motion together.'],
- trends:['Trends','Compare the longest Night recording for each wake date.'],
- quality:['Data quality','Check signal gaps, watch battery and Samsung Health imports.'],
- archive:['Recordings','Explore watch sessions, audio clips and oxygen imports.'],
- meals:['Meals','Review meals alongside glucose readings from your meter and manual entries.'],
- composition:['Body composition','RENPHO ES-CS20M  ·  Measurements from the scale and estimates calculated on this Mac.'],
- phone:['Phone use','See how phone time lines up with your sleep.'],
- ecg:['ECG research','Watch recordings · Signal quality and beat timing for research only.'],
- journal:['Journal','Add notes or reopen an entry by selecting its wake date.'],
- devices:['Devices','Check the Mac receivers and the last files delivered by each device.']
+ timeline:['Timeline',''],
+ trends:['Trends',''],
+ quality:['Data quality',''],
+ archive:['Recordings',''],
+ meals:['Meals',''],
+ composition:['Body composition',''],
+ phone:['Phone use',''],
+ ecg:['ECG research','Research only'],
+ journal:['Journal',''],
+ devices:['Data sources','']
 }
+const sectionMenu=$('dashboardSection')
+for(const [id,[name]] of Object.entries(views))sectionMenu.add(new Option(name,id))
+sectionMenu.onchange=()=>{location.hash=sectionMenu.value}
 $('nav').innerHTML=Object.entries(views).map(([id,[name]])=>
  (id==='overview'?'<small>Night review</small>':id==='archive'?'<small>Library</small>':'')+
  '<a href="#'+id+'"><span data-icon="'+id+'"></span>'+name+'</a>').join('')
@@ -51,18 +55,23 @@ const elapsed=sec=>{
  const s=Math.round(sec)
  return s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':s>=60?Math.floor(s/60)+'m '+s%60+'s':num(sec)+'s'
 }
-const at=nights.findIndex(row=>row.id===night?.id)
+let at=-1
 const defaultView=/^(watch|phone)-/.test(location.pathname.split('/').at(-1))?'timeline':'overview'
 let view
 function go(day){
  if(!day)return
  location.href='day-'+day+'#'+view
 }
-nights.forEach(row=>$('night').add(new Option(fmt(row.date,{weekday:'short',month:'short',day:'numeric',year:'numeric'}),row.date)))
-if(night&&at===-1)$('night').add(new Option(night.extras?.optical?.validation?'Breathing check':night.extras?.optical?'PPG battery test':night.phoneOnly?'Audio session':'Watch session',''))
-$('night').value=nights[at]?.date||''
-$('previous').disabled=at<=0
-$('next').disabled=at<0||at>=nights.length-1
+function nightPicker(){
+ at=nights.findIndex(row=>row.id===night?.id)
+ $('night').replaceChildren()
+ nights.forEach(row=>$('night').add(new Option(fmt(row.date,{weekday:'short',month:'short',day:'numeric',year:'numeric'}),row.date)))
+ if(night&&at===-1)$('night').add(new Option(night.extras?.optical?.validation?'Breathing check':night.extras?.optical?'PPG battery test':night.phoneOnly?'Audio session':'Watch session',''))
+ $('night').value=nights[at]?.date||''
+ $('previous').disabled=at<=0
+ $('next').disabled=at<0||at>=nights.length-1
+}
+nightPicker()
 $('previous').onclick=()=>go(nights[at-1]?.date)
 $('next').onclick=()=>go(nights[at+1]?.date)
 $('night').onchange=e=>go(e.target.value)
@@ -70,42 +79,165 @@ $('reload').onclick=()=>location.reload()
 $('soundSlot').append($('liveSound'))
 $('timelinePanel').insertAdjacentHTML('beforeend','<div id="more"><a href="#timeline">Explore full timeline →</a><a href="#timeline" id="eventLink">Review sound events →</a></div>')
 $('eventLink').onclick=()=>setTimeout(()=>$('soundPanel').scrollIntoView({block:'start'}),60)
+// The summary index has one row per wake date. Leave absent dates in the calendar.
+function weekChart(d){
+ const sleep=Number.isFinite(d.watchSummary?.minutes)
+ const title=sleep?'Sleep time':'Recording time'
+ const end=new Date(d.date+'T00:00:00Z')
+ const rows=new Map(nights.map(n=>[n.date,n]))
+ const days=Array.from({length:7},(_,i)=>{
+  const date=new Date(end.valueOf()-(6-i)*86400000).toISOString().slice(0,10)
+  const row=rows.get(date)
+  const value=sleep?row?.sleep:row?.span
+  const seconds=Number.isFinite(value)?value*(sleep?60:.001):null
+  const partial=seconds!==null&&(!row.final||row.interrupted||row.parts>0)
+  const label=seconds===null?(row?'No sleep data':'No recording'):elapsed(seconds)+(row.interrupted?' · Interrupted':partial?' · Partial':'')
+  return {date,row,seconds,label,partial}
+ })
+ const count=days.filter(day=>day.seconds!==null).length
+ $('weekName').textContent=title+' · 7 days'
+ $('weekUnit').textContent=title
+ $('weekKey').hidden=!days.some(day=>day.partial)
+ $('allTrends').onclick=()=>{$('measure').value=sleep?'sleep':'span'}
+ $('weekRange').textContent=fmt(days[0].date,{month:'short',day:'numeric'})+' – '+
+    fmt(d.date,{month:'short',day:'numeric'})+' · '+count+' of 7 days with data'
+ const graph=$('weekPlot'), table=$('weekRows')
+ graph.replaceChildren();table.replaceChildren()
+ const peak=Math.max(...days.map(day=>day.seconds||0))
+ const step=peak<=3600?900:3600
+ const maximum=2*step*Math.max(1,Math.ceil(peak/(2*step)))
+ const axis=document.createElement('div')
+ axis.className='weekAxis'
+ axis.setAttribute('aria-hidden','true')
+ for(const n of [maximum,maximum/2,0]){
+  const tick=document.createElement('span')
+  tick.textContent=step===900?n/60+'m':n/3600+'h'
+  axis.append(tick)
+ }
+ graph.append(axis)
+ function select(index){
+  const item=days[index]
+  graph.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+  $('weekReading').textContent=fmt(item.date,{weekday:'short',month:'short',day:'numeric'})+' · '+item.label
+  $('openNight').hidden=!item.row||item.date===d.date
+  if(item.row)$('openNight').href='day-'+item.date+'#overview'
+ }
+ days.forEach((item,index)=>{
+  const button=document.createElement('button')
+  button.type='button'
+  button.setAttribute('aria-label',fmt(item.date)+', '+title+', '+item.label)
+  button.onclick=()=>select(index)
+  const track=document.createElement('span'),bar=document.createElement('i')
+  track.className='weekTrack'
+  if(item.seconds===null){
+   track.textContent='—'
+   track.classList.add('missing')
+  }else if(item.seconds===0)track.textContent='0'
+  else{
+   bar.style.height=100*item.seconds/maximum+'%'
+   if(item.partial)bar.className='partial'
+   track.append(bar)
+  }
+  const label=document.createElement('span')
+  label.textContent=fmt(item.date,{weekday:'short'})
+  button.append(track,label)
+  graph.append(button)
+  const row=table.insertRow()
+  row.insertCell().textContent=fmt(item.date)
+  row.insertCell().textContent=item.label
+ })
+ select(6)
+}
+
+function phoneSummary(d){
+ const sleep=Number.isFinite(d.watchSummary?.minutes)
+ $('durationLabel').textContent=sleep?'Sleep time · Samsung Health':'Recording time · Includes awake time'
+ $('title').textContent=elapsed(sleep?d.watchSummary.minutes*60:d.span/1000)
+ $('subtitle').textContent='Recorded '+clock(d.base)+' – '+clock(d.base+d.span)
+ const info=[]
+ if(d.interrupted)info.push('Interrupted recording')
+ else if(!d.final)info.push('Missing stop time')
+ if(d.parts)info.push(d.parts+' missing '+(d.parts===1?'batch':'batches'))
+ const quality=$('nightQuality')
+ quality.classList.toggle('incomplete',info.length>0)
+ if(Number.isFinite(d.coverage))info.push(d.coverage+'% pulse coverage')
+ quality.textContent=info.join(' · ')
+ const link=document.createElement('span')
+ link.textContent='Data quality →'
+ quality.append(link)
+}
+
 function summary(d){
- const w=d.watchSummary, recorded=elapsed(d.span/1000), oxygen=w?.oxygenAveragePct
- const count=d.series.length||d.oxygen.length
+ const w=d.watchSummary, recorded=elapsed(d.span/1000), ox=d.oxygen_summary
+ const oxygen=w?.oxygenAveragePct??ox?.intervals.average_pct??ox?.individual.average_pct
+ const count=d.series?.length||d.oxygen?.length||ox?.intervals.count||ox?.individual.count
+ const groups=d.episodeCount??d.episodes.length
+ const compact=onPhone&&at>=0
+ const baseline=d.reference!=null&&d.hr!=null&&d.baselineEligible
+ const pulseNote=baseline?num(d.reference)+' bpm median · '+d.prior+' prior nights':d.hr==null?'No pulse data':'Excludes marked awake time'
+ const kind=(d.series?.length||ox?.intervals.count)?'interval':'sample'
+ const oxygenNote=w?.oxygenAveragePct!=null?'Samsung sleep average':
+  ox?.intervals.average_pct!=null?'Interval average · '+num(ox.intervals.coverage_pct)+'% covered':
+  ox?.individual.average_pct!=null?'Sample average · '+ox.individual.count+' readings':
+  ox?.individual.possible_summary_count?'Sleep start only':count?'No average · '+count+' '+kind+(count===1?'':'s'):'No oxygen data'
  const rows=[
  ['moon','#c1afff',w?.minutes!=null?'Sleep time':'Recording',w?.minutes!=null?elapsed(w.minutes*60):recorded,'',w?.minutes!=null?'Samsung Health':'Includes awake time','quality'],
- ['heart','#97eed5','Median pulse',num(d.hr),d.hr!=null?'bpm':'',d.phoneOnly?'Phone session':'Excludes marked awake time','timeline'],
- ['oxygen','#8fcaff','Blood oxygen',oxygen!=null?num(oxygen):count||'—',oxygen!=null?'%':count?d.series.length?'intervals':'samples':'',oxygen!=null?'Samsung sleep average':count?'Timed readings':'No timed readings','quality'],
- ['sound','#ffc185','Possible snoring',elapsed(d.snore),'',d.micSecs?d.episodes.length+' sound groups':'No eligible sound data','timeline']]
+ ['heart','#97eed5','Median pulse',num(d.hr),d.hr!=null?'bpm':'',d.phoneOnly?'Phone session':pulseNote,'timeline'],
+ ['oxygen','#8fcaff','Blood oxygen',num(oxygen),oxygen!=null?'%':'',oxygenNote,'quality'],
+ ['sound','#ffc185','Possible snoring',elapsed(d.snore),'',d.micSecs?groups+' sound '+(groups===1?'group':'groups'):'No usable audio','timeline']]
+ if(compact){
+  rows.shift()
+  weekChart(d)
+ }
  $('cards').innerHTML=rows.map(([icon,color,label,value,unit,note,link])=>
   '<a href="#'+link+'" style="--tone:'+color+'"><b><span data-icon="'+icon+'"></span>'+label+'</b><strong>'+value+' <span>'+unit+'</span></strong><small>'+note+'</small></a>').join('')
+ if(compact){
+  $('cards').lastElementChild.onclick=$('eventLink').onclick
+  return
+ }
  const signal=d.phoneOnly?'Phone audio only':d.coverage+'% pulse coverage'
- const missing=d.phoneOnly?'':d.parts?d.parts+' missing watch batches':d.final?'All watch batches received':'Waiting for the final watch batch'
+ const missing=d.phoneOnly?'':[
+  d.interrupted?'Interrupted recording':'',
+  d.parts?d.parts+' missing watch batches':!d.final?'Waiting for the final watch batch':d.interrupted?'':'All watch batches received'
+ ].filter(Boolean).join(' · ')
  $('quick').innerHTML='<article><h2><span data-icon="quality"></span>Recording quality</h2><p><b>'+signal+'</b> · '+d.micGaps.length+' sound gaps over 5 s</p>'+
  (d.phoneOnly?'':'<div class="progress"><div style="width:'+d.coverage+'%"></div></div><p>'+missing+'</p>')+'<a href="#quality">Review gaps →</a></article>'+
  '<article><h2><span data-icon="sound"></span>Sound events</h2><p>'+$('summary').textContent+'</p><a href="#timeline" id="goSounds">Compare events →</a></article>'
  $('goSounds').onclick=$('eventLink').onclick
 }
-function route(){
- const target=location.hash.slice(1)
+let loadingDetails=false,refreshFailed=false
+function route(keepPosition=false){
+ const linked=/^#ecg:([a-f0-9-]{36})$/.exec(location.hash)
+ const target=linked?'ecg':location.hash.slice(1)
  view=Object.hasOwn(views,target)?target:defaultView
  const overview=view==='overview',timeline=view==='timeline',quality=view==='quality'
+ const details=!!night?.overviewOnly&&(timeline||quality||view==='trends')
+ if(details&&!preparing&&!loadingDetails&&!refreshFailed)loadDetails()
  const showNight=!!night && (overview||timeline||quality)
+ const compact=!!(onPhone&&overview&&night&&at>=0)
+ document.body.classList.toggle('nightSummary',compact)
+ for(const id of ['durationLabel','timelineLink','weekPanel','nightQuality'])$(id).hidden=!compact
+ $('otherHistory').hidden=!onPhone
  $('selector').hidden=!night||!['overview','timeline','quality','journal','trends'].includes(view)
+ sectionMenu.value=view
  $('sectionLabel').textContent=views[view][0]
  document.title='BodyReadout Dashboard · '+views[view][0]
  $('title').textContent=overview?(night?(night.phoneOnly?'Phone audio':'Morning of ' + fmt(night.date,{month:'long',day:'numeric'})):'Welcome to BodyReadout Dashboard'):views[view][0]
  $('subtitle').textContent=showNight?((overview?'':fmt(night.date)+'   ·   ')+clock(night.base)+' – '+clock(night.base+night.span)+'   ·   '+elapsed(night.span/1000)+' recorded'):views[view][1]
+ if(compact)phoneSummary(night)
  $('hero').hidden=overview&&!night
  document.body.classList.toggle('overview',overview)
+ document.body.classList.toggle('timelineView',timeline)
  for(const a of $('nav').querySelectorAll('a')){
   if(a.hash==='#'+view)a.setAttribute('aria-current','page')
   else a.removeAttribute('aria-current')
  }
- $('empty').hidden=!!night||!(overview||timeline||quality)
- $('report').hidden=!showNight
- $('cards').hidden=$('quick').hidden=!(overview&&night)
+ $('nightLoading').hidden=!(overview||timeline||quality||view==='trends')||
+  !(refreshFailed||details||(preparing&&!night))
+ $('empty').hidden=preparing||!!night||!(overview||timeline||quality)
+ $('report').hidden=!showNight||compact||details
+ $('cards').hidden=!(overview&&night)
+ $('quick').hidden=compact||$('cards').hidden
  $('timelinePanel').hidden=quality
  $('soundPanel').hidden=!timeline
  $('report').querySelector('.cols').hidden=!quality
@@ -115,32 +247,45 @@ function route(){
  if(!timeline){document.dispatchEvent(new Event('stop-replay'))}
  if(innerWidth<991)$('nav').querySelector('[aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
  if(overview&&night)lake()
- if(timeline||overview)document.dispatchEvent(new Event('timeline-visible'))
+ if(timeline||(overview&&!compact))document.dispatchEvent(new Event('timeline-visible'))
  if(view==='devices'){checkStatus();document.dispatchEvent(new Event('devices-visible'))}
  if(['archive','journal'].includes(view))document.dispatchEvent(new Event('archive-visible'))
- if(view==='ecg' && typeof ECGView!=='undefined')ECGView.open()
+ else $('libraryStatus').hidden=true
+ if(view==='ecg' && typeof ECGView!=='undefined')ECGView.open(linked?.[1])
  if(view==='meals')MealView.open()
  if(view==='phone')PhoneView.open()
  if(view==='composition')BodyView.open()
- if(view==='trends')trends()
- window.scrollTo(0,0)
+ if(view==='trends'){
+  $('trends').hidden=preparing||details
+  if(!preparing&&!details)trends()
+ }
+ if(keepPosition!==true)window.scrollTo(0,0)
 }
 window.addEventListener('hashchange',route)
 
 async function checkStatus(){
  const target=$('receivers')
+ if(!target.textContent)target.textContent='Checking recent files…'
  try{
   const res=await fetch('devices')
   if(!res.ok)throw Error()
   const data=await res.json()
-  const state=v=>v==null?'Status unknown':v?'Running':'Stopped'
-  target.innerHTML=[['Galaxy Watch','watch'],['Pixel','pixel']].map(([name,key])=>
-   '<article><h2>'+name+' receiver</h2><div class="state">'+state(data[key])+'</div><small>Mac background service</small></article>').join('')
-  const stamp=t=>t==null?'No files found':new Date(t).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})
-  $('arrivals').innerHTML=[['Watch recording','batch'],['Pixel sound scores','sound'],['Pixel audio','audio'],['Health imports and checks','health']].map(([label,key])=>
-   '<div class="row"><span>'+label+'</span><b>'+stamp(data[key])+'</b></div>').join('')
+  const state=v=>v==null?['Unknown','warn']:v?['On','on']:['Off','off']
+  const ago=t=>{
+   if(t==null)return 'No data'
+   const m=Math.max(0,Math.round((Date.now()-t)/60000))
+   const rel=m<1?'Just now':m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'
+   return rel+' · '+new Date(t).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})
+  }
+  if(onPhone)target.textContent='Watch receiver is managed in Devices.'
+  else target.innerHTML=[['Galaxy Watch','watch'],['Pixel','pixel']].map(([name,key])=>{
+   const [label,cls]=state(data[key])
+   return '<article><h2>'+name+'</h2><div class="state '+cls+'"><i class="dot"></i>'+label+'</div></article>'
+  }).join('')
+  $('arrivals').innerHTML=[['Watch recording','batch'],['Phone sound scores','sound'],['Phone audio','audio'],['Health imports','health']].map(([label,key])=>
+   '<div class="row"><span>'+label+'</span><b>'+ago(data[key])+'</b></div>').join('')
  }catch{
-  target.innerHTML='<article>Mac status unavailable. Reopen BodyReadout Dashboard.</article>'
+  target.innerHTML=onPhone?'Could not check recent files. Try refreshing.':'<article>Mac status unavailable. Reopen BodyReadout Dashboard.</article>'
   $('arrivals').textContent=''
  }
 }
@@ -148,19 +293,19 @@ setInterval(()=>{if(view==='devices'&&!document.hidden)checkStatus()},15000)
 
 // The chart, detail cards and MCP use the same summary fields.
 const measures = {
- sdk_rmssd_ms:['Beat timing · SDK minutes','ms'],
- batch_rmssd_ms:['Beat timing · SDK batches','ms'],
- shared_rmssd_ms:['Shared HRV','ms'],
+ sdk_rmssd_ms:['HRV · watch minutes','ms'],
+ batch_rmssd_ms:['HRV · watch batches','ms'],
+ shared_rmssd_ms:['HRV · shared','ms'],
  optical_prv_ms:['Optical pulse variability','ms'],
- awakenings:['Recorded sleep interruptions',''],
- awake_min:['Awake between sleep stages','min'],
- longest_sleep_min:['Longest continuous sleep','min'],
- moving_pct:['Minutes with movement','%'],
+ awakenings:['Sleep interruptions',''],
+ awake_min:['Time awake','min'],
+ longest_sleep_min:['Longest sleep stretch','min'],
+ moving_pct:['Movement','%'],
  motion_breath_sd:['Breathing variability · motion','br/min'],
  shared_breath_sd:['Breathing variability · shared','br/min'],
- wave_swing_counts:['Optical swing','counts'],
- wave_period_ms:['Optical cycle length','ms'],
- oxygen_falls_per_hour:['Interval oxygen decreases','/h'],
+ wave_swing_counts:['Pulse wave amplitude','counts'],
+ wave_period_ms:['Pulse wave period','ms'],
+ oxygen_falls_per_hour:['Oxygen dips','/h'],
  score:['Recovery estimate','/100'],
  wrist_c:['Wrist temperature','°C']
 }
@@ -185,7 +330,7 @@ function showInsights(){
     card('Minutes with movement',v(m.moving_pct,'%'),v(m.active_minutes)+' of '+m.motion_minutes+' usable minutes · '+v(m.movement_bouts)+' groups')+
     card('Breathing variation · experimental',v(m.motion_breath_sd,'br/min'), 'Standard deviation across '+m.motion_breath_samples+' motion estimates. '+(m.shared_breath_samples?'Shared SD '+v(m.shared_breath_sd,'br/min'):'No shared rates.'))+
     card('Pulse wave · experimental',v(m.wave_period_ms,'ms'),v(m.wave_swing_counts,'counts of swing')+' · '+m.wave_minutes+' usable minutes')+
-    card('Oxygen interval changes',m.oxygen_pairs?m.oxygen_falls+' of '+m.oxygen_pairs:'Awaiting intervals', 'Adjacent averages down 3+ points. Brief dips cannot be counted.')+
+    card('Oxygen interval changes',m.oxygen_pairs?m.oxygen_falls+' of '+m.oxygen_pairs:'No comparable pairs', 'Adjacent averages down 3+ points. '+(m.oxygen_pairs?v(m.oxygen_change_min,'min compared')+'. ':'')+'Brief dips cannot be counted.')+
     card('Recovery · experimental',score?v(r.score,'/100'):'Building baseline',r.timing?(score?'Compared with '+r.prior_nights+' prior nights.':r.prior_nights+' of 7 comparable prior nights.')+' '+(r.timing==='sdk'?'SDK timing.':'Optical timing.'):'Needs reliable pulse, movement and timing.')+
     '</div>'
  }
@@ -193,15 +338,15 @@ function showInsights(){
  reference.hidden=!bodyMetrics.windows
  if(bodyMetrics.windows){
   const stat=(k,w)=>{const s=bodyMetrics.windows[w][k];return '<td>'+v(s.median)+(s.nights?' <small>('+s.nights+')</small>':'')+'</td>'}
-  const names={hr:'Overnight pulse · bpm',sdk_rmssd_ms:'SDK minutes · ms',batch_rmssd_ms:'SDK batches · ms',shared_rmssd_ms:'Shared HRV · ms',optical_prv_ms:'Optical PRV · ms',oxygen:'Sleep oxygen · %',wrist_c:'Wrist temperature · °C'}
-  $('rollingTable').innerHTML='<table><thead><tr><th>Metric</th><th>7 days</th><th>30 days</th><th>90 days</th></tr></thead><tbody>'+
+  const names={hr:'Overnight pulse · bpm',sdk_rmssd_ms:'HRV · ms',batch_rmssd_ms:'HRV batches · ms',shared_rmssd_ms:'Shared HRV · ms',optical_prv_ms:'Optical PRV · ms',oxygen:'Sleep oxygen · %',wrist_c:'Wrist temperature · °C'}
+  $('rollingTable').innerHTML='<table><thead><tr><th>Metric</th><th>7d</th><th>30d</th><th>90d</th></tr></thead><tbody>'+
    Object.entries(names).map(([k,n])=>'<tr><td>'+n+'</td>'+[7,30,90].map(w=>stat(k,w)).join('')+'</tr>').join('')+'</tbody></table>'
-  $('rollingEnd').textContent='Medians through '+fmt(bodyMetrics.end)+'. Parentheses show contributing nights. The windows overlap.'
+  $('rollingEnd').textContent='Medians through '+fmt(bodyMetrics.end)
  }
  const sessions=bodyMetrics.training.sessions
  const available=sessions.filter(s=>s.drop_60s!=null||s.drop_120s!=null)
  $('hrrSummary').textContent=bodyMetrics.training.status!=='ok'?bodyMetrics.training.status:
-  available.length+' of '+sessions.length+' recent workouts have follow-up pulse. Keep sharing pulse for just over two minutes after you stop moving. Gaps stay blank.'
+  available.length+' of '+sessions.length+' recent workouts with 1–2 min recovery pulse'
  $('hrrTable').innerHTML=available.length?'<table><thead><tr><th>Workout end</th><th>End pulse</th><th>Drop at 1 min</th><th>Drop at 2 min</th></tr></thead><tbody>'+
  available.map(s=>'<tr><td>'+new Date(s.ended).toLocaleString()+'</td><td>'+v(s.end_bpm,'bpm')+'</td><td>'+v(s.drop_60s,'bpm')+'</td><td>'+v(s.drop_120s,'bpm')+'</td></tr>').join('')+'</tbody></table>':''
 }
@@ -214,8 +359,58 @@ function bucket(day){
  d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7)
  return d.toISOString().slice(0,10)
 }
+let loadingMetrics=false
+async function loadMetrics(){
+ if(loadingMetrics)return
+ loadingMetrics=true
+ try{
+  bodyMetrics=await readJSON('trend-metrics')
+  showInsights()
+ }catch{
+  $('signalReview').textContent='Couldn’t load comparisons. Refresh to try again.'
+ }finally{loadingMetrics=false}
+}
+function trendMultiples(){
+ const host=$('trendMultiples')
+ if(!host)return
+ const recent=nights.slice(-14)
+ if(!recent.length){host.hidden=true;return}
+ host.hidden=false
+ const hasSleep=recent.some(n=>Number.isFinite(n.sleep))
+ const specs=[
+  [hasSleep?'sleep':'span',hasSleep?'Sleep':'Recorded','#c1afff',v=>elapsed(v*(hasSleep?60:.001))],
+  ['hr','Median pulse','#97eed5',v=>num(v)+' bpm'],
+  ['oxygen','Blood oxygen','#8fcaff',v=>num(v)+'%'],
+  ['rate','Snoring','#ffc185',v=>num(v)+' s/h']
+ ]
+ const active=$('measure').value
+ host.innerHTML=specs.map(([key,label,tone,format])=>{
+  const vals=recent.map(n=>n[key]).filter(Number.isFinite)
+  const latest=vals.at(-1)
+  const lo=vals.length?Math.min(...vals):0,hi=vals.length?Math.max(...vals):1,span=Math.max(.001,hi-lo)
+  const pts=recent.map((n,i)=>{
+   const v=n[key];if(!Number.isFinite(v))return null
+   const x=recent.length===1?50:4+92*i/(recent.length-1),y=26-22*(v-lo)/span
+   return x.toFixed(1)+','+y.toFixed(1)
+  })
+  let d='',on=false
+  for(const p of pts){if(!p){on=false;continue}d+=(on?'L':'M')+p+' ';on=true}
+  return '<button type="button" class="mini'+(active===key?' active':'')+'" data-metric="'+key+'" style="--tone:'+tone+'">'+
+   '<small>'+label+'</small><strong>'+(latest==null?'—':format(latest))+'</strong>'+
+   '<svg viewBox="0 0 100 30" aria-hidden="true">'+(d?'<path d="'+d+'" fill="none" stroke="'+tone+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>':'')+'</svg>'+
+   '</button>'
+ }).join('')
+ for(const b of host.querySelectorAll('button')){
+  b.onclick=()=>{$('measure').value=b.dataset.metric;trends()}
+ }
+}
 function trends(){
- showInsights()
+ trendMultiples()
+ if(bodyMetrics)showInsights()
+ else{
+  $('signalReview').textContent='Loading comparisons…'
+  loadMetrics()
+ }
  const groups=new Map()
  for(const n of nights){
   const key=bucket(n.date)
@@ -229,7 +424,7 @@ function trends(){
    const i=values.length>>1
    return values.length?((values[i]+values[(values.length-1)>>1])/2):null
   }
-  return {key,[field]:middle(field),count:entries.length,span:middle('span'),hr:middle('hr'),coverage:middle('coverage'),rate:middle('rate'),oxygen:middle('oxygen'),sleep:middle('sleep'),partial:entries.filter(n=>n.parts||!n.final).length}
+  return {key,[field]:middle(field),count:entries.length,span:middle('span'),hr:middle('hr'),coverage:middle('coverage'),rate:middle('rate'),oxygen:middle('oxygen'),sleep:middle('sleep'),partial:entries.filter(n=>n.parts||!n.final||n.interrupted).length}
  })
  for(const b of $('periods').children)b.setAttribute('aria-pressed',b.dataset.period===period)
  $('trendHint').textContent=rows.length?(daily?'Select a date to review that night.':(monthly?'Monthly':'Weekly, starting Monday')+' medians of available nights. Blank values are excluded.'):'Your first night will appear here after it syncs.'
@@ -243,7 +438,7 @@ function trends(){
   return num(value)+({hr:' bpm',oxygen:'%',coverage:'%',rate:' s/h'}[field]||'')
  }
  $('trendChart').innerHTML=recent.map(r=>{
-  const v=r[field],text=measure(v),height=v==null?0:Math.max(2,v/high*128)
+  const v=r[field],text=measure(v),height=v==null||v===0?0:Math.max(2,v/high*128)
   const bar='<span>'+text+'</span><i style="height:'+height+'px"></i><small>'+label(r.key)+'</small>'
   return daily?'<a class="column" href="day-'+r.key+'" title="'+fmt(r.key)+'">'+bar+'</a>':'<div class="column">'+bar+'</div>'
  }).join('')
@@ -254,6 +449,10 @@ function trends(){
   return '<tr><td>'+(daily?'<a href="day-'+r.key+'">'+date+' →</a>':date)+'</td><td>'+r.count+'</td><td>'+elapsed(r.span/1000)+'</td><td>'+elapsed(r.sleep==null?null:r.sleep*60)+'</td><td>'+num(r.hr)+'</td><td>'+num(r.oxygen)+'</td><td>'+num(r.rate)+'</td><td>'+num(r.coverage)+'%</td><td>'+r.partial+'</td></tr>'
  }).join('')
  $('trendTable').innerHTML=!rows.length?'':'<table><thead><tr><th>'+(daily?'Wake date':monthly?'Month':'Week of')+'</th><th>Nights</th><th>Recorded</th><th>Sleep</th><th>Pulse · bpm</th><th>SpO₂ · %</th><th>Snore s/h</th><th>Pulse coverage</th><th>Incomplete</th></tr></thead><tbody>'+cells+'</tbody></table>'
+}
+if(onPhone){
+ $('trends').prepend($('comparisons'))
+ $('trendDetails').open=false
 }
 $('measure').onchange=trends
 $('trendTable').parentElement.insertAdjacentHTML('beforeend','<p class="hint">Sleep and oxygen use Samsung sleep summaries. Snoring shows matched seconds per usable audio hour. Incomplete counts missing watch batches or a missing stop marker.</p>')
@@ -323,10 +522,89 @@ function lake(){
 }
 $('trends').append($('baseline'))
 $('baseline').querySelector('h2').textContent='Personal baseline'
+async function readJSON(path){
+ const response=await fetch(path,{cache:'no-store'})
+ if(!response.ok)throw Error()
+ return response.json()
+}
+function showProgress(status){
+ const row=status.preview
+ if(row){
+  $('nightPreview').hidden=false
+  $('previewDate').textContent=(status.saved?'Last saved · ':'Preview · ')+fmt(row.date)
+  const values=[row.sleep==null?'Recording '+elapsed(row.span/1000):'Sleep '+elapsed(row.sleep*60)]
+  if(row.hr!=null)values.push('Median pulse '+num(row.hr)+' bpm')
+  $('previewValues').textContent=values.join('   ·   ')
+ }
+ if(status.total){
+  $('nightProgress').max=status.total
+  $('nightProgress').value=status.done
+  $('loadStatus').textContent=status.done===status.total?'Finishing your history…':
+   'Preparing night recordings · '+status.done+' of '+status.total
+ }else $('loadStatus').textContent='Checking for night recordings…'
+}
+function failedRefresh(){
+ refreshFailed=true
+ $('loadStatus').textContent=night?'Couldn’t refresh. Showing the saved overview.':'Couldn’t refresh night history. Other sections are still available.'
+ $('nightProgress').hidden=true
+ $('retryNight').hidden=false
+ $('retryNight').onclick=()=>location.reload()
+ route(true)
+}
+function applyNight(data){
+ nights=data.nights
+ night=data.night
+ nightPicker()
+ if(night){
+  if(!night.overviewOnly)startNight(night)
+  summary(night)
+  setIcons($('cards'));setIcons($('quick'))
+ }
+ document.dispatchEvent(new Event('night-ready'))
+}
+async function loadDetails(){
+ loadingDetails=true
+ $('loadStatus').textContent='Opening night details…'
+ $('nightPreview').hidden=true
+ try{
+  applyNight(await readJSON('night-report'))
+  if(['timeline','quality','trends','overview'].includes(view))route(true)
+ }catch{failedRefresh()}
+ finally{loadingDetails=false}
+}
+async function loadHistory(){
+ try{
+  let status=await readJSON('night-progress')
+  while(status.state==='loading'){
+   showProgress(status)
+   if(night)$('durationLabel').textContent='Saved overview · Checking for updates…'
+   await new Promise(resolve=>setTimeout(resolve,500))
+   status=await readJSON('night-progress')
+  }
+  if(status.state!=='ready')throw Error()
+  const data=await readJSON('night-overview')
+  preparing=false
+  if(!night||JSON.stringify(data.nights)!==JSON.stringify(nights))applyNight(data)
+  if(['overview','trends','quality','timeline'].includes(view))route(true)
+  else if(view==='journal')$('selector').hidden=!night
+ }catch{failedRefresh()}
+}
 if(night){
- startNight(night)
+ if(!night.overviewOnly)startNight(night)
  summary(night)
 }
+document.addEventListener('keydown',e=>{
+ if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
+  e.preventDefault()
+  sectionMenu.focus()
+  return
+ }
+ if(e.metaKey||e.ctrlKey||e.altKey)return
+ if(e.key==='ArrowLeft'&&!$('previous').disabled)$('previous').click()
+ else if(e.key==='ArrowRight'&&!$('next').disabled)$('next').click()
+})
 setIcons()
 route()
+if(preparing)loadHistory()
 new ResizeObserver(()=>{if(view==='overview')lake()}).observe($('hero'))

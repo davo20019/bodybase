@@ -16,9 +16,11 @@ cd pulse
 ../.venv/bin/python -B review.py
 ```
 
-The optional native launcher requires Xcode command-line tools. From `pulse`, run `bash desktop/build.sh` to install in your Applications folder. Run only one instance of each receiver. Preserve the existing Application Support folders when upgrading. Start the MCP server from the root with `.venv/bin/bodyreadout mcp`. Keep the client local and trusted. A remote model may receive tool results through its client.
+The unified Mac app requires Xcode command-line tools and the project’s dev, pulse and tv extras to build. From `pulse`, run `bash desktop/build.sh` to install BodyReadout in your Applications folder. Open **AI Assistants** to pair with a phone. Run only one instance of each receiver. Preserve the existing Application Support folders when upgrading. Start the MCP server from the root with `.venv/bin/bodyreadout mcp`. Keep the client local and trusted. A remote model may receive tool results through its client.
 
 ## Android
+
+The phone build generates its device registry from the repository's [Device SDK](../CONTRIBUTING.md#device-sdk). Install Python 3.11 or newer as `python3` on macOS and Linux or `python` on Windows.
 
 Install JDK 17 and Android SDK 36. From `pulse/`, run
 
@@ -33,6 +35,12 @@ Community release builds are unsigned and exclude licensed Samsung libraries, pe
 For private Samsung features obtain the Health Sensor SDK 1.4.1 and Health Data SDK 1.1.0 separately under Samsung’s terms. Set `BODYREADOUT_SENSOR_AAR` and `BODYREADOUT_DATA_AAR` to absolute paths outside the repository. Developer builds can also recognize the corresponding local AAR in each module’s ignored libs directory. Without these libraries the relevant direct sensor and Samsung series controls are unavailable. Health Connect and standard Android sensors remain available subject to hardware and permissions.
 
 On first listen download the [YAMNet classifier](README.md#local-software), return to the app, tap Start again and select the file. BodyReadout verifies SHA-256 `10c95ea3eb9a7bb4cb8bddf6feb023250381008177ac162ce169694d05c317de` before saving it privately. For private builds only, `BODYREADOUT_PHONE_ASSETS` can point to a folder with `yamnet.tflite`. Keep the original attribution and review distribution terms.
+
+### O2Ring S firmware support
+
+Community builds include standard Bluetooth PLX and the open OxyII reader. Some O2Ring S firmware, including encrypted S8-AW sessions, requires the [Viatom Android SDK](https://github.com/viatom-develop/LepuDemo/tree/master-m). For a personal build, obtain [lepu-blepro-1.4.3.aar](https://github.com/viatom-develop/LepuDemo/tree/master-m/app/libs) and [LiveEventBus-1.8.14.aar](https://jitpack.io/com/github/michaellee123/LiveEventBus/1.8.14/LiveEventBus-1.8.14.aar) under their respective terms. Keep both files outside the checkout in `~/.bodyreadout/o2ring/` or set `BODYREADOUT_O2RING_LIBS` to their directory.
+
+From `pulse/`, build the phone-only preview with `./gradlew -p night-phone -PphoneHost -PringSdk :app:assembleDebug`. Existing locally signed phone installations can use `./gradlew -p night-phone -PphoneUpdate -PlocalSigning -PringSdk :app:assembleRelease` with their original signing identity. Private phone updates recognize both files automatically. The explicit `-PringSdk` flag checks that both are present. `-PpublicBuild` always excludes them. No vendor app or account is required.
 
 ## Privacy and interpretation
 

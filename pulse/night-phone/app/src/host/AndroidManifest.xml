@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" tools:node="replace"/>
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <uses-feature android:name="android.software.leanback" android:required="false"/>
+    <application android:networkSecurityConfig="@xml/host_network" android:label="${phoneLabel}" tools:replace="android:label">
+        <activity android:name=".DesktopActivity" android:exported="false"/>
+        <service android:name=".DesktopJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+        <service android:name=".HistoryJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+        <service android:name=".Mirror" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+        <receiver android:name=".ResumeConnections" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <service android:name=".WatchReceiver" android:foregroundServiceType="connectedDevice" android:exported="false"/>
+        <service android:name=".TrustedAssistant" android:foregroundServiceType="connectedDevice" android:exported="false"/>
+        <activity android:name=".TvActivity" android:label="BodyReadout Display" android:exported="true" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".FormActivity" android:exported="false" android:screenOrientation="portrait"/>
+        <activity android:name=".HostActivity" android:exported="false" />
+    </application>
+</manifest>

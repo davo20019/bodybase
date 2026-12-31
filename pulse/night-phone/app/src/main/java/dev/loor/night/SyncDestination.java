@@ -10,6 +10,16 @@ interface SyncDestination {
     interface Batch { void run(Session session) throws IOException; }
     void connect(Batch batch) throws Exception;
 
+    static SyncDestination active(Context context){
+        if(!PhoneHost.LOCAL)return pairedMac(context);
+        return batch->batch.run(record->{
+            try{
+                PhoneHost.call(context,"save",new String(record,java.nio.charset.StandardCharsets.UTF_8));
+                return true;
+            }catch(RuntimeException rejected){return false;}
+        });
+    }
+
     static SyncDestination pairedMac(Context context){
         return batch->Push.connected(context,(socket,out)->batch.run(record->{
             out.write(record);

@@ -8,10 +8,12 @@ from bisect import bisect_left
 from datetime import datetime, timedelta
 from statistics import median
 
+from pulse_insights.oxygen_summary import series_rows, summarize
+
 from . import ring, watch
 from .config import data_dir
 
-VERSION = 2
+VERSION = 4
 JUMP = 12  # beats per minute above the minute before
 SNORE = 5000  # the phone's sound score, out of 10000
 NOTES = ["night_of", "cpap", "rested_1_to_5", "remembered_wakeups", "pain_0_to_10", "note"]
@@ -35,22 +37,23 @@ def _sounds(home, start, end):
 
 
 def _stages(home, start, end):
-    found = {}
+    found, blocks = {}, []
     for doc in _documents(home / "health", "*-stage.json"):
         for a, name, b in doc.get("records", ()):
-            if start <= a / 1000 < end:
-                found[a / 1000] = (b / 1000, str(name).lower())
-    return [(a, b, name) for a, (b, name) in sorted(found.items())]
+            blocks.append((a, b))
+            if a / 1000 < end and b / 1000 > start:
+                found[max(start, a / 1000)] = (min(end, b / 1000), str(name).lower())
+    return [(a, b, name) for a, (b, name) in sorted(found.items())], blocks
 
 
-def _oxygen(home, start, end):
+def _oxygen(home, start, end, blocks):
     found = {}
     for doc in _documents(home / "oxygen", "*.json"):
         if not doc.get("kind", "").startswith("watch-spot"):  # those are taken while awake
             for t, percent, *_ in doc.get("records", ()):
-                if start <= t / 1000 < end:
-                    found[t / 1000] = percent
-    return sorted(found.items())
+                found[t] = percent
+    summary, samples = summarize(round(start*1000), round(end*1000), blocks, found, series_rows(home))
+    return summary, [(t/1000, v) for t,v in samples]
 
 
 def jumps(pulse):
@@ -81,24 +84,57 @@ def drops(oxygen, below=90, apart=180):
     return [r for r in runs if r]
 
 
-def _ring(home, start, end):
-    """What the finger ring measured during the night. Kept apart from the watch: the two are not interchangeable."""
-    found, bad = ring.recordings(home / "ring")
-    seconds = {}
-    for r in found:
-        for i, row in enumerate(r["rows"]):
-            if start <= r["start"] + i < end:
-                seconds[r["start"] + i] = row
-    oxygen = [(t, o) for t, (o, _) in sorted(seconds.items()) if o is not None]
+def _ring(home, start, end, *, paths=None):
+    """Summarize whole files. A watch or sleep window never clips the ring clock."""
+    found, bad = ring.recordings(home / "ring", paths)
+    selected = [r for r in found if r["start"] < end and r["start"] + len(r["rows"]) > start]
     out = {"problems": bad} if bad else {}
-    if len(oxygen) < 600:
-        return out | ({"note": "less than 10 minutes of usable oxygen"} if seconds else {})
-    low = drops(oxygen, apart=5)
-    return out | {"usable_hours": round(len(oxygen) / 3600, 1), "unusable_minutes": round((len(seconds) - len(oxygen)) / 60),
-                  "average": round(sum(o for _, o in oxygen) / len(oxygen), 1), "lowest": min(o for _, o in oxygen),
-                  "minutes_below_90": round(sum(o < 90 for _, o in oxygen) / 60, 1),
-                  "drops_below_90": [{"at": _clock(s), "seconds": round(e - s) + 1, "lowest": v} for s, e, v in low],
-                  "ring_summaries": [r["ring_summary"] for r in found if r["start"] < end and r["start"] + len(r["rows"]) > start]}
+    if not selected:
+        return out
+    # One value per second if two files overlap. Prefer a usable reading, then
+    # the later session. Keep separate file summaries for auditing the choice.
+    seconds = {}
+    for record in sorted(selected, key=lambda r: r["start"]):
+        for i, (oxygen, _) in enumerate(record["rows"]):
+            t = record["start"] + i
+            if oxygen is not None or t not in seconds:
+                seconds[t] = (record["id"], i, oxygen)
+    usable = total = low_seconds = count = 0
+    lowest = previous = current = None
+    events = []
+    for t, (key, offset, value) in sorted(seconds.items()):
+        if value is None:
+            continue
+        usable += 1
+        total += value
+        lowest = value if lowest is None else min(lowest, value)
+        if value >= 90:
+            continue
+        low_seconds += 1
+        if previous != (key, offset-1):
+            count += 1
+            current = dict(recording_id=key, start_second=offset, seconds=0, lowest=value)
+            if count <= 200:
+                current["at"] = ring.local(t)
+                events.append(current)
+        current["seconds"] += 1
+        if not current["seconds"] or value < current["lowest"]:
+            current["lowest_at"] = ring.local(t)
+        current["lowest"] = min(current["lowest"], value)
+        previous = (key, offset)
+    for event in events:
+        start_at = datetime.fromisoformat(event["at"]).timestamp()
+        event["end_exclusive"] = ring.local(start_at + event["seconds"])
+    out.update(scope="Strict filter. Full O2Ring recordings by local start night, independent of watch coverage",
+               recordings=[ring.describe(r) for r in selected], ring_summaries=[r["ring_summary"] for r in selected],
+               usable_seconds=usable, usable_hours=round(usable/3600, 1),
+               unusable_minutes=round((len(seconds)-usable)/60), average=round(total/usable, 1) if usable else None,
+               lowest=lowest, seconds_below_90=low_seconds if usable else None,
+               minutes_below_90=round(low_seconds/60, 1) if usable else None,
+               drop_count_below_90=count if usable else None, drops_below_90=events, drops_truncated=count > len(events))
+    if usable < 600:
+        out["note"] = "Less than 10 minutes of usable oxygen."
+    return out
 
 
 def _clock(t):
@@ -116,8 +152,10 @@ def _analyze(session, base):
             pulse.append((start + t, values[0]))
         elif kind == watch.OFF_BODY:
             off.append((start + t, values[0] == 0))
+    problems["interrupted"] = meta.get("interrupted") is True
     end = start + last
-    stages, oxygen = _stages(home, start, end), _oxygen(home, start, end)
+    stages, blocks = _stages(home, start, end)
+    summary, oxygen = _oxygen(home, start, end, blocks)
     a, b = (stages[0][0], stages[-1][1]) if stages else (start, end)
     pulse = [p for p in sorted(pulse) if a <= p[0] < b]
     sounds = _sounds(home, a, b)
@@ -130,7 +168,7 @@ def _analyze(session, base):
             since = t
         elif not gone and since is not None:
             away, since = away + t - since, None
-    out = {"id": session, "night_of": (datetime.fromtimestamp(start) - timedelta(hours=12)).date().isoformat(),
+    out = {"id": session, "night_of": ring.night_of(start),
            "from": _clock(a), "to": _clock(b), "window": "sleep, from Samsung" if stages else "whole recording",
            "pulse_median": median(v for _, v in pulse) if pulse else None, "pulse_min": min((v for _, v in pulse), default=None),
            "pulse_jumps": len(ups), "pulse_jumps_after_snoring": after if sounds else None, "pulse_jump_times": [_clock(t) for t in ups],
@@ -140,14 +178,20 @@ def _analyze(session, base):
     if stages:
         out["asleep_minutes"] = round(sum(e - s for s, e, n in stages if n != "awake") / 60)
         out["wakeups"] = sum(n == "awake" for *_, n in stages)
-    low = drops(oxygen)
+    out["oxygen_summary"] = summary
+    notes = []
+    if summary["intervals"]["count"]:
+        notes.append("Samsung interval averages can hide brief dips. Only whole intervals contribute to the weighted average and reported lows and highs.")
+    if summary["individual"]["possible_summary_count"]:
+        notes.append("Isolated sleep-start values were set aside as possible summaries.")
     if len(oxygen) >= 30:
+        low = drops(oxygen)
         out |= {"oxygen_lowest": min(v for _, v in oxygen), "oxygen_drops_below_90": len(low),
                 "oxygen_drops": [{"at": _clock(s), "seconds": round(e - s), "lowest": v} for s, e, v in low]}
     else:
-        out["oxygen_note"] = f"{len(oxygen)} oxygen readings: too few to look for drops"
-    if found := _ring(home, a, b):
-        out["ring"] = found
+        notes.append(f"Counting runs below 90% requires 30 individual readings. This window has {len(oxygen)}.")
+    if notes:
+        out["oxygen_note"] = " ".join(notes)
     return out
 
 
@@ -159,12 +203,12 @@ def notes():
         return {}
 
 
-def report(session, base=None):
+def _watch_report(session, base=None):
     base = base or watch.FOLDER
     folder = watch._folder(session, base)
-    files = [p for f in (folder, base.parent / "health", base.parent / "oxygen", base.parent / "ring") if f.is_dir() for p in f.iterdir()]
+    files = [p for f in (folder, base.parent / "health", base.parent / "oxygen") if f.is_dir() for p in f.iterdir()]
     files += (base.parent / "sound").glob("*")
-    state = [VERSION, sorted((p.name, p.stat().st_size, int(p.stat().st_mtime)) for p in files)]
+    state = [VERSION, sorted((p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in files)]
     cache = data_dir() / "watch-summaries" / f"{session}-night.json"
     try:
         saved = json.loads(cache.read_text())
@@ -178,30 +222,94 @@ def report(session, base=None):
     return result
 
 
+def _ring_days(home, limit, only=None):
+    # Read one night at a time. Do not retain an entire archive of one-second rows
+    # in the phone process or reparse it for each watch session.
+    days, problems = {}, []
+    for path in ring.files(home / "ring"):
+        try:
+            day = ring.night_of(datetime.strptime(path.stem, "%Y%m%d%H%M%S").timestamp())
+        except (ValueError, OverflowError, OSError):
+            problems.append("Invalid recording name")
+            continue
+        if only is None or only == day:
+            days.setdefault(day, []).append(path)
+    results = {}
+    for day, paths in days.items():
+        noon = datetime.fromisoformat(day) + timedelta(hours=12)
+        result = _ring(home, noon.timestamp(), (noon+timedelta(days=1)).timestamp(), paths=paths)
+        problems.extend(result.pop("problems", []))
+        if result:
+            results[day] = result
+            if len(results) == limit:
+                break
+    if problems and results:
+        next(iter(results.values()))["problems"] = problems
+    return results
+
+
+def report(session, base=None):
+    base = base or watch.FOLDER
+    row = _watch_report(session, base)
+    day = row["night_of"]
+    result = _ring_days(base.parent, 1, only=day).get(day)
+    return row | {"ring": result} if result else row
+
+
 def nights(limit=14, base=None):
-    """Newest first. Recordings under an hour are tests, not nights."""
+    """Watch nights of at least one hour plus complete ring recordings of any length."""
+    base = base or watch.FOLDER
     out, said = [], notes()
+    rings = _ring_days(base.parent, limit)
     for r in watch.recordings(base):
         if len(out) == limit:
             break
         if r["mode"] == "night" and watch.summary(r["id"], base)["minutes"] >= 60:
-            night = report(r["id"], base)
-            out.append(night | {"morning_notes": said.get(night["night_of"], {})})
-    return out
+            row = _watch_report(r["id"], base)
+            day = row["night_of"]
+            # Attach the full ring total only once when a watch restarted that night.
+            if day in rings:
+                row = row | {"ring": rings.pop(day)}
+            out.append(row | {"morning_notes": said.get(day, {})})
+    for day, summary in rings.items():
+        out.append(dict(id=None, night_of=day, window="O2Ring only", ring=summary, morning_notes=said.get(day, {})))
+    return sorted(out, key=lambda r: r["night_of"], reverse=True)[:limit]
 
 
 def text(rows):
     lines = []
+    from .ring_review import summary as ring_summary
     for n in rows:
+        if n["id"] is None:
+            r = n["ring"]
+            low = r["seconds_below_90"]
+            lines.append(f"Night of {n['night_of']}, O2Ring only, " +
+                         (f"{low} seconds below 90%" if low is not None else "no usable oxygen readings"))
+            lines.extend(ring_summary(item) for item in r["recordings"])
+            continue
         said = n["morning_notes"]
         lines.append(f"Night of {n['night_of']}, {n['from']} to {n['to']}, CPAP: {said.get('cpap', 'not noted')}")
         pairs = [("asleep", n.get("asleep_minutes"), " min"), ("brief wake-ups", n.get("wakeups"), ""), ("pulse", n["pulse_median"], ""),
                  ("pulse jumps", n["pulse_jumps"], f" ({n['pulse_jumps_after_snoring']} soon after snoring)" if n["pulse_jumps_after_snoring"] is not None else ""),
-                 ("possible snoring", n["snoring_minutes"], " min"), ("oxygen drops below 90%", n.get("oxygen_drops_below_90"), ""),
-                 ("lowest oxygen", n.get("oxygen_lowest"), "%"), ("ring: lowest oxygen", n.get("ring", {}).get("lowest"), "%"), ("ring: minutes below 90%", n.get("ring", {}).get("minutes_below_90"), ""),
+                 ("possible snoring", n["snoring_minutes"], " min"), ("individual runs below 90%", n.get("oxygen_drops_below_90"), ""),
+                 ("ring: lowest oxygen", n.get("ring", {}).get("lowest"), "%"), ("ring: minutes below 90%", n.get("ring", {}).get("minutes_below_90"), ""),
                  ("rested", said.get("rested_1_to_5"), " of 5"),
                  ("pain", said.get("pain_0_to_10"), " of 10"), ("watch off wrist", n["off_wrist_minutes"] or None, " min")]
         lines += [f"  {name}: {value if value is not None else 'no data'}{extra if value is not None else ''}" for name, value, extra in pairs
-                  if value is not None or not name.startswith(("watch off", "ring"))]
+                  if value is not None or not name.startswith(("watch off", "ring", "individual"))]
+        lines.extend(ring_summary(item) for item in n.get("ring", {}).get("recordings", []))
+        summary = n["oxygen_summary"]
+        for key, label in (("intervals", "Samsung intervals"), ("individual", "Individual readings")):
+            row = summary[key]
+            if row["count"]:
+                stats = [f"{name} {row[name+'_pct']}%" for name in ("average", "minimum", "maximum")
+                         if row[name+"_pct"] is not None]
+                lines.append(f"  {label} ({row['count']}) " + ", ".join(stats))
+        intervals = summary["intervals"]
+        if intervals["count"]:
+            lines.append(f"  Interval coverage {intervals['covered_min']} of {summary['window_min']} min "
+                         f"({intervals['coverage_pct']}%), {intervals['gap_min']} min uncovered")
+        if n.get("oxygen_note"):
+            lines.append("  " + n["oxygen_note"])
         lines.append("")
     return "\n".join(lines) or "No nights recorded yet."

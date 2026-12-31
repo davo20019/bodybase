@@ -151,9 +151,14 @@ const ECGView=(()=>{
     try{
       const list=await request('ecg-list')
       if(key!==ticket)return
-      if(!list.length){pick.hidden=true;node('ecgResult').textContent='No ECG received. On the watch, open Record → Blood oxygen → More sensors → ECG waveform.';return}
+      if(!list.length){pick.hidden=true;node('ecgResult').textContent='No ECG received. On the watch, scroll to ECG waveform.';return}
       for(const r of list)pick.add(new Option(new Date(r.at).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'medium'}),r.id))
       const choice=id===undefined?selected:id
+      if(id&&!list.some(r=>r.id===id)){
+        pick.hidden=true
+        node('ecgResult').textContent='This linked ECG is unavailable. Reopen the cuff reading after sync.'
+        return
+      }
       if(list.some(r=>r.id===choice))pick.value=choice
       pick.onchange=()=>load(pick.value)
       await load(pick.value)

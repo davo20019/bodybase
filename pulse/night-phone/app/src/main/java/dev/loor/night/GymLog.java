@@ -8,23 +8,29 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** One journal per workout. Only complete, immutable records are eligible for upload. */
 final class GymLog {
     static final long LIMIT=12*60*60*1000L;
+    // Only these labels can enter the journal. Never persist a Bluetooth name or address.
+    private static final Set<String> SOURCES=Set.of("polar_h10","bluetooth","watch","machine","none");
     private final File part;
+    final String id;
     private final FileOutputStream stream;
     private long first=-1,last=-1;
     GymLog(File dir,String kind)throws IOException{
-        if(!FitnessData.DATA.containsKey(kind))throw new IOException();
+        if(!FitnessData.MACHINES.contains(kind))throw new IOException();
         if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
-        String id=UUID.randomUUID().toString();
+        id=UUID.randomUUID().toString();
         part=new File(dir,id+".part");
         stream=new FileOutputStream(part);
         stream.write(("{\"kind\":\"portable-workout-v1\",\"id\":\""+id+"\",\"machine\":\""+kind+"\",\"samples\":[\n").getBytes(UTF_8));
     }
-    void append(long time,FitnessData.Sample sample)throws IOException{
+    boolean append(long time,FitnessData.Sample sample,String source)throws IOException{
+        if(!SOURCES.contains(source)||source.equals("none")!=(sample.pulse==null))
+            throw new IOException("Invalid workout pulse source");
         if(first<0)first=time;
-        if(time-first>LIMIT||last>=0&&(time-first)/1000<=(last-first)/1000)return;
-        stream.write((sample.row(time)+"\n").getBytes(UTF_8));
+        if(time-first>LIMIT||last>=0&&(time-first)/1000<=(last-first)/1000)return false;
+        // One synced line keeps the source and its sample together after a crash.
+        stream.write((source+"\t"+sample.row(time)+"\n").getBytes(UTF_8));
         stream.getFD().sync();
-        last=time;
+        last=time;return true;
     }
     boolean finish()throws IOException{
         stream.close();
@@ -49,13 +55,28 @@ final class GymLog {
                 String head=in.readLine();
                 if(head!=null&&head.endsWith("[")){
                     out.write(head.getBytes(UTF_8));
-                    String row;
+                    String row,previous=null;
+                    var changes=new StringJoiner(",","[","]");
                     while((row=in.readLine())!=null){
                         if(!row.endsWith("]"))break; // interrupted final write
+                        int tab=row.indexOf('\t');
+                        if(tab>=0){
+                            String source=row.substring(0,tab);
+                            row=row.substring(tab+1);
+                            if(!SOURCES.contains(source)||!row.startsWith("[")||row.indexOf(',')<2)
+                                throw new IOException("Invalid workout source record");
+                            if(!source.equals(previous)){
+                                long stamp=Long.parseLong(row.substring(1,row.indexOf(',')));
+                                changes.add("["+stamp+",\""+source+"\"]");
+                                previous=source;
+                            }
+                        } // Older unfinished journals contain plain sample arrays.
                         if(any)out.write(',');
                         out.write(row.getBytes(UTF_8));any=true;
                     }
-                    out.write("]}".getBytes(UTF_8));
+                    out.write(']');
+                    if(previous!=null)out.write((",\"heart_rate_sources\":"+changes).getBytes(UTF_8));
+                    out.write('}');
                     out.getFD().sync();
                 }
             }

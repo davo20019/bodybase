@@ -26,7 +26,7 @@ final class QnScale {
             if(echo)return true;
         }
         String label=name==null?"":name.toLowerCase(Locale.ROOT);
-        return label.startsWith("qn-scale")||label.startsWith("renpho-scale")||label.equals("es-cs20m");
+        return DeviceProfile.get("qn_scale").matchesPrefix(label)||label.equals("es-cs20m");
     }
     private static byte checksum(byte[] b){
         byte sum=0;
@@ -71,7 +71,15 @@ final class QnScale {
         done=true;
         return value;
     }
-    static boolean ask(int last,int current){return last==0||Math.abs(current-last)>300;}
+    // Compare integer hundredths of a kg regardless of the scale's display unit.
+    static final int QUIET_LIMIT=1000;
+    enum Action { ACCEPT, REVIEW, QUIET }
+    static Action action(int last,int current,boolean requireReview){
+        if(last==0)return Action.REVIEW;
+        int delta=Math.abs(current-last);
+        if(delta>QUIET_LIMIT)return Action.QUIET;
+        return requireReview||delta>300?Action.REVIEW:Action.ACCEPT;
+    }
     int battery(){return battery;}
     static boolean encoded(String address,byte[] m){
         return address.startsWith("FF:05:00:")||(m!=null&&m.length>=2&&m[0]==12&&m[1]==119);

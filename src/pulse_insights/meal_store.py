@@ -71,6 +71,13 @@ def photo_name(index):
 
 def clean(raw):
     """Decode and re-encode to discard metadata even on nonstandard clients."""
+    import sys
+    if hasattr(sys, "getandroidapilevel"):
+        from mobile_io import Platform
+        try:
+            return bytes(Platform.photo(raw))
+        except Exception as exc:
+            raise ValueError("Invalid meal photo") from exc
     from PIL import Image
     try:
         with Image.open(io.BytesIO(raw),formats=['JPEG']) as im:

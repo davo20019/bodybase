@@ -4,10 +4,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Devices · BodyReadout</title>
 <style>
-  :root { color-scheme: dark; --bg:#10293c; --card:#19394f; --line:#335268; --ink:#fff8ec; --soft:#b8cedb; --mint:#83e4c7; --gold:#ffbd62 }
+  :root { color-scheme: dark; --bg:#09121e; --card:#111f2f; --line:#223447; --ink:#eef5fc; --soft:#9bafc5; --mint:#92edd4; --gold:#ffbd62 }
   * { box-sizing:border-box }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif }
-  main { width:min(100%,820px); margin:auto; padding:0 24px 48px }
+  main { width:min(100%,1080px); margin:auto; padding:0 24px 36px }
+  .devicesGrid { display:grid; gap:18px; align-items:start }
+  @media(min-width:900px) { .devicesGrid:has(#phone:not(:empty)) { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) } }
   header,.row,.heading,.actions,.brand,button { display:flex; align-items:center; gap:12px }
   header,.heading { justify-content:space-between }
   header { padding:24px 0; border-bottom:1px solid var(--line); font-weight:650 }
@@ -16,8 +18,8 @@
   a { color:var(--soft); text-decoration:none; font-size:14px }
   a:hover { text-decoration:underline }
   h1,h2,p { margin:0 }
-  main>.heading { margin:48px 0 26px; flex-wrap:wrap }
-  h1 { font-size:clamp(36px,6vw,48px); line-height:1.1; letter-spacing:-.04em }
+  main>.heading { margin:20px 0 18px; flex-wrap:wrap }
+  h1 { font-size:clamp(28px,4vw,36px); line-height:1.1; letter-spacing:-.04em }
   h2 { font-size:23px; letter-spacing:-.02em }
   p,small { color:var(--soft); font-size:14px }
   button,input,select { border:1px solid var(--line); border-radius:10px; background:var(--bg); color:inherit; padding:10px 15px; font:inherit }
@@ -26,18 +28,23 @@
   button:disabled { opacity:.6; cursor:default }
   button svg { width:19px; height:19px }
   :focus-visible { outline:3px solid var(--mint); outline-offset:3px }
-  .primary { background:var(--gold); color:#172c3a; border-color:transparent }
+  .primary { background:var(--mint); color:#062018; border-color:transparent }
   .danger { color:#ffb3a3 }
   .panel,dialog { border:1px solid var(--line); background:var(--card); border-radius:18px; overflow:hidden }
-  .row { gap:18px; padding:22px; flex-wrap:wrap }
+  .row { gap:14px; padding:14px 18px; flex-wrap:wrap }
   .row+.row { border-top:1px solid var(--line) }
-  .icon { display:grid; place-items:center; background:#244a60; color:var(--mint); width:48px; height:48px; border-radius:14px }
-  .icon svg { width:29px; height:29px }
+  .icon { display:grid; place-items:center; background:#16283b; color:var(--mint); width:46px; height:46px; border-radius:13px; flex:none }
+  .icon svg { width:26px; height:26px }
   .info { flex:1; min-width:110px; overflow-wrap:anywhere }
-  b { display:block; letter-spacing:-.015em; font-size:18px }
-  .status { color:var(--soft); font-size:14px; max-width:40%; overflow-wrap:anywhere }
-  .status::before { content:""; display:inline-block; width:8px; height:8px; background:currentColor; border-radius:50%; margin-right:8px }
-  .on { color:var(--mint) }
+  b { display:block; letter-spacing:-.015em; font-size:17px }
+  .status { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:650; padding:4px 11px; border-radius:999px; background:var(--bg); color:var(--soft); border:1px solid var(--line); white-space:nowrap }
+  .status::before { content:""; display:inline-block; width:7px; height:7px; background:currentColor; border-radius:50% }
+  .status.on { color:var(--mint); border-color:rgba(146,237,212,.35); background:rgba(146,237,212,.1) }
+  .status.fix { color:var(--gold); border-color:rgba(255,189,98,.4); background:rgba(255,189,98,.1) }
+  h3.groupTitle { font-size:12px; font-weight:650; color:var(--soft); text-transform:uppercase; letter-spacing:.06em; margin:18px 0 4px }
+  details.info { margin-top:18px; color:var(--soft); font-size:13px }
+  details.info summary { cursor:pointer; display:inline-flex; align-items:center; gap:6px; font-weight:600 }
+  details.info p { margin-top:8px; max-width:58ch }
   .hint { margin:20px 0; display:flex; align-items:flex-start; gap:10px }
   .hint svg { flex:none; width:20px; height:20px }
   .empty { text-align:center; padding:46px 20px }
@@ -64,12 +71,14 @@
   }
 </style>
 <main>
-  <header><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 17h7l4-12 6 22 4-14 2 4h5" stroke-width="3"/></svg>BodyReadout</div><a href="/history">Workout history →</a></header>
+  <header><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 17h7l4-12 6 22 4-14 2 4h5" stroke-width="3"/></svg>BodyReadout</div><nav class="row" style="gap:16px"><a href="/routes">Routes</a><a href="/history">Workout history</a></nav></header>
   <div class="heading"><h1>Devices</h1><button class="primary" id="add" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Add new device</button></div>
   <p id="notice" class="issue" role="status"></p>
-  <section id="saved" class="panel" aria-label="Saved devices"><div class="empty">Loading devices…</div></section>
-  <div id="phone"></div>
-  <p class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6q0 5 8 10 8-5 8-10V6zM9 12l2 2 4-5"/></svg>BodyReadout reconnects automatically and only reads workout data. It never controls your equipment.</p>
+  <div class="devicesGrid">
+    <section id="saved" class="panel" aria-label="Saved devices"><div class="empty">Loading devices…</div></section>
+    <div id="phone"></div>
+  </div>
+  <details class="info"><summary>ⓘ Privacy &amp; connection</summary><p>BodyReadout reconnects automatically and only reads workout data. It never controls your equipment. Saved devices stay on this Mac.</p></details>
 </main>
 <dialog aria-labelledby="title">
   <div class="heading"><h2 id="title"></h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
@@ -129,7 +138,9 @@ function render(state) {
     for (const [kind,status] of Object.entries(state.phone)) {
       const row=el("div","","row"), info=el("div","","info");
       info.append(el("b",accessories[kind]),el("p",(state.phone_recent?"":"Last reported · ")+status));
-      row.append(info,button("Manage on phone",()=>change("handoff",{kind})));
+      const chip=el("span",state.phone_recent?"On":"Off","status"+(state.phone_recent?" on":""));
+      chip.title=status;
+      row.append(info,chip,button("Manage on phone",()=>change("handoff",{kind})));
       group.append(row);
     }
   }
@@ -145,8 +156,10 @@ function render(state) {
     art.append(icon(d.kind));
     info.append(el("b",d.name),el("p",types[d.kind]+(d.configured?" · From config.toml":"")));
     if (d.fields.length) info.append(el("small",d.fields.join(" · ")));
-    const text=d.active && d.status==="connected" ? "Recording" : d.status[0].toUpperCase()+d.status.slice(1);
-    const status=el("span",text,"status"+(["connected","using Wi-Fi"].includes(d.status)?" on":""));
+    const on=["connected","using Wi-Fi"].includes(d.status), fix=d.status.startsWith("error") || d.status.includes("NOT SAVING");
+    const text=on ? "On" : fix ? "Fix" : "Off", detail=(d.active ? "Recording · " : "")+d.status;
+    const status=el("span",text,"status"+(on?" on":fix?" fix":""));
+    status.title=detail;
     const edit=button("",()=>manage(d),"edit"); edit.disabled=!!state.error;
     edit.setAttribute("aria-label","Manage "+d.name); edit.append(icon("edit"));
     row.append(art,info,status,edit); saved.append(row);
@@ -180,7 +193,7 @@ function manage(d) {
   const id=d.id;
   const remove=d.configured?"Disable":"Forget";
   if (!d.enabled) {
-    content.append(el("p","Enable this device to resume automatic connections."));
+    content.append(el("p","Currently disabled · enable to reconnect automatically."));
     actions(...(d.configured ? [] : [button("Forget",()=>change("forget",{id}),"danger")]),button("Enable",()=>change("enable",{id}),"primary")); return;
   }
   const input=nameField(d.name);
@@ -204,36 +217,41 @@ function inspect(d) {
     const select=el("select"), field=el("label","Use as");
     for (const k of kinds) select.add(new Option(types[k],k));
     field.append(select); content.append(field);
-    const input=nameField(d.name), note=el("p");
-    select.onchange=()=>note.textContent=select.value==="heart_rate" ? "The sensor connects during workouts and recovery." : "Start moving to record. Available measurements appear as the machine sends them.";
-    select.onchange(); content.append(note);
+    const input=nameField(d.name);
+    select.onchange=()=>{ field.title=select.value==="heart_rate" ? "Connects during workouts and recovery." : "Start moving to record. Available measurements appear as the machine sends them."; };
+    select.onchange();
     actions(button("Connect",()=>change("connect",{id:d.id,kind:select.value,name:input.value}),"primary"));
   });
+}
+function categoryIcon(cat) {
+  return cat==="Heart rate" ? "heart_rate" : cat==="Fitness machine" ? "bike" : "bluetooth";
 }
 function scan(expanded=false) {
   run(async()=>{
     const msg=el("p","Searching nearby for 8 seconds…"); msg.setAttribute("role","status");
-    show("Connect device",el("p","Wake your equipment and turn on Bluetooth sharing. Disconnect any other app using it."),msg);
+    show("Connect device",msg);
     const list=el("div"); content.append(list);
     actions(button(expanded?"Fitness devices only":"Show other Bluetooth devices",()=>scan(!expanded)),button("Scan again",()=>scan(expanded)));
     const {nearby}=await request("scan",{expanded});
     if (!modal.open) return;
-    msg.textContent=nearby.length?"Choose your device to check compatibility.":"No devices found. Check Bluetooth permissions and try again.";
+    msg.textContent=nearby.length?"":"No devices found. Wake your equipment, turn on Bluetooth sharing, close other workout apps, and tap Scan again.";
     for (const d of nearby) {
-      const row=el("div","","row"), info=el("div","","info");
+      const row=el("div","","row"), info=el("div","","info"), art=el("div","","icon");
+      art.append(icon(categoryIcon(d.category)));
       info.append(el("b",d.name),el("small",d.category+" · "+d.suffix));
-      row.append(info,d.known?el("small","Already saved"):button("Check",()=>inspect(d)));
+      row.append(art,info,d.known?el("small","Already saved"):button("Check",()=>inspect(d)));
       list.append(row);
     }
   });
 }
 function add() {
-  show("Add new device",el("p","For automatic home workouts, wake your equipment near this Mac."));
+  show("Add new device");
   actions(button("Scan for fitness equipment",()=>scan(),"primary"));
-  content.append(el("p","For these accessories, open BodyReadout on your paired Android phone to finish setup."));
+  content.append(el("h3","Health accessories","groupTitle"));
   for (const [kind,name] of Object.entries(accessories)) {
-    const row=el("div","","row");
-    row.append(el("b",name,"info"),button("Set up",()=>change("handoff",{kind})));
+    const row=el("div","","row"), info=el("div","","info");
+    info.append(el("b",name));
+    row.append(info,button("Set up on phone",()=>change("handoff",{kind})));
     content.append(row);
   }
 }

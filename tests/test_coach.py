@@ -75,6 +75,8 @@ def test_briefing(ride):
     b = coach.briefing(START + 119)
     assert (b["id"], b["beat"]) == (ID, 1)
     assert b["active"] and b["harder_suggestions_allowed"] is False and len(b["recent_minutes"]) == 2
+    assert b["now"]["timestamp_ms"] == (START + 119) * 1000 and b["now"]["heart_rate"] == 100
+    assert coach.briefing(START + 125)["now"]["heart_rate"] is None
     assert b["recent_minutes"][0] == {"minute": 0, "heart_rate": 100, "power_w": 60, "cadence_rpm": 60, "speed_kmh": 15}
 
 
@@ -115,8 +117,11 @@ def test_plain_pushing_is_refused(ride, text):
 
 def test_only_one_tool_can_change_something():
     ai = pytest.importorskip("bodyreadout.ai")
-    marked = {t.name: a for t in asyncio.run(ai.server.list_tools()) if (a := t.model_dump(by_alias=True, exclude_none=True).get("annotations"))}
-    assert marked.pop("live_workout")["readOnlyHint"] is True
+    tools = asyncio.run(ai.server.list_tools())
+    marked = {t.name: t.annotations.model_dump(by_alias=True, exclude_none=True) for t in tools}
+    assert all(a["readOnlyHint"] is True and a["openWorldHint"] is False
+               for name, a in marked.items() if name != "show_on_workout_screen")
+    marked = {name:a for name,a in marked.items() if not a["readOnlyHint"]}
     assert marked == {"show_on_workout_screen": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}}
 
 

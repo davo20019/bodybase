@@ -92,3 +92,21 @@ class PressureTests(unittest.IsolatedAsyncioTestCase):
         finally:
             task.cancel()
             await asyncio.gather(task,return_exceptions=True)
+
+
+def test_watch_ecg_contact_and_signed_requests(tmp_path):
+    import shutil
+    import subprocess
+    import pytest
+    import pressure
+    if not shutil.which("javac"):
+        pytest.skip("Java compiler required for Wear OS tests")
+    here = Path(__file__).resolve().parent
+    java = here / "wear/src/main/java/dev/loor/pulse"
+    subprocess.run(["javac", "-d", tmp_path, java / "NightCommand.java", java / "EcgContact.java",
+                    here / "tests/EcgChecks.java"], check=True)
+    now = int(time.time()*1000)
+    pressure.store_pressure(tmp_path, dict(kind="pressure-v1", at=now, source="A&D UA-651BLE",
+                                          systolic=117, diastolic=74, pulse=77, irregular=True))
+    requests = [pressure.ecg_ticket(tmp_path, at, now, "a"*64) for at in (now, 0)]
+    subprocess.run(["java", "-ea", "-cp", tmp_path, "dev.loor.pulse.EcgChecks", str(now), *requests], check=True)

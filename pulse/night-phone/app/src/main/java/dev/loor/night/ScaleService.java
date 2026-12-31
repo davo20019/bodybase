@@ -11,8 +11,9 @@ import java.util.*;
 /** Listen only for the selected scale. Never pair, query history or look for firmware services. */
 @SuppressLint("MissingPermission")
 public final class ScaleService extends Service {
+    static final DeviceProfile DEVICE=DeviceProfile.get("qn_scale");
     private static UUID id(String n){return UUID.fromString("0000"+n+"-0000-1000-8000-00805f9b34fb");}
-    private static final UUID QN=id("fff0"), LIVE=id("fff1"), COMMAND=id("fff2"), CCCD=id("2902");
+    private static final UUID QN=DEVICE.service(), LIVE=DEVICE.data(), COMMAND=id("fff2"), CCCD=id("2902");
     static volatile String state="";
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("renpho",MODE_PRIVATE);}
     static void restore(Context c){
@@ -44,6 +45,7 @@ public final class ScaleService extends Service {
     private BluetoothGattDescriptor subscription;
     private final Queue<byte[]> queue=new ArrayDeque<>();
     private QnScale protocol;
+    private GuestMode.State connected;
     private boolean writing,stopped,capture,encoded;
     private BluetoothGattCharacteristic reading;
     private int battery,readStep;
@@ -60,6 +62,7 @@ public final class ScaleService extends Service {
                 ||SystemClock.elapsedRealtime()<cooldown||!MeterService.allowed(ScaleService.this))return;
             try{
                 state="Connecting to scale";
+                connected=GuestMode.get(ScaleService.this).state();
                 protocol=new QnScale(prefs(ScaleService.this).getInt("display",0));
                 capture=prefs(ScaleService.this).getBoolean("signals",true);
                 var ad=r.getScanRecord();
@@ -250,9 +253,11 @@ public final class ScaleService extends Service {
         int weight=protocol.finalWeight(bytes);
         if(weight==0)return;
         try{
+            var decision=GuestMode.get(this).weight(connected,now);
+            if(decision==GuestMode.Weight.SKIP){finishLink(null,8500);return;}
             boolean include=capture&&prefs(this).getBoolean("signals",true);
             ScaleStore.get(this).receive(include?new QnScale.Reading(now,weight,QnScale.hex(bytes),encoded,
-                battery>=0?battery:protocol.battery(),firmware):new QnScale.Reading(now,weight));
+                battery>=0?battery:protocol.battery(),firmware):new QnScale.Reading(now,weight),decision);
             prefs(this).edit().remove("issue").apply();
         }catch(RuntimeException e){finishLink("Could not save. Check phone storage.",2000);return;}
         finishLink(null,8500);

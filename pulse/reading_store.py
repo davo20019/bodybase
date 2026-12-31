@@ -11,12 +11,12 @@ from pathlib import Path
 _lock = threading.Lock()
 
 
-def store_reading(folder, record, *, allow_mark=False):
+def store_reading(folder, record, *, allow_mark=False, entry=None):
     at = record['at']
     folder.mkdir(exist_ok=True, mode=0o700)
     if folder.is_symlink():
         raise ValueError
-    target = folder / f'{at}.json'
+    target = folder / (f'entry-{entry}.json' if entry else f'{at}.json')
     # save() is called concurrently via asyncio.to_thread. Never overwrite a
     # different result at the same second or ACK a partial / conflicting record.
     with _lock:
@@ -25,7 +25,14 @@ def store_reading(folder, record, *, allow_mark=False):
         publish = not target.exists()
         if not publish:
             existing = json.loads(target.read_bytes())
-            if existing != record:
+            if entry:
+                # Only the timing label is editable. A delayed receipt must never undo a correction.
+                if dict(existing, when=None, revision=0) != dict(record, when=None, revision=0):
+                    raise ValueError("Conflicting identity")
+                if record['revision'] == existing['revision'] and existing != record:
+                    raise ValueError("Conflicting edit")
+                publish = record['revision'] > existing['revision']
+            elif existing != record:
                 # Only add a missing mark to the same meter test. A delayed retry
                 # of the original unmarked test must never clear an answer.
                 if not allow_mark or not isinstance(existing, dict) or dict(existing, when=None) != dict(record, when=None) or 'when' not in existing:
@@ -69,6 +76,14 @@ def newest(folder, fields):
 
 def latest(root):
     """What the phone's Today screen shows. Only the newest of each kind leaves the Mac."""
-    return dict(glucose=newest(root / 'glucose', ('mg_dl',)),
+    sugar = newest(root / 'glucose', ('mg_dl',))
+    if next((root / 'glucose').glob('entry-*.json'), None):
+        from bodyreadout.glucose import readings
+        now = time.time_ns() // 1000000
+        for row in reversed(readings(root / 'glucose')[0]):
+            if row['at'] <= now + 120000:
+                sugar = {key: row[key] for key in ('at', 'mg_dl')}
+                break
+    return dict(glucose=sugar,
                 pressure=newest(root / 'pressure', ('systolic', 'diastolic')),
                 weight=newest(root / 'weight', ('kg',)))

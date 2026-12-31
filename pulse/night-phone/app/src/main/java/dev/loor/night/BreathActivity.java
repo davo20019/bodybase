@@ -48,7 +48,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
         if(origin==0){setup();return;}
         if(confirm!=null&&confirm.isShowing())return;
         confirm=new AlertDialog.Builder(this).setTitle("Stop this check?")
-            .setMessage("The unfinished Pixel recording will be discarded.")
+            .setMessage("The unfinished recording will be discarded.")
             .setPositiveButton("Stop check",(d,w)->setup()).setNegativeButton("Keep recording",null).show();
     }
     private void setup(){
@@ -59,7 +59,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
     private void choose(boolean withMic){
         useMic=withMic;
         if(Listen.running||Listen.finishing){
-            fail("Listening is active","Stop listening on Tonight before starting a breathing check.");return;
+            fail("Listening is active","Stop listening on the Sleep tab before starting a breathing check.");return;
         }
         ArrayList<String> need=new ArrayList<>();
         if(!allowed(Manifest.permission.CAMERA))need.add(Manifest.permission.CAMERA);
@@ -103,7 +103,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
     }
     private void start(){
         if(!opened||id!=null)return;
-        if(Listen.running||Listen.finishing){fail("Listening is active","Stop listening on Tonight first.");return;}
+        if(Listen.running||Listen.finishing){fail("Listening is active","Stop listening on the Sleep tab first.");return;}
         if(lastGood==0||SystemClock.elapsedRealtime()-lastGood>1000)return;
         String key=UUID.randomUUID().toString().replace("-","");
         id=key;ui.stage.setKeepScreenOn(true);ui.connecting(v->stopPrompt());
@@ -112,7 +112,7 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
                 var cm=getSystemService(ConnectivityManager.class);
                 var caps=cm.getNetworkCapabilities(cm.getActiveNetwork());
                 if(caps==null||!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)){
-                    error(key,"Wi-Fi is off or unavailable","Join the same home Wi-Fi as your Mac, then try again.");return;
+                    error(key,"Wi-Fi is off or unavailable",(PhoneHost.LOCAL?"Connect to private Wi-Fi and try again.":"Join the same home Wi-Fi as your Mac, then try again."));return;
                 }
                 // Only the accepted ticket is dispatched. Slow samples never start the watch or mic.
                 for(int attempt=0;attempt<CheckClock.ATTEMPTS&&key.equals(id);attempt++){
@@ -126,7 +126,12 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
                 }
                 error(key,"Wi-Fi response was too slow","Move closer to your router and try again. The watch has not been started.");
             }catch(Exception e){
-                error(key,"Couldn’t reach the paired Mac","Check home Wi-Fi and make sure the Mac is awake with the BodyReadout receiver running.");
+                if(PhoneHost.LOCAL)main.post(()->{
+                    if(!key.equals(id))return;
+                    fail("Watch not connected","");
+                    ui.actions("Connect watch",v->PhoneHost.openWatch(this),"Try again",v->choose(useMic));
+                });
+                else error(key,"Couldn’t reach the paired Mac","Join your home Wi-Fi and wake the Mac.");
             }
         });
     }
@@ -192,9 +197,9 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
         Object levels=mic==null?JSONObject.NULL:mic.close();mic=null;
         done=true;release(false);
         ui.page(4,"Finished","Check complete","Camera and microphone are off.");
-        ui.info(R.drawable.ic_laptop,ACCENT,"Saving Pixel signals…","The watch uploads separately.");
-        ui.caption.setText("On the Mac, open BodyReadout → Recordings → Breathing check to compare both minutes.");
-        ui.actions("Done",v->finish(),"",null);
+        ui.info(R.drawable.ic_laptop,ACCENT,"Saving…","");
+        if(PhoneHost.LOCAL)ui.actions("Done",v->finish(),"View results",v->{if(PhoneHost.openDashboard(this,"archive"))finish();});
+        else{ui.caption("See the results in Recordings on your Mac.");ui.actions("Done",v->finish(),"",null);}
         int audioCount=levels instanceof JSONArray?((JSONArray)levels).length():-1;
         ui.feedback.setText(frames.length()==0?"No usable camera frames":audioCount==0?"No usable mic levels":"");
         WatchControl.worker.execute(()->{
@@ -203,15 +208,15 @@ public final class BreathActivity extends Activity implements TextureView.Surfac
                     .put("base",epoch).put("camera",frames).put("mic",levels);
                 BreathSync.queue(this,key,doc);
                 main.post(()->delivery(key));
-            }catch(Exception e){main.post(()->ui.info(R.drawable.ic_info,WARN,"Pixel signals weren’t saved","Check available space on the phone before trying again."));}
+            }catch(Exception e){main.post(()->ui.info(R.drawable.ic_info,WARN,"Not saved","Free up space on the phone, then try again."));}
         });
     }
     private void delivery(String key){
         if(isDestroyed()||isFinishing())return;
         if(BreathSync.file(this,key).exists()){
-            ui.info(R.drawable.ic_laptop,ACCENT,"Waiting for your Mac","Saved on this phone. Sync will retry on home Wi-Fi. You can close this screen.");
+            ui.info(PhoneHost.LOCAL?R.drawable.ic_phone:R.drawable.ic_laptop,ACCENT,(PhoneHost.LOCAL?"Saving…":"Waiting for your Mac"),(PhoneHost.LOCAL?"":"Syncs on home Wi-Fi. You can close this screen."));
             main.postDelayed(()->delivery(key),1500);
-        }else ui.info(R.drawable.ic_checked,ACCENT,"Pixel signals saved on Mac","The watch uploads separately. Check the comparison on the Mac.");
+        }else ui.info(R.drawable.ic_checked,ACCENT,(PhoneHost.LOCAL?"Saved on this phone":"Saved on your Mac"),"The watch recording can take a few minutes.");
     }
     private void fail(String reason,String next){
         if(done)return;

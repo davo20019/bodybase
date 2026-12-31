@@ -40,7 +40,7 @@ class ContrastTests(unittest.TestCase):
         for name, c in (('light', light), ('dark', dark)):
             with self.subTest(theme=name):
                 self.check(c, {'ink': 'page card tint', 'soft': 'page card tint', 'accent': 'page card tint',
-                    'warn': 'page card', 'on_accent': 'accent', 'on_stop': 'stop',
+                    'warn': 'page card', 'stop': 'page card', 'on_accent': 'accent', 'on_stop': 'stop',
                     'segment': 'glass', 'glass_ink': 'glass'}, 4.5)
                 self.check(c, {'edge': 'page card', 'accent': 'page card', 'stop': 'page card'}, 3)
                 # A locked row still says what was chosen.
@@ -51,9 +51,32 @@ class ContrastTests(unittest.TestCase):
         source = (ROOT / 'wear/src/main/java/dev/loor/pulse/Look.java').read_text()
         c = {k.lower(): rgb(v) for k, v in re.findall(r'(\w+)=0xff(\w{6})', source)}
         c['black'] = [0, 0, 0]
-        self.check(c, {'ink': 'black tint', 'soft': 'black', 'warn': 'black', 'glass': 'black',
-            'on_accent': 'accent stop warn'}, 4.5)
-        self.check(c, {'edge': 'black', 'accent': 'black', 'stop': 'black'}, 3)
+        alpha, ripple = re.search(r'RIPPLE=0x(\w{2})(\w{6})', source).groups()
+        for surface in ('card', 'card_edge', 'chip', 'tint', 'edge', 'glass', 'accent', 'warn', 'stop'):
+            c[surface + '_pressed'] = faded(rgb(ripple), c[surface], int(alpha, 16) / 255)
+
+        self.check(c, {
+            'ink': 'black tint tint_pressed card card_pressed',
+            'soft': 'black card card_pressed',
+            'glass': 'black card card_pressed',
+            'accent': 'card card_pressed',
+            'warn': 'black card card_pressed',
+            'on_accent': 'accent accent_pressed glass glass_pressed stop stop_pressed warn warn_pressed',
+        }, 4.5)
+        self.check(c, {
+            'card_edge': 'black card',
+            'card_edge_pressed': 'black card_pressed',
+            'edge': 'black tint',
+            'edge_pressed': 'black tint_pressed',
+            'accent': 'black chip chip_pressed track',
+            'glass': 'black chip chip_pressed track',
+            'warn': 'black chip chip_pressed track',
+            'soft': 'chip chip_pressed card card_pressed',
+            'stop': 'black',
+            'glass_pressed': 'black',
+            'warn_pressed': 'black',
+            'stop_pressed': 'black',
+        }, 3)
 
 
 if __name__ == '__main__':

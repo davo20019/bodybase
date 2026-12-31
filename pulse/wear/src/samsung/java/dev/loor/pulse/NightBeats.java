@@ -7,8 +7,9 @@ import java.util.*;
 
 /** One SDK connection, independent channels and bounded flush at shutdown. */
 final class NightBeats {
-    private final PulseService owner;
-    private final Recording sink;
+    private final android.content.Context owner;
+    private final BeatSink sink;
+    private final NightStats stats;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private HealthTrackingService service;
     private int generation,failures;
@@ -23,7 +24,8 @@ final class NightBeats {
         optical.enabled=true;
         optical.listen();
     }
-    NightBeats(PulseService owner,Recording sink,boolean intervals,boolean temperature){
+    NightBeats(android.content.Context owner,BeatSink sink,boolean intervals,boolean temperature){
+        stats=owner instanceof PulseService service?service.stats:null;
         this.owner=owner;this.sink=sink;heart.enabled=intervals;skin.enabled=temperature;
     }
     private final class Channel {
@@ -69,6 +71,7 @@ final class NightBeats {
                         var copy=new ArrayList<>(points);
                         ui.post(()->{
                             if(key!=serial||closed)return;
+                            if(stats!=null)stats.sdkBatch(copy.size());
                             received=SystemClock.elapsedRealtime();attempts=0;
                             if(type==HealthTrackerType.PPG_CONTINUOUS)acceptPpg(copy);else if(temperature)acceptSkin(copy);else accept(copy);
                         });
@@ -81,7 +84,12 @@ final class NightBeats {
         }
         void check(){
             if(tracker==null||ending)return;
-            // Sleeping watches deliver batches. Ask for queued data before restarting a silent channel.
+            // Let the platform deliver its normal batches. Preserve the existing
+            // silence limits and always drain both channels on a normal stop.
+            if(stats!=null){
+                if(!NightBatch.watchdogDue(temperature,SystemClock.elapsedRealtime()-received))return;
+                stats.sdkFlush();
+            }
             flush();
             int key=serial;
             ui.postDelayed(()->{
@@ -93,14 +101,18 @@ final class NightBeats {
         public void run(){
             if(closed||ending)return;
             heart.check();skin.check();optical.check();
-            ui.postDelayed(this,300000);
+            ui.postDelayed(this,stats==null?300000:60000);
         }
     };
     void end(long until,Runnable complete){
         ending=true;cutoff=until;drained=complete;
-        heart.waiting=heart.flush();skin.waiting=skin.flush();optical.waiting=optical.flush();
+        // An unavailable channel or rejected flush cannot confirm delivery.
+        // For batched nights let Recording's full deadline handle that case.
+        for(Channel c:new Channel[]{heart,skin,optical}){
+            c.waiting=c.flush() || (stats!=null && c.enabled);
+        }
         if(!heart.waiting&&!skin.waiting&&!optical.waiting)finishDrain(true);
-        else ui.postDelayed(()->finishDrain(true),3000);
+        else if(stats==null)ui.postDelayed(()->finishDrain(true),3000);
     }
     private void finishDrain(boolean force){
         if(!force&&(heart.waiting||skin.waiting||optical.waiting))return;

@@ -5,11 +5,11 @@ import android.annotation.SuppressLint;
 import android.app.*;
 import android.bluetooth.*;
 import android.bluetooth.le.*;
+import android.content.Intent;
 import android.os.*;
+import android.text.*;
 import android.view.*;
 import android.widget.*;
-import android.content.Intent;
-import android.text.*;
 import java.util.*;
 import static dev.loor.night.NightUi.*;
 
@@ -17,10 +17,13 @@ import static dev.loor.night.NightUi.*;
 public final class AirActivity extends Activity {
     private final Handler h=new Handler(Looper.getMainLooper());
     private NightUi u;
-    private TextView state,delivery,scan,stop,test,record,verify,forget;
-    private TextView automatic,autoHelp,syncSummary,summaryNote;
-    private boolean pendingAlarm;
-    private LinearLayout devices;
+    private TextView state,statusBadge,delivery,scan,stop,test,record,verify;
+    private TextView alarms,syncSummary,summaryNote,journal;
+    private LinearLayout nights;
+    private ImageView more;
+    private Switch automatic;
+    private boolean pendingAlarm,pendingNights,drawing;
+    private LinearLayout devices,scanHelp,checks;
     private EditText pin;
     private BluetoothLeScanner scanner;
     private ScanCallback callback;
@@ -35,81 +38,113 @@ public final class AirActivity extends Activity {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         u=new NightUi(this);
-        ScrollView scroll=new ScrollView(this);u.insets(scroll);
-        var body=u.stack(false);scroll.addView(body);u.pad(body,20,12);
-        u.back(body);
-        u.heading(body,"ResMed CPAP",true);
-        u.note(body,"For the ResMed AirSense 11. Experimental.",4);
-        var card=u.group(body,18);u.pad(card,18,16);
-        state=u.text("",NightUi.BODY+1,INK,true);card.addView(state,u.full(0));
+        var root=u.stack(false);u.insets(root);
+        more=u.overflow("ResMed CPAP",menu->menu.add("Forget in BodyReadout","Removes the pairing. Saved readings stay.",this::forget));
+        u.topBar(root,"ResMed CPAP",u.beside(
+            u.info("ResMed CPAP","Works with the ResMed AirSense 11. Experimental, for research only."),more),null);
+        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        var body=u.stack(false);scroll.addView(body);u.pad(body,20,10);
+        var card=u.group(body,4);u.pad(card,16,14);
+        var head=u.stack(true);
+        state=u.text("",NightUi.BODY+1,INK,true);
+        head.addView(state,new LinearLayout.LayoutParams(0,-2,1));
+        statusBadge=u.badge("",SOFT);
+        var blp=u.size(-2,-2);blp.leftMargin=u.dp(8);
+        head.addView(statusBadge,blp);
+        card.addView(head,u.full(0));
         delivery=u.note(card,"",8);
-        pin=new EditText(this);pin.setHint("4-digit code on machine");pin.setTextColor(INK);pin.setHintTextColor(SOFT);
+
+        pin=u.field("4-digit code on machine");
         pin.setSaveEnabled(false);pin.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        pin.setSingleLine(true);
         pin.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
-        pin.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         body.addView(pin,u.full(12));
         verify=button(body,"Verify code",true,()->{
             if(!TextUtils.isDigitsOnly(pin.getText())||pin.length()!=4){pin.setError("Enter all four digits");return;}
             byte[] code=new byte[4];for(int i=0;i<4;i++)code[i]=(byte)pin.getText().charAt(i);
             pin.setText("");AirService.enter(code);render();
         });
-        stop=button(body,"Stop recording",false,()->{
+        stop=u.stopButton("Stop recording",true);
+        stop.setOnClickListener(x->{
             if(callback!=null){endScan();local="Scan stopped";}else {AirSchedule.skipTonight(this);stopService(new Intent(this,AirService.class));}
             render();
         });
-        test=button(body,"60-second check",true,()->resumeSaved(true));
-        record=button(body,"Record live session",false,()->resumeSaved(false));
+        body.addView(stop,u.full(10));
+        checks=u.actionLine(body,10,350);
+        test=u.button("60-second check",true);test.setOnClickListener(x->resumeSaved(true));
+        record=u.button("Record live",false);record.setContentDescription("Record live session");
+        record.setOnClickListener(x->resumeSaved(false));
+        boolean across=checks.getOrientation()==LinearLayout.HORIZONTAL;
+        checks.addView(test,across?new LinearLayout.LayoutParams(0,-1,1):u.full(0));
+        var next=across?new LinearLayout.LayoutParams(0,-1,1):u.full(8);
+        if(across)next.leftMargin=u.dp(10);
+        checks.addView(record,next);
         syncSummary=button(body,"Sync nightly summary",false,()->{
             if(!permission())return;
             local="";AirService.fetch(this);render();
         });
         summaryNote=u.note(body,"",8);
-        automatic=button(body,"Automatic nights",false,this::configureNights);
-        autoHelp=u.note(body,"Records from 10 PM to 9 AM while the machine runs. Keep your phone nearby and plugged in. Stop skips tonight.",8);
+        journal=button(body,"Open journal",false,()->PhoneHost.openDashboard(this,"journal"));
+        nights=u.group(body,12);
+        // The switch always shows what is saved. It only stays on once the confirmation and permissions are done.
+        automatic=u.toggleRow(nights,R.drawable.ic_moon,"Automatic nights","10 PM to 9 AM · Keep your phone plugged in nearby",false,(v,on)->{
+            if(drawing)return;
+            configureNights();render();
+        });
+        alarms=button(body,"Allow alarms to fix automatic nights",true,this::allowAlarms);
         scan=button(body,"Look for my machine",true,this::scan);
-        devices=u.stack(false);body.addView(devices,u.full(0));
-        u.heading(body,"Start with a scan",false);
-        u.note(body,"Keep the phone near the machine while it is on but idle. Looking does not pair. Pairing later can disconnect myAir.",8);
-        u.heading(body,"Live readings and summaries",false);
-        u.note(body,"Pairing runs a one-minute check. After that you can start a longer recording.",8);
-        u.note(body,"BodyReadout only reads. It never starts, stops or changes your therapy. For research only.",10);
-        forget=button(body,"Forget in BodyReadout",false,()->new AlertDialog.Builder(this)
+        devices=u.group(body,12);devices.setVisibility(View.GONE);
+        scanHelp=u.stack(false);body.addView(scanHelp,u.full(0));
+        u.note(scanHelp,"Stay near the machine while it’s on and idle. Pairing can disconnect myAir.",10);
+        u.note(body,"BodyReadout only reads. It never starts, stops or changes your therapy.",10);
+        setContentView(root);
+    }
+    private void forget(){
+        if(AirService.active||callback!=null)return;
+        var dlg=new AlertDialog.Builder(this)
             .setTitle("Forget local pairing?").setMessage("This removes the pairing from BodyReadout only. Saved readings stay on your devices.")
             .setPositiveButton("Forget",(d,w)->{
                 AirSchedule.set(this,false);
                 AirStore.prefs(this).edit().remove("box").remove("iv").remove("address").remove("tested").apply();
                 AirService.state="";local="Local pairing removed";render();
-            }).setNegativeButton("Cancel",null).show());
-        setContentView(scroll);
+            }).setNegativeButton("Cancel",null).create();
+        dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dlg.show();
     }
     private void visible(View v,boolean on){v.setVisibility(on?View.VISIBLE:View.GONE);}
     private void render(){
         var p=AirStore.prefs(this);
         boolean saved=p.contains("box"),running=AirService.active,searching=callback!=null,free=!running&&!searching;
         String detail=running||local.isEmpty()?AirService.state:local;
-        u.set(state,detail.isEmpty()?(saved?"Paired · Ready to check":"Ready to scan"):detail);
+        u.set(state,detail.isEmpty()?(saved?"Ready to check":"Ready to scan"):detail);
+        if(running)u.styleBadge(statusBadge,"Recording",ACCENT);
+        else if(searching)u.styleBadge(statusBadge,"Scanning",ACCENT);
+        else if(saved&&AirSchedule.enabled(this)&&!AirSchedule.permitted(this))u.styleBadge(statusBadge,"Fix",WARN);
+        else if(saved&&AirSchedule.enabled(this))u.styleBadge(statusBadge,"On",ACCENT);
+        else u.styleBadge(statusBadge,"Off",SOFT);
+
         int queued=AirStore.pending(this).length;
-        String note=queued>0?queued+" waiting for your Mac":p.contains("ack")?"Latest upload · Saved on Mac":"No data saved yet";
-        if(!running&&free&&queued==0&&p.contains("ack"))note="Saved on Mac · Open Journal";
-        if(!getSharedPreferences("mac",0).contains("token"))note="Connect your Mac on the Today screen to send readings.";
+        String note=queued>0?queued+(PhoneHost.LOCAL?" waiting to be saved":" waiting for your Mac"):
+            p.contains("ack")?(PhoneHost.LOCAL?"Saved on this phone":"Saved on your Mac"):"";
+        if(!PhoneHost.LOCAL&&!getSharedPreferences("mac",0).contains("token"))note="Connect your Mac on the Today screen to send readings.";
         if(p.getBoolean("storageError",false))note="Storage problem · Some samples were lost";
-        u.set(delivery,note);
-        visible(scan,free&&!saved);visible(test,free&&saved);visible(record,free&&saved&&p.getBoolean("tested",false));
+        u.set(delivery,note);visible(delivery,!note.isEmpty());
+        visible(scanHelp,!saved);visible(scan,free&&!saved);visible(checks,free&&saved);visible(record,p.getBoolean("tested",false));
         boolean checked=saved&&p.getBoolean("tested",false);
         visible(syncSummary,checked&&!searching&&AirService.canRead());
-        visible(summaryNote,checked);
-        String status=p.getString("summaryStatus","Sync near your Air11 to read AHI and leak.");
+        String status=p.getString("summaryStatus","Sync near your machine to read AHI and leak.");
         if(status.equals("Summary received")&&p.contains("summaryFile")){
             status+=p.getString("summaryFile","").equals(p.getString("summaryAck",""))?
-                " · Saved on Mac · Open Journal":" · Waiting for your Mac";
+                (PhoneHost.LOCAL?" · Saved on this phone":" · Saved on your Mac"):(PhoneHost.LOCAL?" · Waiting to be saved":" · Waiting for your Mac");
         }
-        u.set(summaryNote,status);
-        visible(automatic,checked);visible(autoHelp,checked);
+        u.set(summaryNote,status);visible(summaryNote,checked);
         boolean scheduled=AirSchedule.enabled(this);
-        u.set(automatic,scheduled?"Turn off automatic nights":"Enable automatic nights");
-        if(scheduled&&!AirSchedule.permitted(this))u.set(automatic,"Turn off automatic nights · Alarms blocked");
-        visible(devices,!running&&!saved);visible(stop,!free);visible(forget,free&&saved);
+        visible(journal,PhoneHost.LOCAL&&free&&(p.contains("ack")||p.contains("summaryAck")));
+        visible(nights,checked);visible(alarms,checked&&scheduled&&!AirSchedule.permitted(this));
+        drawing=true;automatic.setChecked(scheduled);drawing=false;
+        visible(devices,!running&&!saved&&devices.getChildCount()>0);visible(stop,!free);visible(more,free&&saved);
         u.set(stop,searching?"Stop scan":AirService.summaryActive()?"Cancel sync":"Stop recording");
         visible(pin,AirService.needPin);visible(verify,AirService.needPin);
         if(!AirService.needPin&&pin.length()>0)pin.setText("");
@@ -122,6 +157,8 @@ public final class AirActivity extends Activity {
     @Override public void onRequestPermissionsResult(int id,String[] permissions,int[] results){
         super.onRequestPermissionsResult(id,permissions,results);
         if(id==45){
+            boolean resume=pendingNights&&AirSchedule.notifications(this);pendingNights=false;
+            if(resume){local="";configureNights();render();return;}
             local=getSystemService(NotificationManager.class).areNotificationsEnabled()?"Notifications allowed · Ready":"Allow notifications for long recordings";
         }else if(MeterService.allowed(this)){
             if(!AirStore.prefs(this).contains("box")){scan();return;}
@@ -131,7 +168,7 @@ public final class AirActivity extends Activity {
     }
     private void scan(){
         if(!permission())return;
-        devices.removeAllViews();found.clear();local="Scanning for ResMed · 15 seconds";
+        devices.removeAllViews();devices.setVisibility(View.GONE);found.clear();local="Scanning for ResMed · 15 seconds";
         try{
             var adapter=getSystemService(BluetoothManager.class).getAdapter();
             if(adapter==null||!adapter.isEnabled()){local="Turn on Bluetooth";return;}
@@ -162,16 +199,21 @@ public final class AirActivity extends Activity {
     private boolean matches(String name){
         if(name==null)return false;
         String n=name.toLowerCase(Locale.ROOT);
-        return n.startsWith("resmed")||n.startsWith("airsense 11")||n.startsWith("aircurve 11");
+        return Air11.DEVICE.matchesPrefix(n);
     }
     private void found(BluetoothDevice d,String label){
         String addr=d.getAddress();if(!found.add(addr))return;
         local="ResMed candidate found · No changes";
-        button(devices,label+"  ·  …"+addr.substring(addr.length()-5),false,()->{
+        String name=d.getName();
+        String title=(name==null||name.isBlank())?"ResMed Air11":name;
+        devices.setVisibility(View.VISIBLE);
+        u.row(devices,R.drawable.ic_breath,ACCENT,title,label+" · …"+addr.substring(addr.length()-5),v->{
             endScan();render();
-            new AlertDialog.Builder(this).setTitle("Pair with this Air11?")
+            var dlg=new AlertDialog.Builder(this).setTitle("Pair with this Air11?")
                 .setMessage("A new pairing may replace myAir’s Bluetooth connection. Only continue with your own idle Air11 in pairing mode. Expect a four-digit code on the machine. Cancel to keep your current setup.")
-                .setPositiveButton("Pair & check",(dlg,w)->start(addr,true,true)).setNegativeButton("Cancel",null).show();
+                .setPositiveButton("Pair & check",(dlg2,w)->start(addr,true,true)).setNegativeButton("Cancel",null).create();
+            dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            dlg.show();
         });
     }
     private final Runnable scanDone=()->{
@@ -190,23 +232,29 @@ public final class AirActivity extends Activity {
         }
         if(!permission())return;
         if(!AirSchedule.notifications(this)){
-            local="Allow notifications for the Stop control, then tap Enable again.";
+            local="Allow notifications so you can always stop a recording.";
+            pendingNights=true;
             if(Build.VERSION.SDK_INT>=33)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},45);
             render();return;
         }
-        new AlertDialog.Builder(this).setTitle("Enable automatic nights?")
-            .setMessage("Connect to the paired CPAP from 10 PM to 9 AM, including tonight. BodyReadout saves detected sessions to your paired Mac. Also read recent daily summaries at 9:05 AM and 1:15 PM. It never starts therapy or the microphone. Allow Alarms & reminders for scheduled recording.")
+        var dlg=new AlertDialog.Builder(this).setTitle("Turn on automatic nights?")
+            .setMessage("Records your CPAP from 10 PM to 9 AM, starting tonight, and reads daily summaries at 9:05 AM and 1:15 PM. Saved "+(PhoneHost.LOCAL?"on this phone":"on your Mac")+". It never starts therapy or the microphone. Stop skips the rest of the night.")
             .setNegativeButton("Cancel",null)
-            .setPositiveButton("Enable",(d,w)->{
+            .setPositiveButton("Turn on",(d,w)->{
                 if(AirSchedule.permitted(this)){enableNights();return;}
-                try{
-                    pendingAlarm=true;
-                    startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        android.net.Uri.parse("package:"+getPackageName())));
-                }catch(RuntimeException e){
-                    pendingAlarm=false;local="Open Settings → Alarms & reminders for BodyReadout";render();
-                }
-            }).show();
+                allowAlarms();
+            }).create();
+        dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dlg.show();
+    }
+    private void allowAlarms(){
+        try{
+            pendingAlarm=true;
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                android.net.Uri.parse("package:"+getPackageName())));
+        }catch(RuntimeException e){
+            pendingAlarm=false;local="Allow Alarms & reminders for BodyReadout in Android settings";render();
+        }
     }
     private void enableNights(){
         pendingAlarm=false;local="";

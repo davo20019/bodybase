@@ -56,6 +56,34 @@ def test_raw_is_unchanged_and_limited(base):
     assert watch.raw(ID, 1, 0, 60, limit=5, base=base)["cut_off_at_s"] == 4
 
 
+def test_raw_includes_late_batches_across_parts(tmp_path):
+    part(tmp_path, 0, ["1000000000 0 3 1", "901000000000 1 3 1 2 3"])
+    part(tmp_path, 1, ["2000000000 0 3 2", "902000000000 0 3 3"])
+    assert watch.raw(ID, 0, 0, 30, base=tmp_path)["rows"] == [[1, 3, 1], [2, 3, 2]]
+
+
+@pytest.mark.parametrize("expected, matches", [(2, True), (3, False)])
+def test_stop_counts_exclude_recorder_diagnostics(base, expected, matches):
+    folder = base.parent / "counts"
+    part(folder, 0, ["1 0 3 1", "2 -1 0 1 1", "3 -3 0 50 1000 0 0"])
+    part(folder, 1, ["4 1 3 1 2 3", "5 -2 0 1"], final=True, recorded_rows=expected,
+         unconfirmed_streams="{1}", raw_stop_bracketed=True)
+    s = watch.summary(ID, folder)
+    assert s["received_rows"] == 2 and s["recorded_rows"] == expected
+    assert s["row_count_matches"] is matches
+    assert s["raw_stop_bracketed"] and s["unconfirmed_streams"] == "{1}"
+    assert s["finished"] and not s["interrupted"]
+
+
+def test_counts_detect_sensor_mismatch_even_if_total_matches(base):
+    folder = base.parent / "streams"
+    part(folder, 0, ["1 0 3 1", "2 0 3 1", "3 -2 0 1"], final=True,
+         recorded_rows=2, rows_by_sensor=[1, 1, 0])
+    s = watch.summary(ID, folder)
+    assert s["recorded_rows"] == s["received_rows"] == 2
+    assert s["mismatched_streams"] == [0, 1] and not s["row_count_matches"]
+
+
 @pytest.mark.parametrize("name", ["../../etc", "", "x" * 36])
 def test_only_recordings_can_be_opened(base, name):
     with pytest.raises(ValueError):

@@ -1,5 +1,5 @@
 """Exploratory two-minute checks. The watch sets both window boundaries."""
-from pulse_insights.platform_io import sync_dir
+from pulse_insights.platform_io import publish_new, sync_dir
 from statistics import median
 import json, os, re, tempfile
 from pathlib import Path
@@ -30,7 +30,7 @@ def store_check(home, doc):
         f.flush()
         os.fsync(f.fileno())
     try:
-        try:os.link(f.name,path)
+        try:publish_new(f.name,path)
         except FileExistsError:
             if path.read_bytes()!=data:raise ValueError
         sync_dir(folder)

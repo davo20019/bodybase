@@ -14,11 +14,15 @@ public class NightScheduleChecks {
         assert win.alarm(win.start(),false)==win.start()+900000;
         assert win.alarm(win.start(),true)==win.next();
         assert win.alarm(win.end()-10,false)==win.next();
-        assert win.end()-win.start()==11*3600000;
+        assert win.end()-win.start()==14*3600000;
+        long late=start.plusHours(13).plusMinutes(20).toInstant().toEpochMilli();
+        assert win.wakeTime(late) && win.open(late) && !win.canStart(late);
+        assert win.end()==start.plusDays(1).withHour(12).toInstant().toEpochMilli();
         var spring=NightWindow.at(time("2027-03-13T23:00"));
         var fall=NightWindow.at(time("2027-11-06T23:00"));
-        assert spring.end()-spring.start()==10*3600000;
-        assert fall.end()-fall.start()==12*3600000;
+        assert spring.end()-spring.start()==13*3600000;
+        assert fall.end()-fall.start()==15*3600000;
+        assert NightWindow.MAX_MS>=fall.end()-fall.start();
         assert win.alarm(win.fallback()-200000,false)==win.fallback();
         assert win.alarm(win.morning()-500,false)==win.next();
         assert win.canStart(win.start())&&!win.canStart(win.morning());

@@ -35,6 +35,40 @@ class MorningTests(unittest.TestCase):
         self.assertEqual(d['episodes'][0]['mid'],65)
         self.assertIsNone(d['battery'])
         with self.assertRaises(ValueError):set_awake(self.home,dict(id=self.sid,awake=[[-1,201]]))
+    def test_interrupted_night_closes_without_extending_or_scoring_it(self):
+        from archive import decode
+        from pulse_insights.reports import insights
+        from bodyreadout.watch import _summarize
+        # Make this long and dense enough to qualify for the baseline if complete.
+        path=self.folder/'0000010.gz'
+        meta,_=decode(path.read_bytes())
+        meta['final']=False
+        end=7500*10**9
+        text=''.join(f'{j*10**9} 0 3 72\n' for j in range(600,7501))
+        path.write_bytes(gzip.compress((json.dumps(meta)+'\n'+text).encode()))
+        self.assertFalse(_summarize(self.folder)['finished'])
+        meta.update(part=11,final=True,interrupted=True)
+        marker=gzip.compress((json.dumps(meta)+f'\n{end} -2 0 1\n').encode())
+        store(self.home,marker)
+        store(self.home,marker)  # receipt lost
+        session=_summarize(self.folder)
+        self.assertTrue(session['finished'] and session['interrupted'])
+        self.assertEqual(session['missing_parts'],0)
+        for phone in (True,False):
+            generate(self.home,index_only=phone)
+            index=json.loads((self.home/'reports/.dashboard.json').read_text())[0]
+            self.assertEqual(index['span'],7500000)
+            night=insights(self.home)['nights'][0]
+            self.assertTrue(night['final'] and night['interrupted'])
+            self.assertFalse(night['baselineEligible'])
+            self.assertEqual(night['metrics'],{})
+            self.assertIsNone(night['recovery']['score'])
+        meta.pop('interrupted')
+        (self.folder/'0000011.gz').write_bytes(gzip.compress((json.dumps(meta)+f'\n{end} -2 0 1\n').encode()))
+        clean=analyze(self.home,self.folder,sound_frames(self.home))
+        self.assertTrue(clean['baselineEligible'])
+        self.assertFalse(clean['interrupted'])
+
     def test_late_data(self):
         generate(self.home)
         path=self.home/'reports/latest.html'

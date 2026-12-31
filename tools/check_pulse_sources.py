@@ -5,6 +5,7 @@ matters, especially for plausible values copied into code or documentation.
 """
 from pathlib import PurePosixPath
 import hashlib
+import json
 import re
 import subprocess
 import sys
@@ -40,6 +41,7 @@ PUBLIC = {
     'pulse/night-phone/gradle.properties', 'src/bodyreadout/static/maplibre-gl.LICENSE.txt',
     'pulse/night-phone/app/src/main/assets/notices/flutter_roche_accu_chek_ble-MIT.txt',
     'pulse/night-phone/app/src/main/assets/notices/renpho-escs20m-MIT.txt',
+    'pulse/night-phone/app/src/main/assets/notices/o2ring-s-protocol-MIT.txt',
     'pulse/brand/FONT-LICENSE.txt', 'pulse/morning.html', 'pulse/review.html',
     *(f'integrations/aidaemon-meals/{name}' for name in
       ('README.md', 'Cargo.toml', 'ci/Cargo.toml', 'src/main.rs', 'install.py', 'verify.py')),
@@ -55,6 +57,34 @@ SENSITIVE = re.compile(
     rb'|\x00', re.I)
 
 
+MANIFEST = re.compile(r'src/bodyreadout/device_sdk/integrations/([a-z][a-z0-9_]{0,39})/manifest\.json')
+
+
+def public_manifest(data, key):
+    # Check the actual staged/history blob, independently of the working tree and build.
+    if len(data)>4096:
+        return False
+    try:
+        obj=json.loads(data)
+    except (ValueError, RecursionError):
+        return False
+    required={'version','id','name','profile','service','characteristic'}
+    optional={'aliases','prefixes','extra','custom','simulator_only'}
+    if not isinstance(obj,dict) or not required<=obj.keys()<=required|optional:
+        return False
+    if obj['id']!=key or obj['version']!=1:
+        return False
+    for name in ('aliases','prefixes'):
+        values=obj.pop(name,[])
+        if not isinstance(values,list) or len(values)>16 or not all(isinstance(v,str) and len(v)<=64 for v in values):
+            return False
+    for name in ('custom','simulator_only'):
+        if type(obj.pop(name,False)) is not bool:
+            return False
+    obj.pop('version')
+    return all(isinstance(v,str) and len(v)<=64 for v in obj.values())
+
+
 def allowed(path):
     p = PurePosixPath(path)
     if path in PUBLIC:
@@ -64,6 +94,8 @@ def allowed(path):
     if any(x.lower() in {'private','design','drafts','plans','docs','notes','.local','exports',
                          'reports','sessions','backups','recordings','captures'} for x in p.parts):
         return False
+    if MANIFEST.fullmatch(path):
+        return True
     return p.suffix in {'.py','.java','.xml','.swift','.gradle','.sh','.command','.js','.css'}
 
 
@@ -116,6 +148,10 @@ def inspect(history=None):
                 # The public 2048-bit group of RFC 5054, and only that number.
                 data=re.sub(rb'"([0-9A-F]{512})"', lambda m: b'""'
                             if hashlib.sha256(m[1]).hexdigest()==GROUP else m[0], data)
+            for path in paths:
+                match=MANIFEST.fullmatch(path)
+                if match and not public_manifest(data,match[1]):
+                    findings.add(path)
             if SENSITIVE.search(data):
                 findings.update(paths)
     return sorted(findings)

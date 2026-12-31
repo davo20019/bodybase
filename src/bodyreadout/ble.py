@@ -11,23 +11,22 @@ import time
 from bleak import BleakClient, BleakScanner
 
 from . import fitshow, ftms, renpho
+from .device_sdk.catalog import ROOT, WORKOUT, read
 
 log = logging.getLogger(__name__)
 BASE = "-0000-1000-8000-00805f9b34fb"
-FTMS = "00001826" + BASE
-HR_SERVICE = "0000180d" + BASE
-ROWER_DATA = "00002ad1" + BASE
-CROSS_TRAINER_DATA = "00002ace" + BASE
-BIKE_DATA = "00002ad2" + BASE
-TREADMILL_DATA = "00002acd" + BASE
-FITSHOW_STATUS = "0000fff1" + BASE
-HEART_RATE = "00002a37" + BASE
-RENPHO_STATUS = "00000004-21a4-11e8-8812-000c2920efff"
-
-# kind -> (required data characteristic, optional extras)
-SUBSCRIBE = {"bike": (BIKE_DATA, (RENPHO_STATUS,)), "treadmill": (TREADMILL_DATA, (FITSHOW_STATUS,)),
-             "rower": (ROWER_DATA, ()), "elliptical": (CROSS_TRAINER_DATA, ()),
-             "heart_rate": (HEART_RATE, ())}
+# Desktop subscriptions stay limited to the reviewed standard endpoints.
+_PROFILES = {kind: read(ROOT / kind) for kind in WORKOUT}
+FTMS = _PROFILES["bike"].service
+HR_SERVICE = _PROFILES["heart_rate"].service
+SUBSCRIBE = {kind: (d.characteristic, (d.extra,) if d.extra else ()) for kind, d in _PROFILES.items()}
+ROWER_DATA = _PROFILES["rower"].characteristic
+CROSS_TRAINER_DATA = _PROFILES["elliptical"].characteristic
+BIKE_DATA = _PROFILES["bike"].characteristic
+TREADMILL_DATA = _PROFILES["treadmill"].characteristic
+FITSHOW_STATUS = _PROFILES["treadmill"].extra
+HEART_RATE = _PROFILES["heart_rate"].characteristic
+RENPHO_STATUS = _PROFILES["bike"].extra
 
 DECODERS = {BIKE_DATA: ftms.decode_bike, TREADMILL_DATA: ftms.decode_treadmill,
             ROWER_DATA: ftms.decode_rower, CROSS_TRAINER_DATA: ftms.decode_elliptical}

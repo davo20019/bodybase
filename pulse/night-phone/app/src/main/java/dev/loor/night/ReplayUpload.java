@@ -21,7 +21,7 @@ final class ReplayUpload implements ClipBuffer.Sink {
     String status(){
         int pending=worker.getQueue().size()+worker.getActiveCount();
         return "Audio · "+sent+" batches saved"+(pending>0?" · "+pending+" pending":"")
-            +(offline&&pending>0?" · check Wi-Fi":"")+(dropped.get()>0?" · "+dropped.get()+" lost":"");
+            +(offline&&pending>0?(PhoneHost.LOCAL?" · check storage":" · check Wi-Fi"):"")+(dropped.get()>0?" · "+dropped.get()+" lost":"");
     }
     public void send(long at,byte[] pcm){
         try{worker.execute(()->{

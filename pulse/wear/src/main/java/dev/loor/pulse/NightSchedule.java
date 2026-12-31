@@ -22,7 +22,11 @@ public final class NightSchedule extends BroadcastReceiver {
     static void configure(Context c,boolean enable){
         if(PulseService.active!=null||DirectActivity.busy)return;
         var p=prefs(c).edit().putBoolean("scheduled",enable);
-        if(enable)p.putBoolean("ibi",true).putBoolean("skin",true).remove("measure").remove("handled").remove("quiet");
+        if(enable){
+            if(!prefs(c).contains("ibi"))p.putBoolean("ibi",true);
+            if(!prefs(c).contains("skin"))p.putBoolean("skin",true);
+            p.remove("measure").remove("handled").remove("quiet");
+        }
         p.apply();
         plan(c,true);
     }
@@ -64,6 +68,9 @@ public final class NightSchedule extends BroadcastReceiver {
         plan(c,false);
     }
     @Override public void onReceive(Context c,Intent intent){
+        String action=intent.getAction();
+        if(Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action))
+            RecoveryJob.schedule(c);
         if(!enabled(c))return;
         if(!RING.equals(intent.getAction())){plan(c,true);return;}
         long now=System.currentTimeMillis();

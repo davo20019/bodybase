@@ -27,5 +27,11 @@ final class Approval<T> {
     void approve(long request) {
         if (request == revision && waiting()) approved = subscriber;
     }
+    T decline(long request){
+        if(request!=revision||!waiting())return null;
+        T rejected=subscriber;
+        disconnect(rejected);
+        return rejected;
+    }
     void end() { approved = subscriber = null; revision++; }
 }

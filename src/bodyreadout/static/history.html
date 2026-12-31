@@ -4,67 +4,131 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workout history</title>
 <style>
-  :root { color-scheme: dark; --field: #1d3f58; --line: #3b5b72; --bike: #d98a1f; --treadmill: #3aa892; --strength: #b06fc4; --rower: #6db5f6; --elliptical: #fa9387;
-          --ink: #fff6e6; --soft: #b9cfdc; }
+  :root { color-scheme: dark; --bg:#09121e; --surface:#111f2f; --line:#223447; --ink:#eef5fc; --soft:#9bafc5;
+          --mint:#92edd4; --bike:#92edd4; --treadmill:#6db5f6; --strength:#ffbd62; --rower:#b995f6; --elliptical:#ff9387; }
   * { box-sizing: border-box; margin: 0; }
-  body { background: var(--field); color: var(--ink); font: 1.0625rem/1.45 Roboto, "Helvetica Neue", system-ui, sans-serif; }
-  main { max-width: 44rem; margin: 0 auto; padding: 1.75rem 1.25rem 4rem; }
-  h1 { font-size: clamp(2.1rem, 9vw, 3.25rem); line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
-  h2 { font-size: 1.25rem; margin: 2.5rem 0 .25rem; }
-  #week, .soft { color: var(--soft); }
-  #sum { margin-top: .5rem; min-height: 3em; }
-  #chart { position: relative; display: flex; height: 11rem; margin-top: 1.25rem; border-bottom: 1px solid var(--soft); }
-  #chart .grid { position: absolute; inset: auto 0 auto 0; border-top: 1px solid var(--line); color: var(--soft);
-                 font-size: .8125rem; line-height: 1.3; pointer-events: none; }
-  #chart button { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-                  gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; }
-  #chart button[aria-pressed=true] { background: #ffffff1c; }
-  #chart i { display: block; width: min(24px, 62%); }
-  #chart i:first-child { border-radius: 4px 4px 0 0; }
-  .bike { background: var(--bike); } .treadmill { background: var(--treadmill); } .strength { background: var(--strength); }
-  #dates { display: flex; justify-content: space-between; margin-top: .3rem; font-size: .875rem; color: var(--soft); }
-  .rower { background: var(--rower); } .elliptical { background: var(--elliptical); }
-  #devices { float:right; color:var(--ink); }
-  #legend { display: flex; flex-wrap:wrap; gap: 1.25rem; margin-top: .75rem; font-size: .9375rem; }
-  .dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: .45em; }
+  body { background: var(--bg); color: var(--ink); font: 1rem/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 76rem; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
+  .historySplit { display: grid; gap: 1rem; margin-top: .85rem; }
+  @media (min-width: 60rem) {
+    .historySplit { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+    .historyLeft { position: sticky; top: 1rem; }
+    .historyRight #list { max-height: calc(100vh - 15.5rem); overflow: auto; }
+  }
+  nav { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.1rem; }
+  nav .brand { font-weight: 700; letter-spacing: -.01em; margin-right: auto; color: var(--mint); text-decoration: none; }
+  nav a { color: var(--soft); text-decoration: none; padding: .4rem .7rem; border-radius: .6rem; font-weight: 600; font-size: .95rem; }
+  nav a:hover, nav a:focus-visible { color: var(--ink); background: var(--surface); }
+  nav a[aria-current="page"] { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+  [hidden] { display: none !important; }
+  .kpis { display: grid; grid-template-columns: 1.3fr repeat(3, 1fr); gap: .75rem; }
+  @media (max-width: 44rem) { .kpis { grid-template-columns: 1fr 1fr; } }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; padding: .9rem 1rem; }
+  .kpi .k { font-size: .8rem; font-weight: 600; color: var(--soft); letter-spacing: .02em; }
+  .kpi h1, .kpi .v { font-size: 1.55rem; font-weight: 700; line-height: 1.2; margin-top: .2rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kpi p { font-size: .8rem; color: var(--soft); margin-top: .25rem; }
+  #week { font-size: .8rem; color: var(--mint); font-weight: 600; }
+  #progress { color: var(--soft); margin: .85rem 0 .25rem; font-size: .9rem; }
+  #progress:empty { display: none; }
+  #retry { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: .7rem; padding: .45rem .9rem; margin-top: .35rem; cursor: pointer; }
+  #graph { margin-top: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; padding: .9rem 1rem; }
+  #chart { position: relative; height: 11rem; display: flex; align-items: flex-end; gap: .35rem; }
+  #chart button { flex: 1; height: 100%; position: relative; border: 0; background: transparent; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; border-radius: .35rem; padding: 0 .12rem; }
+  #chart button[aria-pressed="true"] { background: rgba(146, 237, 212, .12); box-shadow: inset 0 0 0 1px var(--mint); }
+  #chart i { display: block; width: 100%; border-radius: 2px 2px 0 0; }
+  .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); font-size: .7rem; color: var(--soft); pointer-events: none; padding-left: .15rem; }
+  #dates { display: flex; justify-content: space-between; font-size: .8rem; color: var(--soft); margin-top: .45rem; }
+  #filters { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1rem; }
+  #filters button { font: inherit; font-size: .9rem; font-weight: 600; color: var(--soft); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .45rem .85rem; cursor: pointer; }
+  #filters button[aria-pressed="true"] { color: #062018; background: var(--mint); border-color: var(--mint); }
+  #range { display: flex; justify-content: space-between; gap: .75rem; margin: 1rem 0 .5rem; }
+  #range button { font: inherit; font-weight: 600; color: var(--ink); background: var(--surface); border-radius: .8rem; border: 1px solid var(--line); padding: .5rem 1rem; min-height: 44px; cursor: pointer; }
+  #range button:disabled { opacity: .4; cursor: default; }
+  #heading { font-size: 1rem; margin: .75rem 0 .2rem; color: var(--soft); }
+  #list { background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; padding: 0 1rem; overflow: hidden; }
+  #list:empty { border-color: transparent; background: transparent; padding: 0; }
   details { border-bottom: 1px solid var(--line); }
-  summary { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: .8rem 0; cursor: pointer; list-style: none; }
+  details:last-child { border-bottom: 0; }
+  summary { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: .85rem 0; cursor: pointer; list-style: none; }
   summary::-webkit-details-marker { display: none; }
-  summary b { font-weight: 600; } summary .r { text-align: right; font-variant-numeric: tabular-nums; }
-  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-  dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem 1rem; padding: .25rem 0 1rem; }
-  dt { font-size: .875rem; color: var(--soft); } dd { margin: 0; font-weight: 600; }
-  svg { display: block; width: 100%; height: 4.5rem; } details p { font-size: .875rem; color: var(--soft); padding-bottom: .5rem; }
+  summary b { font-weight: 600; display: flex; align-items: center; gap: .5rem; }
+  summary .r { text-align: right; font-variant-numeric: tabular-nums; }
+  summary .r b { justify-content: flex-end; }
+  .soft { color: var(--soft); font-size: .875rem; }
+  .dot { display: inline-block; width: .65em; height: .65em; border-radius: 50%; flex: none; }
+  .bike { background: var(--bike); } .treadmill { background: var(--treadmill); } .strength { background: var(--strength); }
+  .rower { background: var(--rower); } .elliptical { background: var(--elliptical); }
+  :focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+  dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem 1rem; padding: .25rem 0 .9rem; }
+  dt { font-size: .8rem; color: var(--soft); } dd { margin: 0; font-weight: 600; font-size: .95rem; }
+  svg.chart { display: block; width: 100%; height: 5rem; }
+  details p.note { font-size: .85rem; color: var(--soft); padding-bottom: .85rem; }
+  ul.sets { list-style: none; padding: 0 0 .85rem; }
+  ul.sets li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px dashed var(--line); font-size: .92rem; }
+  ul.sets li:last-child { border-bottom: 0; }
+  .empty { color: var(--soft); padding: 1.1rem 0; font-size: .95rem; }
 </style>
 <main>
-  <a href="/devices" id="devices" hidden>Devices</a>
-  <p id="week"></p>
-  <h1 id="time">Loading</h1>
-  <p id="sum" role="status"></p>
-  <div id="graph" hidden>
-    <div id="chart" role="group" aria-label="Minutes of movement per week. Choose a week to see its workouts."></div>
-    <div id="dates"><span id="from"></span><span>This week</span></div>
-    <div id="legend"><span><span class="dot bike"></span>Rides</span><span><span class="dot treadmill"></span>Walks</span><span><span class="dot strength"></span>Strength</span><span><span class="dot rower"></span>Rowing</span><span><span class="dot elliptical"></span>Elliptical</span></div>
+  <nav aria-label="Workout sections">
+    <span class="brand">BodyReadout</span>
+    <a href="/history" aria-current="page">History</a>
+    <a href="/strength">Strength</a>
+    <a href="/routes">Routes</a>
+    <a href="/devices" id="devices" hidden>Devices</a>
+  </nav>
+  <div class="kpis">
+    <div class="kpi">
+      <span id="week">This week</span>
+      <h1 id="time">Loading…</h1>
+      <p id="sum"></p>
+    </div>
+    <div class="kpi"><span class="k">Consistency</span><div class="v" id="kpiDays">—</div><p>active days this week</p></div>
+    <div class="kpi"><span class="k">Avg HR</span><div class="v" id="kpiHr">—</div><p id="kpiHrSub">of logged workouts</p></div>
+    <div class="kpi"><span class="k">Avg power</span><div class="v" id="kpiPower">—</div><p>workouts with power</p></div>
   </div>
-  <h2 id="heading" hidden>Workouts</h2>
-  <div id="list"></div>
+  <p id="progress" role="status"></p><button id="retry" hidden>Try again</button>
+  <div class="historySplit">
+    <div class="historyLeft">
+      <div id="graph" hidden style="margin-top:0">
+        <div id="chart" role="group" aria-label="Minutes of movement per week. Choose a week to see its workouts."></div>
+        <div id="dates"><span id="from"></span><span id="through">This week</span></div>
+      </div>
+      <div id="filters" role="group" aria-label="Filter workouts by type">
+        <button data-kind="all" aria-pressed="true">All</button>
+        <button data-kind="bike" aria-pressed="false">Rides</button>
+        <button data-kind="treadmill" aria-pressed="false">Walks</button>
+        <button data-kind="strength" aria-pressed="false">Strength</button>
+        <button data-kind="rower" aria-pressed="false">Rowing</button>
+        <button data-kind="elliptical" aria-pressed="false">Elliptical</button>
+      </div>
+      <div id="range"><button id="older" disabled>Earlier weeks</button><button id="newer" disabled>Newer weeks</button></div>
+    </div>
+    <div class="historyRight">
+      <h2 id="heading" hidden style="margin-top:0"></h2>
+      <div id="list"></div>
+    </div>
+  </div>
 </main>
 <script>
 const $ = id => document.getElementById(id), WEEKS = 12, has = v => v !== null && v !== undefined;
-if (["localhost","127.0.0.1"].includes(location.hostname)) $("devices").hidden=false;
-let workouts = [], metric = false, chosen = 0;  // weeks ago
+const phoneHost = false;
+if (!phoneHost && ["localhost","127.0.0.1"].includes(location.hostname)) $("devices").hidden=false;
+let workouts = [], metric = false, chosen = 0, offset = 0, request = 0, kindFilter = "all", lastHash = null;
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (has(text)) e.textContent = text; if (cls) e.className = cls; return e; };
-const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = n => String(n).padStart(2, "0");
+const clock = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = n => String(n).padStart(2, "0");
   return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`; };
+const durOf = w => has(w.moving_s) ? w.moving_s : Math.max(0, (w.ended_at || w.started_at || 0) - (w.started_at || 0));
 const words = s => { const m = Math.round(s / 60), h = Math.floor(m / 60);
   return h ? `${h} h ${m % 60} min` : s && !m ? "Under 1 min" : `${m} min`; };
 const dist = m => metric ? `${(m / 1000).toFixed(2)} km` : `${(m / 1609.344).toFixed(2)} mi`;
-const speed = k => metric ? `${k.toFixed(1)} km/h` : `${(k / 1.609344).toFixed(1)} mph`;
 const total = (ws, k) => ws.reduce((a, w) => a + (w[k] || 0), 0);
+const durTotal = ws => ws.reduce((a, w) => a + durOf(w), 0);
 const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const kindName = { bike: "Ride", treadmill: "Walk", strength: "Strength", rower: "Rowing", elliptical: "Elliptical" };
+const pluralKind = { all: "workouts", bike: "rides", treadmill: "walks", strength: "strength workouts", rower: "rows", elliptical: "elliptical workouts" };
 
-function monday(ago) {  // calendar arithmetic, so clock changes don't shift a week
+function monday(ago) {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7 - 7 * ago);
 }
@@ -75,85 +139,224 @@ function label(ago) {
   const end = monday(ago - 1); end.setDate(end.getDate() - 1);
   return `${day(monday(ago))} to ${day(end)}`;
 }
+const avgOf = (ws, key) => {
+  const vals = ws.map(w => w[key]).filter(v => has(v) && v > 0);
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+};
+
+function kpis() {
+  const ws = week(chosen), before = total(week(chosen + 1), "moving_s") || durTotal(week(chosen + 1));
+  const t = ws.reduce((a, w) => a + durOf(w), 0);
+  $("week").textContent = label(chosen);
+  $("time").textContent = ws.length ? words(t) : "No workouts";
+  $("sum").textContent = ws.length
+    ? `${count(ws.length, "workout")}${total(ws, "distance_m") ? ` · ${dist(total(ws, "distance_m"))}` : ""}${before ? ` · prior week ${words(before)}` : ""}`
+    : (before ? `Week before: ${words(before)}` : "");
+  const days = new Set(ws.map(w => new Date(w.started_at * 1000).toDateString())).size;
+  $("kpiDays").textContent = ws.length ? `${days}/7` : "0/7";
+  const hr = avgOf(ws, "avg_heart_rate");
+  $("kpiHr").textContent = has(hr) ? `${Math.round(hr)} bpm` : "—";
+  $("kpiHrSub").textContent = has(hr) ? `avg of ${ws.filter(w => w.avg_heart_rate).length} sessions` : "no HR recorded";
+  const pw = avgOf(ws.filter(w => w.kind !== "strength"), "avg_power_w");
+  $("kpiPower").textContent = has(pw) ? `${Math.round(pw)} W` : "—";
+}
 
 function draw() {
-  const weeks = Array.from({ length: WEEKS }, (_, i) => WEEKS - 1 - i);
-  const most = Math.max(...weeks.map(a => total(week(a), "moving_s"))) / 60;
+  const weeks = Array.from({ length: WEEKS }, (_, i) => offset + WEEKS - 1 - i);
+  const most = Math.max(...weeks.map(a => durTotal(week(a))) / 60, 0);
   const step = [5, 10, 15, 30, 60, 120, 240, 480].find(s => s * 3 >= most) || 960, top = step * 3;
   const lines = [1, 2, 3].map(n => { const g = el("div", `${step * n} min`, "grid"); g.style.top = `${100 - n / 3 * 100}%`; return g; });
   $("chart").replaceChildren(...lines, ...weeks.map(ago => {
-    const b = el("button"), ws = week(ago);
-    b.setAttribute("aria-pressed", ago === chosen);
-    b.setAttribute("aria-label", `${label(ago)}: ${words(total(ws, "moving_s"))}, ${count(ws.length, "workout")}`);
-    b.title = `${label(ago)}: ${words(total(ws, "moving_s"))}`;
+    const b = el("button"), ws = week(ago), mins = durTotal(ws) / 60;
+    b.setAttribute("aria-pressed", String(ago === chosen));
+    b.setAttribute("aria-label", `${label(ago)}: ${ws.length ? words(mins * 60) : "no workouts"}, ${count(ws.length, "workout")}`);
+    b.title = `${label(ago)} · ${ws.length ? words(mins * 60) : "No workouts"}`;
     for (const kind of ["strength", "elliptical", "rower", "treadmill", "bike"]) {
-      const m = total(ws.filter(w => w.kind === kind), "moving_s") / 60;
-      if (m) { const i = el("i", null, kind); i.style.height = `max(3px, ${m / top * 100}%)`; b.append(i); }
+      const m = durTotal(ws.filter(w => w.kind === kind)) / 60;
+      if (m > 0) { const i = el("i", null, kind); i.style.height = `max(3px, ${m / top * 100}%)`; b.append(i); }
     }
-    b.onclick = () => { chosen = ago; show(); $("chart").querySelector("[aria-pressed=true]").focus(); };
+    b.onclick = () => { chosen = ago; show(); $("chart").querySelector('[aria-pressed="true"]').focus(); };
     return b;
   }));
-  $("from").textContent = day(monday(WEEKS - 1));
+  $("from").textContent = day(monday(offset + WEEKS - 1));
+  $("through").textContent = offset ? day(monday(offset)) : "This week";
 }
 
 function item(w) {
   const d = el("details"), s = el("summary"), left = el("div"), right = el("div", null, "r"), when = new Date(w.started_at * 1000);
-  const name = el("b"); name.append(el("span", null, `dot ${w.kind}`), { bike: "Ride", treadmill: "Walk", strength: "Strength", rower: "Rowing", elliptical: "Elliptical" }[w.kind]);
+  d.dataset.id = String(w.id);
+  const name = el("b"), dot = el("span", null, `dot ${w.kind}`);
+  name.append(dot, document.createTextNode(kindName[w.kind] || w.kind));
   left.append(name, el("div", when.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), "soft"));
-  right.append(el("b", clock(w.moving_s)), el("div", w.kind === "strength" ? count(w.exercises.reduce((a, e) => a + e.amounts.length, 0), "set") : has(w.distance_m) ? dist(w.distance_m) : "", "soft"));
+  const sub = w.kind === "strength"
+    ? count((w.exercises || []).reduce((a, e) => a + (e.amounts || []).length, 0), "set")
+    : has(w.distance_m) ? dist(w.distance_m) : "";
+  right.append(el("b", clock(durOf(w))), el("div", sub, "soft"));
   s.append(left, right); d.append(s);
-  d.ontoggle = () => { if (d.open && d.children.length === 1) detail(d, w); };
+  d.ontoggle = () => { if (d.open && d.dataset.loaded !== "1") { d.dataset.loaded = "1"; detail(d, w); } };
   return d;
 }
 
 async function detail(d, w) {
   const kcal = has(w.kcal_estimate) ? [Math.round(w.kcal_estimate), "Calories (estimate)"] : [has(w.machine_kcal) && Math.round(w.machine_kcal), "Calories (machine)"];
-  const facts = [[has(w.avg_power_w) && `${Math.round(w.avg_power_w)} W`, "Average power"], [has(w.max_power_w) && `${Math.round(w.max_power_w)} W`, "Highest power"],
-    [has(w.avg_cadence_rpm) && `${Math.round(w.avg_cadence_rpm)} rpm`, "Average cadence"], [has(w.avg_rate_per_min) && `${w.avg_rate_per_min.toFixed(1)} ${w.kind === "rower" ? "strokes" : "steps"}/min`, "Average rate"],
-    [has(w.avg_speed_kmh) && speed(w.avg_speed_kmh), "Average speed"],
-    [has(w.max_incline_pct) && `${Math.round(w.max_incline_pct)}%`, "Highest incline"],
-    [has(w.avg_heart_rate) && `${Math.round(w.avg_heart_rate)} bpm`, "Average heart rate"], [has(w.max_heart_rate) && `${Math.round(w.max_heart_rate)} bpm`, "Highest heart rate"], kcal];
-  const dl = el("dl");
   if (w.kind === "strength") {
-    for (const e of w.exercises) { const g = el("div"); g.append(el("dt", e.name), el("dd", e.amounts.join(", ") + (e.unit === "seconds" ? " sec" : ""))); dl.append(g); }
-    return d.append(dl);
+    const list = el("ul", null, "sets");
+    for (const e of w.exercises || []) {
+      const li = el("li"), a = el("span", e.name), b = el("span", (e.amounts || []).join(", ") + (e.unit === "seconds" ? " sec" : ""));
+      b.className = "soft"; li.append(a, b); list.append(li);
+    }
+    d.append(list);
+    return;
   }
-  for (const [v, k] of facts) if (v !== false && v !== undefined) { const g = el("div"); g.append(el("dt", k), el("dd", v)); dl.append(g); }
-  d.append(dl);
+  const dl = el("dl");
+  for (const [k, labelText] of [[has(w.avg_heart_rate) ? `${Math.round(w.avg_heart_rate)} bpm` : null, "Avg HR"],
+                               [has(w.max_heart_rate) ? `${Math.round(w.max_heart_rate)} bpm` : null, "Max HR"],
+                               [has(w.avg_power_w) ? `${Math.round(w.avg_power_w)} W` : null, "Avg power"],
+                               [has(w.avg_speed_kmh) ? (metric ? w.avg_speed_kmh.toFixed(1) : (w.avg_speed_kmh / 1.609344).toFixed(1)) : null, metric ? "Avg km/h" : "Avg mph"]]) {
+    if (k !== null) { const box = el("div"); box.append(el("dt", labelText), el("dd", k)); dl.append(box); }
+  }
+  if (dl.children.length) d.append(dl);
+  if (w.kind === "strength" || w.moving_s === 0) return;
+  const loading = el("p.note", "Loading effort graph…");
+  d.append(loading);
   try {
-    const r = await fetch(`/workouts/${w.id}`); if (!r.ok) throw 0;
-    const pts = (await r.json()).ridge; if (pts.length < 2) return;
-    const y = pts.map((_, i) => { const n = pts.slice(Math.max(0, i - 2), i + 3); return n.reduce((a, p) => a + p[1], 0) / n.length; });
-    const top = Math.max(...y) * 1.1 || 1, end = pts[pts.length - 1][0] || 1;
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS(svg.namespaceURI, "path");
-    svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
-    path.setAttribute("d", `M0,100 L${pts.map((p, i) => `${p[0] / end * 100},${100 - y[i] / top * 100}`).join(" L")} L100,100 Z`);
-    path.setAttribute("fill", `var(--${w.kind})`); svg.append(path);
-    d.append(svg, el("p", w.kind === "bike" ? "Power from start to finish" : w.kind === "rower" ? "Stroke rate from start to finish" : "Speed from start to finish"));
-  } catch { d.append(el("p", "Couldn't load the graph. Close and open this workout to try again.")); d.ontoggle = () => { if (!d.open) d.replaceWith(item(w)); }; }
+    const r = await fetch(`/workouts/${w.id}`);
+    if (!r.ok) throw 0;
+    const got = await r.json();
+    const pts = (got.ridge || []).map(p => [p[0], p[1]]);
+    loading.remove();
+    if (got.heart_rate_sources?.length) {
+      const labels = {polar_h10: "Polar H10", bluetooth: "Bluetooth sensor", watch: "Watch", machine: "Machine", none: "No reading"};
+      const list = el("ul", null, "sets");
+      const time = new Intl.DateTimeFormat(undefined, {hour: "numeric", minute: "2-digit", second: "2-digit"});
+      for (const {timestamp_ms, source} of got.heart_rate_sources) {
+        const li = el("li");
+        const when = time.format(timestamp_ms) + (timestamp_ms > w.ended_at * 1000 ? " · Recovery" : "");
+        li.append(el("span", labels[source]), el("span", when, "soft"));
+        list.append(li);
+      }
+      d.append(el("b", "Heart rate source"), list);
+    }
+    if (!pts.length) { d.append(el("p.note", "No continuous effort graph for this workout.")); return; }
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("class", "chart");
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", `${kindName[w.kind] || "Workout"} effort over time`);
+    const vals = pts.map(p => p[1]), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+    const x0 = pts[0][0] || 0, xn = (pts[pts.length - 1][0] || 1) - x0 || 1;
+    const coords = pts.map(p => `${((p[0] - x0) / xn * 96 + 2).toFixed(2)},${(92 - (p[1] - lo) / span * 82).toFixed(2)}`);
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", `M${coords.join(" L")}`);
+    path.setAttribute("fill", "none"); path.setAttribute("stroke", "#92edd4"); path.setAttribute("stroke-width", "2.2");
+    path.setAttribute("stroke-linecap", "round"); path.setAttribute("stroke-linejoin", "round");
+    path.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.append(path);
+    d.append(svg, el("p.note", w.kind === "bike" ? "Power from start to finish" : w.kind === "rower" ? "Stroke rate from start to finish" : "Speed from start to finish"));
+  } catch {
+    loading.remove();
+    d.append(el("p.note", "Couldn't load the graph. Close and open this workout to try again."));
+    d.ontoggle = () => { if (!d.open) { d.replaceWith(item(w)); } };
+  }
 }
 
-function show() {
-  const ws = week(chosen), before = total(week(chosen + 1), "moving_s"), t = total(ws, "moving_s");
-  $("week").textContent = label(chosen);
-  $("time").textContent = ws.length ? words(t) : "No workouts";
-  $("sum").textContent = (ws.length ? `${count(ws.length, "workout")}${ws.some(w=>has(w.distance_m) && w.kind!=="strength") ? ", "+dist(total(ws, "distance_m")) : ""}. ` : "") +
-    (before ? `The week before: ${words(before).toLowerCase()}.` : "");
-  $("list").replaceChildren(...ws.map(item));
-  $("heading").hidden = !ws.length;
-  draw();
+function openHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h || h === lastHash) return false;
+  const found = workouts.find(w => String(w.id) === h);
+  if (!found) return false;
+  const a = new Date(found.started_at * 1000), mon = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+  mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
+  const ago = Math.round((monday(0) - mon) / (7 * 86400000));
+  if (ago < offset || ago >= offset + WEEKS) {
+    lastHash = h;
+    load(Math.max(0, ago - WEEKS + 1)).then(() => { chosen = ago; lastHash = null; openHash(); });
+    return true;
+  }
+  if (chosen !== ago) { chosen = ago; show(); }
+  lastHash = h;
+  const target = $("list").querySelector(`details[data-id="${CSS.escape(h)}"]`);
+  if (target) {
+    target.open = true;
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  return true;
 }
 
-async function load() {
-  try {
-    const r = await fetch("/workouts"); if (!r.ok) throw 0;
-    const s = await r.json(); metric = s.units === "km";
-    const same = workouts.length === s.workouts.length && $("time").textContent !== "Loading"; workouts = s.workouts;
-    if (!workouts.length) { $("time").textContent = "No workouts yet"; $("sum").textContent = "Get on a machine and start moving. It records by itself."; return; }
-    $("graph").hidden = false; if (!same) show();
-  } catch { if (!workouts.length) { $("time").textContent = "Can't reach the tracker"; $("sum").textContent = "Check that the Mac is on, then reload."; } }
+function show(chart = true) {
+  const ws = week(chosen);
+  kpis();
+  const filtered = kindFilter === "all" ? ws : ws.filter(w => w.kind === kindFilter);
+  $("heading").textContent = `${count(filtered.length, "workout")} · ${label(chosen)}`;
+  $("heading").hidden = false;
+  $("list").replaceChildren();
+  if (!filtered.length) {
+    $("list").append(el("div", ws.length ? `No ${pluralKind[kindFilter]} this week.` : "No workouts in this week.", "empty"));
+    $("list").firstChild.style.padding = "1rem";
+  } else {
+    for (const w of filtered) $("list").append(item(w));
+  }
+  if (chart) draw();
+  if (!openHash() && decodeURIComponent(location.hash.slice(1))) lastHash = null;
 }
+
+for (const b of document.querySelectorAll("#filters button")) {
+  b.onclick = () => {
+    kindFilter = b.dataset.kind;
+    for (const o of document.querySelectorAll("#filters button")) o.setAttribute("aria-pressed", String(o === b));
+    show(false);
+  };
+}
+
+async function windowOfWeeks(oldest, newest) {
+  const r = await fetch(`/workouts?from=${monday(oldest)/1000}&until=${monday(newest-1)/1000}`, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw Error();
+  return r.json();
+}
+async function load(next = offset) {
+  const key = ++request, first = $("graph").hidden && !next;
+  $("retry").hidden = true;
+  $("older").disabled = $("newer").disabled = true;
+  $("progress").textContent = first ? "Loading this week…" : "Updating weeks…";
+  try {
+    if (first) {
+      const recent = await windowOfWeeks(1, 0);
+      if (key !== request) return;
+      workouts = recent.workouts; metric = recent.units === "km";
+      show(false);
+      $("progress").textContent = "Loading earlier weeks…";
+    }
+    const result = await windowOfWeeks(next + WEEKS, first ? 2 : next);
+    if (key !== request) return;
+    const changed = next !== offset;
+    if (changed) chosen = next;
+    offset = next;
+    const old = week(chosen);
+    workouts = first ? workouts.concat(result.workouts) : result.workouts;
+    const same = !changed && metric === (result.units === "km") && JSON.stringify(old) === JSON.stringify(week(chosen));
+    metric = result.units === "km";
+    $("graph").hidden = false;
+    if (same) draw(); else show();
+    $("progress").textContent = "";
+    $("older").disabled = !(result.earlier || week(offset + WEEKS).length) || monday(offset + WEEKS * 2) < 0;
+    if (!offset && !workouts.length && !result.earlier) {
+      $("time").textContent = "No workouts yet";
+      $("sum").textContent = "";
+      $("list").replaceChildren(el("div", "Completed workouts from your machines will appear here.", "empty"));
+      $("list").firstChild.style.padding = "1rem";
+    }
+    $("newer").disabled = offset === 0;
+    openHash();
+  } catch {
+    if (key !== request) return;
+    if ($("time").textContent === "Loading…") $("time").textContent = "Workout history";
+    $("progress").textContent = "Check that the Mac is on, then reload.";
+    $("retry").hidden = false;
+    $("retry").onclick = () => load(next);
+    $("newer").disabled = offset === 0;
+  }
+}
+
+$("older").onclick = () => { lastHash = null; load(offset + WEEKS); };
+$("newer").onclick = () => { lastHash = null; load(Math.max(0, offset - WEEKS)); };
+window.addEventListener("hashchange", () => { lastHash = null; openHash(); });
 load();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
-</html>

@@ -80,15 +80,20 @@ def _before(at, meals, nights, workouts):
 
 
 def history(home, db_path, now=None):
-    from pulse_insights.meals import history as meal_history
+    from pulse_insights.meals import entries
     now = now or time.time_ns() // 1_000_000
     rows = [d for d in glucose.readings(home / "glucose")[0] if now - 90 * DAY <= d["at"] <= now + 120_000]
+    if not rows:
+        return {"usual": {}, "trend": {}, "readings": []}
     kinds = {k: [d for d in rows if d.get("when") == k] for k in NAMES}
     ranges = {k: r for k, v in kinds.items() if (r := usual([d["mg_dl"] for d in v]))}
     counts = {k: len(v) for k, v in kinds.items()}
-    meals, nights, workouts = meal_history(home, 180)["meals"], list(sleeps(home, db_path).values()), _workouts(db_path)
+    # Only meal names and times are used here. Avoid reading the same glucose files a second time.
+    meals = sorted(entries(home), key=lambda row: row["at"])[::-1][:180]
+    nights, workouts = list(sleeps(home, db_path).values()), _workouts(db_path)
     return {
         "usual": ranges,
         "trend": {k: t for k, v in kinds.items() if (t := trend(v, now, NAMES[k]))},
-        "readings": [{"at": d["at"], "mg_dl": d["mg_dl"], "when": d.get("when"), "says": sentence(d, ranges, counts),
+        "readings": [{**({"id": d["id"], "revision": d["revision"]} if d.get("kind") == "glucose-v2" else {}),
+                      "at": d["at"], "mg_dl": d["mg_dl"], "when": d.get("when"), "says": sentence(d, ranges, counts),
                       "before": _before(d["at"], meals, nights, workouts)} for d in rows]}

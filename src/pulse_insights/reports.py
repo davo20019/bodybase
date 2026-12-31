@@ -10,7 +10,11 @@ NOTES = {
     'movement': 'Percent of well sampled unmarked minutes with at least five moving seconds. Movement alone does not imply waking.',
     'respiration': 'SD across at least five rates, breaths/min. Wrist motion estimates and shared measurements stay separate.',
     'waveform': 'Experimental optical swing in device counts and cycle duration in ms. Compare only with the same device and settings.',
-    'oxygen': 'Falls of at least 3 percentage points between adjacent interval averages. Frequency per comparable hour is not an event or apnea index.',
+    'oxygen': ('oxygen is the watch sleep average. oxygen_summary separates individual readings and Samsung intervals. '
+               'Coverage includes awakenings within the staged window. Statistics use whole intervals, weighted by duration for the mean. '
+               'Minima and maxima are reported only where supplied. Brief dips can be hidden. '
+               'oxygen_pairs counts adjacent eligible averages and oxygen_change_min counts only the second interval of each pair. '
+               'Falls are decreases of at least 3 percentage points. They cannot count apnea events.'),
     'recovery': 'Experimental average of within-person percentile ranks of lower pulse, less movement and higher same-source variability. Requires 7 comparable prior nights in 30 days. Not a clinical or training recommendation.',
 }
 
@@ -28,7 +32,7 @@ def read_index(home):
 def insights(home,limit=14):
     rows = read_index(home)
     recent = rows[-max(1,min(90,limit)):]
-    keys = ('date','coverage','final','parts','baselineEligible','hr','oxygen','metrics','recovery')
+    keys = ('date','coverage','final','interrupted','parts','baselineEligible','hr','oxygen','oxygen_summary','metrics','recovery')
     return dict(cpap_summaries=air_summary.recent(home,max(1,min(90,limit))),
                 nights=[{k:r.get(k) for k in keys} for r in recent],
                 last_report=rows[-1]['date'] if rows else None,

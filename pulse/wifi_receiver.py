@@ -1,6 +1,7 @@
 """BodyReadout receiver. Authenticated local TLS, latest automatic workout pulse only."""
 from pulse_insights.platform_io import sync_dir
 import argparse
+import json
 import hashlib
 import uuid
 import asyncio
@@ -24,29 +25,39 @@ HOME = data_path('pulse')
 PORT = 18772
 
 
-def credentials(home):
+def _identity():
+    import sys
+    if hasattr(sys, "getandroidapilevel"):
+        from mobile_io import Platform
+        return str(Platform.identity()).encode("ascii")
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization as ser
     from cryptography.hazmat.primitives.asymmetric import ec
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, 'pulse.local')])
+    now = dt.datetime.now(dt.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now-dt.timedelta(days=1))
+            .not_valid_after(now+dt.timedelta(days=730))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName('pulse.local')]),False)
+            .sign(key,hashes.SHA256()))
+    return (cert.public_bytes(ser.Encoding.PEM) +
+            key.private_bytes(ser.Encoding.PEM,ser.PrivateFormat.PKCS8,ser.NoEncryption()))
+
+
+def credentials(home):
     private_dir(home)
     pem = home / 'receiver.pem'
     secret = home / 'watch.token'
     if not pem.exists():
-        key = ec.generate_private_key(ec.SECP256R1())
-        name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, 'pulse.local')])
-        now = dt.datetime.now(dt.timezone.utc)
-        cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
-                .serial_number(x509.random_serial_number()).not_valid_before(now-dt.timedelta(days=1))
-                .not_valid_after(now+dt.timedelta(days=730))
-                .add_extension(x509.SubjectAlternativeName([x509.DNSName('pulse.local')]),False)
-                .sign(key,hashes.SHA256()))
+        identity = _identity()
         with os.fdopen(os.open(pem,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as f:
-            f.write(cert.public_bytes(ser.Encoding.PEM))
-            f.write(key.private_bytes(ser.Encoding.PEM,ser.PrivateFormat.PKCS8,ser.NoEncryption()))
+            f.write(identity)
     if not secret.exists():
         with os.fdopen(os.open(secret,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as f:
             f.write(secrets.token_hex(32))
-    public = x509.load_pem_x509_certificate(pem.read_bytes()).public_bytes(ser.Encoding.DER)
+    end = "-----END CERTIFICATE-----"
+    public = ssl.PEM_cert_to_DER_cert(pem.read_text().split(end)[0] + end)
     return pem,base64.b64encode(public).decode(),secret.read_text().strip()
 
 
@@ -134,12 +145,26 @@ def already_stored(home, line):
     return True
 
 
-async def serve(host, pem, token, consume=None, check=None, home=HOME, port=PORT):
+async def serve(host, pem, token, consume=None, check=None, home=HOME, port=PORT, *, ready=None, monitor_workouts=True, watch_event=None, sleep_event=None, strength_event=None, workout_display=None, day_pulse=None, phone_links=None):
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.minimum_version=ssl.TLSVersion.TLSv1_2
     ctx.load_cert_chain(pem)
+    # Only mutually capable peers add a bounded display frame to workout receipts.
+    if ssl.HAS_ALPN:
+        protocols = ["bodyreadout-workout-v2"] if workout_display else []
+        ctx.set_alpn_protocols(protocols + ["bodyreadout-night-v1"])
     workout = Workout(home, token)
+    def notify(event):
+        if watch_event is not None:
+            try:
+                watch_event(event)
+            except Exception:
+                # A status or refresh failure must not interrupt a recording or its receipt.
+                pass
+
     async def handle(reader, writer):
+        receipt = "bluetooth_synced" if phone_links and writer.get_extra_info("sockname")[0]=="127.0.0.1" else "synced"
+        authenticated = False
         try:
             supplied = await asyncio.wait_for(reader.readline(), 5)
             if supplied.startswith(b'RELAY '):
@@ -149,22 +174,67 @@ async def serve(host, pem, token, consume=None, check=None, home=HOME, port=PORT
                 return
             if not secrets.compare_digest(supplied,token.encode()+b'\n'):
                 return
+            display = workout_display and writer.get_extra_info("ssl_object").selected_alpn_protocol() == "bodyreadout-workout-v2"
+            authenticated = True
+            notify('connected')
             print('Watch authenticated', time.strftime('%H:%M:%S'))
-            writer.write(b'\x01')
+            # A negotiated workout socket uses the receiver clock for live samples.
+            # Keep the original one-byte handshake for all other watch sessions.
+            clock = (time.time_ns() // 1_000_000).to_bytes(8, "big") if display else b""
+            writer.write(b'\x01' + clock)
             await writer.drain()
             last_screen = last_time = best_offset = None
             while True:
                 line = await asyncio.wait_for(reader.readline(),35)
                 if not line:
                     break
+                if line.startswith(b'D '):
+                    if day_pulse is None or not line.endswith(b'\n'):
+                        return
+                    size=int(line[2:])
+                    if not 1<=size<=27000:
+                        return
+                    packet=await asyncio.wait_for(reader.readexactly(size),5)
+                    if await asyncio.to_thread(day_pulse,packet.decode('ascii')):
+                        notify(receipt)
+                        writer.write(b'{"saved":true}\n')
+                        await writer.drain()
+                    return
+                if line.startswith(b'R '):
+                    if strength_event is None or not line.endswith(b'\n'):
+                        return
+                    request = line[2:-1].decode('ascii')
+                    result = await asyncio.to_thread(strength_event, request)
+                    writer.write(json.dumps(result, allow_nan=False).encode('ascii') + b'\n')
+                    await writer.drain()
+                    return
+                if line.startswith(b'N '):
+                    # Only live, authenticated control messages. Stored recordings never start audio.
+                    _,verb,sid,stamp=line.decode('ascii').split()
+                    if (verb not in ('start','renew','stop') or str(uuid.UUID(sid))!=sid
+                            or abs(time.time_ns()//1000000-int(stamp))>30000):
+                        break
+                    enabled=sleep_event is not None and sleep_event(verb,sid)
+                    writer.write(bytes([5 if enabled else 6]))
+                    await writer.drain()
+                    return
                 if line.startswith(b'W '):
                     reply = await workout.sample(line, time.time_ns()//1000000)
+                    if display and reply == b'\x01':
+                        try:
+                            payload = workout_display(line.split()[1].decode('ascii')).encode('ascii')
+                            if 0 < len(payload) <= 96:
+                                reply += bytes([7, len(payload)]) + payload
+                        except Exception:
+                            pass  # Failure to display must never interrupt heart rate delivery.
                     writer.write(reply)
                     await writer.drain()
                     if reply==b'\x04': return
                     continue
                 if line.startswith(b'Q '):
                     found = await asyncio.to_thread(already_stored,home,line)
+                    if found:
+                        notify(receipt)
                     writer.write(bytes([2 if found else 3]))
                     await writer.drain()
                     continue
@@ -173,15 +243,23 @@ async def serve(host, pem, token, consume=None, check=None, home=HOME, port=PORT
                     if not 0<size<=256:break
                     body=await asyncio.wait_for(reader.readexactly(size),5)
                     await asyncio.to_thread(store_spot,home,body)
+                    notify(receipt)
                     writer.write(b'\x02')
                     await writer.drain()
                     continue
-                if line.startswith(b'B '):
+                if line.startswith((b'B ', b'P ')):
+                    compact = line.startswith(b'P ')
+                    if compact and (not ssl.HAS_ALPN or
+                            writer.get_extra_info("ssl_object").selected_alpn_protocol() != "bodyreadout-night-v1"):
+                        break
                     size=int(line[2:])
                     if not 0 < size < 800000:
                         break
                     block=await asyncio.wait_for(reader.readexactly(size),60)
-                    await asyncio.to_thread(archive.store,home,block)
+                    stored = await asyncio.to_thread(archive.store_compact if compact else archive.store,home,block)
+                    notify(receipt)
+                    if stored and stored['mode'] == 'night' and stored.get('final') is True:
+                        notify('night_final')
                     writer.write(b'\x02')
                     await writer.drain()
                     continue
@@ -207,9 +285,23 @@ async def serve(host, pem, token, consume=None, check=None, home=HOME, port=PORT
             print("Receiver connection closed",type(error).__name__)
         finally:
             writer.close()
+            if authenticated:
+                notify('disconnected')
             if 'last_screen' in locals():
                 print('Watch disconnected', time.strftime('%H:%M:%S'))
     server = await asyncio.start_server(handle,host,port,ssl=ctx,ssl_handshake_timeout=5,limit=256)
+    if phone_links is not None:
+        phone_links.attach(server, handle, ctx)
+    if ready:
+        ready(workout)
+    if not monitor_workouts:
+        try:
+            async with server:
+                await server.serve_forever()
+        finally:
+            if phone_links is not None:
+                await phone_links.bind("")
+        return
     print("Listening for BodyReadout on this Mac. Press Ctrl-C to stop.")
     monitor = asyncio.create_task(workout.monitor())
     try:
