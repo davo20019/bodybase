@@ -166,16 +166,27 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           image="system-images;android-35;google_apis;x86_64"
           "$sdk/sdkmanager" "emulator" "$image"
-          echo no | "$sdk/avdmanager" create avd -n preview -k "$image" --device pixel_6
+          echo no | "$sdk/avdmanager" create avd -n preview -k "$image" --device pixel_2
           sudo chown "$(id -u)" /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd preview -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd preview -no-window -no-snapshot -no-audio -no-boot-anim \
+            -gpu swiftshader -memory 2048 -cores 2 -partition-size 2048 -camera-back none -camera-front none \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
-          trap 'kill "$emulator_pid" || true' EXIT
+          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          deadline=$((SECONDS+300))
+          until adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+              tail -100 "$RUNNER_TEMP/emulator.log"
+              adb devices
+              exit 1
+            fi
+            sleep 3
+          done
           cd "$RUNNER_TEMP"
           keytool -genkeypair -keystore test.p12 -alias test -keyalg RSA -storepass changeit -dname CN=Test -validity 1
           "$tools/apksigner" sign --ks test.p12 --ks-pass pass:changeit --out test.apk \
             "$GITHUB_WORKSPACE/pulse/night-phone/app/build/outputs/apk/release/app-release-unsigned.apk"
-          timeout 300 bash -c 'until adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
           adb -e shell input keyevent 82
           adb -e install test.apk
           package=dev.loor.night.phone.preview
