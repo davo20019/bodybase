@@ -165,7 +165,9 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           image="system-images;android-35;google_apis;x86_64"
-          "$sdk/sdkmanager" "emulator" "$image"
+          "$sdk/sdkmanager" "platform-tools" "emulator" "$image"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb version
           echo no | "$sdk/avdmanager" create avd -n preview -k "$image" --device pixel_2
           sudo chown "$(id -u)" /dev/kvm
           adb start-server
