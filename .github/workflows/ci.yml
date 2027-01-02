@@ -141,6 +141,39 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Start a clean Android emulator
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image="system-images;android-35;google_apis;x86_64"
+          "$sdk/sdkmanager" "platform-tools" "emulator" "$image"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb version
+          echo no | "$sdk/avdmanager" create avd -n preview -k "$image" --device pixel_2
+          # Some SDK versions use the XDG configuration path instead of ~/.android.
+          if [[ ! -f "$ANDROID_AVD_HOME/preview.ini" ]]; then
+            ini=$(find "$HOME" "$RUNNER_TEMP" -name preview.ini -type f -print -quit)
+            test -n "$ini"
+            export ANDROID_AVD_HOME="$(dirname "$ini")"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx preview
+          sudo chown "$(id -u)" /dev/kvm
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd preview -no-window -no-snapshot -no-audio -no-boot-anim \
+            -gpu swiftshader -memory 2048 -cores 2 -partition-size 2048 -camera-back none -camera-front none \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          deadline=$((SECONDS+300))
+          until adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+              tail -100 "$RUNNER_TEMP/emulator.log"
+              adb devices
+              exit 1
+            fi
+            sleep 3
+          done
       - name: Build standalone community release
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
@@ -159,32 +192,12 @@ jobs:
           retention-days: 1
           if-no-files-found: error
           path: pulse/night-phone/app/build/outputs/apk/release/app-release-unsigned.apk
-      - name: Install and launch preview on a fresh emulator with a disposable test signature
+      - name: Install and launch preview with a disposable test signature
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
-          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          tools="$ANDROID_HOME/build-tools/36.0.0"
-          image="system-images;android-35;google_apis;x86_64"
-          "$sdk/sdkmanager" "platform-tools" "emulator" "$image"
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          adb version
-          echo no | "$sdk/avdmanager" create avd -n preview -k "$image" --device pixel_2
-          sudo chown "$(id -u)" /dev/kvm
-          adb start-server
-          "$ANDROID_HOME/emulator/emulator" -avd preview -no-window -no-snapshot -no-audio -no-boot-anim \
-            -gpu swiftshader -memory 2048 -cores 2 -partition-size 2048 -camera-back none -camera-front none \
-            > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          emulator_pid=$!
-          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
-          deadline=$((SECONDS+300))
-          until adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do
-            if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= deadline )); then
-              tail -100 "$RUNNER_TEMP/emulator.log"
-              adb devices
-              exit 1
-            fi
-            sleep 3
-          done
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          trap 'adb -e emu kill || true' EXIT
           cd "$RUNNER_TEMP"
           keytool -genkeypair -keystore test.p12 -alias test -keyalg RSA -storepass changeit -dname CN=Test -validity 1
           "$tools/apksigner" sign --ks test.p12 --ks-pass pass:changeit --out test.apk \
