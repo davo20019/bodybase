@@ -20,6 +20,18 @@ The unified Mac app requires Xcode command-line tools and the project’s dev, p
 
 ## Android
 
+### Standalone phone-only preview
+
+Use JDK 17, Android SDK 36 and Python 3.13. From `pulse/`, run
+
+```sh
+./gradlew -p night-phone -PphoneHost -PpublicBuild :app:assembleRelease
+```
+
+The unsigned APK is at `night-phone/app/build/outputs/apk/release/app-release-unsigned.apk`. The public package `dev.loor.night.phone.preview` starts in phone-only mode. It is separate from the local debug package `dev.loor.night.preview` and the paired companion. Keep the same release certificate and increase the preview version code for updates. Verify the signing certificate and checksum before publishing.
+
+### Companion and watch
+
 The phone build generates its device registry from the repository's [Device SDK](../CONTRIBUTING.md#device-sdk). Install Python 3.11 or newer as `python3` on macOS and Linux or `python` on Windows.
 
 Install JDK 17 and Android SDK 36. From `pulse/`, run

@@ -1,5 +1,10 @@
 # BodyReadout changes
 
+## Android phone-only preview 1.33
+
+- Add a standalone community APK for Android 12 and newer. The signed preview has its own history and installs alongside the companion and debug preview.
+- Keep private device libraries and the optional sound model out of the public build.
+
 ## 0.6.0
 
 - Add a Device SDK with a shared Bluetooth catalog, Android adapter templates, synthetic packet simulations and read-only MCP permission checks.

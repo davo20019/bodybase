@@ -48,7 +48,6 @@ android {
         if (phoneHost) {
             manifestPlaceholders.phoneLabel = phoneUpdate ? 'BodyReadout' : 'BodyReadout Preview'
             if (!phoneUpdate) {
-                applicationIdSuffix '.preview'
                 versionNameSuffix '-preview'
             }
             ndk { abiFilters 'arm64-v8a', 'x86_64' }
@@ -57,6 +56,10 @@ android {
         targetSdk 36
         versionCode 34
         versionName '1.32'
+        if (phoneHost && !phoneUpdate) {
+            versionCode 35
+            versionName '1.33'
+        }
         if (phoneUpdate) {
             versionCode 113
             versionName '1.111'
@@ -109,7 +112,12 @@ if (!publicBuild) {
 if (phoneHost) {
     android.sourceSets.main.res.srcDir("src/host/res")
     android.sourceSets.debug.manifest.srcFile("src/host/AndroidManifest.xml")
-    if (phoneUpdate) android.sourceSets.release.manifest.srcFile("src/host/AndroidManifest.xml")
+    android.sourceSets.release.manifest.srcFile("src/host/AndroidManifest.xml")
+    // Both IDs start in phone-only mode. A public install never replaces a developer's history.
+    if (!phoneUpdate) {
+        android.buildTypes.debug.applicationIdSuffix = '.preview'
+        android.buildTypes.release.applicationIdSuffix = '.phone.preview'
+    }
     dependencies {
         implementation "androidx.activity:activity:1.9.3"
         implementation "androidx.camera:camera-camera2:1.4.2"
@@ -122,9 +130,9 @@ if (phoneHost) {
     }
     android.packaging.resources.excludes += ["META-INF/versions/**/OSGI-INF/MANIFEST.MF"]
     android.packaging.resources.merges += ["META-INF/LICENSE.md", "META-INF/NOTICE.md"]
-    // The standalone preview is debug only. An explicit private update keeps the companion identity.
+    // Only the community variant can produce a standalone release for external signing.
     androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
-        it.enable = phoneUpdate
+        it.enable = phoneUpdate || publicBuild
     }
     android.defaultConfig.testInstrumentationRunner = "test.generated.PhoneCheck"
     android.sourceSets.androidTest.java.srcDir("src/hostTest/java")
